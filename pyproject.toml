@@ -45,3 +45,4 @@ source = ["cedjscan"]
 
 [tool.coverage.report]
 precision = 2
+fail_under = 95
