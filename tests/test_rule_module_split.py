@@ -55,3 +55,16 @@ def test_scanner_composes_control_flow_analysis_mixin():
 
 def test_scanner_composes_assignment_analysis_mixin():
     assert issubclass(scanner._Visitor, assignment_analysis._AssignmentAnalysisMixin)
+
+
+def test_scanner_reexports_result_models_from_dedicated_module():
+    from cedjscan import result_models
+
+    assert scanner.Finding is result_models.Finding
+    assert scanner.ScanResult is result_models.ScanResult
+    result = scanner.ScanResult()
+    result.add("app.py", 12, "TEST-001", "low", "message", "fix")
+    assert result.findings[0] == result_models.Finding(
+        "app.py", 12, "TEST-001", "low", "message", "fix"
+    )
+    assert result.counts_by_severity == {"low": 1}
