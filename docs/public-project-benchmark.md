@@ -79,3 +79,25 @@ A detailed source review and classification is recorded in
 Run it with GitHub Actions using **Reference security scan** or **Public project benchmark**.
 The workflows fail when SecuScan itself fails or a pinned expected rule is no longer detected;
 they do not fail merely because findings are reported.
+
+
+## FastAPI public-project review — 2026-12-26
+
+The pinned `gabryelvs/owasp-security-lab` snapshot produced four findings:
+
+| File / location | Rule | Manual interpretation |
+|---|---|---|
+| `app/security.py:5` | `SEC-001` | Expected hard-coded JWT signing secret in the intentionally vulnerable lab. |
+| `app/db.py:46` | `CRYPTO-001` | MD5 is used to create a password digest for seeded lab accounts; this is a weak password-storage pattern in the deliberately vulnerable fixture. |
+| `app/vulns/a03_injection/vulnerable.py:23` | `SQLI-001` | Expected positive: user-supplied login fields are interpolated into SQL. |
+| `app/vulns/a07_auth/vulnerable.py:11` | `JWT-001` | Expected positive: JWT signature verification is explicitly disabled. |
+
+### Missed patterns found during source review
+
+- **IDOR / BOLA:** `app/vulns/a01_access_control/vulnerable.py` selects a note by the route's `note_id` and returns the row without comparing its `owner_id` to the caller. The paired secure route performs that ownership comparison. The current IDOR rule is ORM-oriented and does not track raw SQLite `execute(...).fetchone()` row flow, so neither route is classified. This is a confirmed coverage gap in the current detector, not a false-positive classification.
+- **SSRF:** `app/vulns/a10_ssrf/vulnerable.py` passes `req.url` from a Pydantic request-body model to `httpx.get()`. The initial scan missed it because the scanner did not mark Pydantic model parameters on FastAPI route handlers as untrusted input. This is the target of the paired regression fix in the current validation work.
+- **Sensitive response fields:** `app/vulns/a02_crypto/vulnerable.py` returns `dict(row)` after `SELECT *`, exposing plaintext, MD5, and bcrypt password fields. The current rule set has no dedicated response-field exposure rule for this pattern; it remains a documented coverage gap.
+
+The secure SSRF counterpart validates a hostname with `socket.gethostbyname()` and then makes a separate request with `httpx.get()`. Because validation and connection resolution are separate, DNS rebinding remains a concern; the static scanner's candidate alert should not be suppressed solely because a preflight DNS check exists. Runtime validation is still required.
+
+These observations come from source review of the pinned public snapshot. They are not claims that every reported alert is exploitable in a deployed service.

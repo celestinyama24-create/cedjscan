@@ -93,6 +93,8 @@ class _Visitor(_CallRulesMixin, ast.NodeVisitor):
         self.unsafe_template_names: set[str] = set()
         # Variables dont la valeur dépend d'une entrée de requête.
         self.untrusted_path_names: set[str] = set()
+        # Pydantic request-body models used by FastAPI route handlers.
+        self.pydantic_model_names: set[str] = set()
         self.pathlib_path_names: set[str] = set()
         self.upload_file_names: set[str] = set()
         self.tar_archive_names: set[str] = set()
@@ -132,6 +134,25 @@ class _Visitor(_CallRulesMixin, ast.NodeVisitor):
         for statement in node.body:
             if isinstance(statement, (ast.Import, ast.ImportFrom)):
                 self.visit(statement)
+
+        # Identify local Pydantic models before visiting route functions. Their
+        # instances represent request-body data when used by a FastAPI handler.
+        for statement in node.body:
+            if not isinstance(statement, ast.ClassDef):
+                continue
+            for base in statement.bases:
+                if isinstance(base, ast.Name):
+                    imported = self.imported_names.get(base.id)
+                    if imported == "pydantic.BaseModel":
+                        self.pydantic_model_names.add(statement.name)
+                elif (
+                    isinstance(base, ast.Attribute)
+                    and isinstance(base.value, ast.Name)
+                    and self.module_aliases.get(base.value.id, base.value.id) == "pydantic"
+                    and base.attr == "BaseModel"
+                ):
+                    self.pydantic_model_names.add(statement.name)
+
         functions = [
             statement for statement in node.body
             if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef))
@@ -956,6 +977,36 @@ class _Visitor(_CallRulesMixin, ast.NodeVisitor):
             self.visit(node.returns)
         snapshot = self._scope_snapshot()
         self._clear_shadowed_names(node.args)
+
+        # FastAPI request bodies are commonly declared as Pydantic model
+        # parameters (for example: payload: ImportRequest). Treat those values
+        # as untrusted only inside route handlers, not arbitrary helper methods.
+        route_methods = {"get", "post", "put", "patch", "delete", "options", "head", "api_route"}
+        is_route_handler = False
+        for decorator in node.decorator_list:
+            target = decorator.func if isinstance(decorator, ast.Call) else decorator
+            if (
+                isinstance(target, ast.Attribute)
+                and target.attr in route_methods
+                and isinstance(decorator, ast.Call)
+                and decorator.args
+                and isinstance(decorator.args[0], ast.Constant)
+                and isinstance(decorator.args[0].value, str)
+                and decorator.args[0].value.startswith("/")
+            ):
+                is_route_handler = True
+                break
+        if is_route_handler:
+            for argument in (
+                list(node.args.posonlyargs) + list(node.args.args)
+                + list(node.args.kwonlyargs)
+            ):
+                if (
+                    isinstance(argument.annotation, ast.Name)
+                    and argument.annotation.id in self.pydantic_model_names
+                ):
+                    self.untrusted_path_names.add(argument.arg)
+
         previous_function = self._active_function
         self._active_function = node
         try:

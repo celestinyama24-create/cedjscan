@@ -483,3 +483,46 @@ def test_does_not_flag_static_urllib3_poolmanager_urlopen(tmp_path):
         "pool.urlopen('GET', 'https://example.com/status')\n"
     )
     assert "SSRF-001" not in _rules(tmp_path, source)
+
+
+def test_detects_ssrf_from_fastapi_pydantic_request_body(tmp_path):
+    source = (
+        "from fastapi import APIRouter\n"
+        "from pydantic import BaseModel\n"
+        "import httpx\n"
+        "router = APIRouter()\n"
+        "class ImportRequest(BaseModel):\n"
+        "    url: str\n"
+        "@router.post('/import')\n"
+        "def import_note(req: ImportRequest):\n"
+        "    httpx.get(req.url, timeout=5)\n"
+    )
+    assert "SSRF-001" in _rules(tmp_path, source)
+
+
+def test_does_not_treat_pydantic_parameter_as_request_body_outside_route(tmp_path):
+    source = (
+        "from pydantic import BaseModel\n"
+        "import httpx\n"
+        "class ImportRequest(BaseModel):\n"
+        "    url: str\n"
+        "def internal_job(req: ImportRequest):\n"
+        "    httpx.get(req.url, timeout=5)\n"
+    )
+    assert "SSRF-001" not in _rules(tmp_path, source)
+
+
+def test_detects_ssrf_when_fastapi_route_body_is_copied_to_local_variable(tmp_path):
+    source = (
+        "from fastapi import APIRouter\n"
+        "from pydantic import BaseModel\n"
+        "import httpx\n"
+        "router = APIRouter()\n"
+        "class ImportRequest(BaseModel):\n"
+        "    url: str\n"
+        "@router.post('/import')\n"
+        "def import_note(req: ImportRequest):\n"
+        "    target = req.url\n"
+        "    httpx.get(target, timeout=5)\n"
+    )
+    assert "SSRF-001" in _rules(tmp_path, source)
