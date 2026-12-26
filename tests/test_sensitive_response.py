@@ -92,14 +92,14 @@ def test_does_not_flag_explicit_projection_from_full_row(tmp_path):
 def test_does_not_flag_row_after_safe_reassignment(tmp_path):
     result = _scan(
         tmp_path,
-        "from flask import Flask\\n"
-        "app = Flask(__name__)\\n"
-        "@app.route('/profile')\\n"
-        "def profile():\\n"
-        "    cursor.execute('SELECT * FROM users')\\n"
-        "    user = cursor.fetchone()\\n"
-        "    user = {'id': user['id'], 'display_name': user['display_name']}\\n"
-        "    return user\\n",
+        "from flask import Flask\n"
+        "app = Flask(__name__)\n"
+        "@app.route('/profile')\n"
+        "def profile():\n"
+        "    cursor.execute('SELECT * FROM users')\n"
+        "    user = cursor.fetchone()\n"
+        "    user = {'id': user['id'], 'display_name': user['display_name']}\n"
+        "    return user\n",
     )
     assert not any(item.rule == "DATA-001" for item in result.findings)
 
@@ -107,13 +107,13 @@ def test_does_not_flag_row_after_safe_reassignment(tmp_path):
 def test_detects_full_row_alias_returned_by_route(tmp_path):
     result = _scan(
         tmp_path,
-        "from flask import Flask\\n"
-        "app = Flask(__name__)\\n"
-        "@app.route('/profile')\\n"
-        "def profile():\\n"
-        "    cursor.execute('SELECT * FROM users')\\n"
-        "    user = cursor.fetchone()\\n"
-        "    response_user = user\\n"
-        "    return {'profile': response_user}\\n",
+        "from flask import Flask\n"
+        "app = Flask(__name__)\n"
+        "@app.route('/profile')\n"
+        "def profile():\n"
+        "    cursor.execute('SELECT * FROM users')\n"
+        "    user = cursor.fetchone()\n"
+        "    response_user = user\n"
+        "    return {'profile': response_user}\n",
     )
     assert any(item.rule == "DATA-001" for item in result.findings)
