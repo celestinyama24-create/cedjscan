@@ -89,3 +89,10 @@ def test_scanner_composes_visitor_support_helpers():
 def test_scanner_uses_call_rules_mixin_dispatcher():
     assert issubclass(scanner._Visitor, call_rules._CallRulesMixin)
     assert scanner._Visitor.visit_Call is call_rules._CallRulesMixin.visit_Call
+
+
+def test_scanner_delegates_scan_pipeline_to_dedicated_module():
+    from cedjscan import scan_pipeline
+
+    assert scanner._scan_python_file is scan_pipeline.scan_python_file
+    assert scanner._scan_directory is scan_pipeline.scan_directory
