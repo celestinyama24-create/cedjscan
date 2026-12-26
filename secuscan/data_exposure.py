@@ -18,7 +18,15 @@ _ROUTE_DECORATORS = {"route", "get", "post", "put", "patch", "delete", "api_rout
 def _is_http_route(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
     for decorator in node.decorator_list:
         target = decorator.func if isinstance(decorator, ast.Call) else decorator
-        if isinstance(target, ast.Attribute) and target.attr in _ROUTE_DECORATORS:
+        if (
+            isinstance(target, ast.Attribute)
+            and target.attr in _ROUTE_DECORATORS
+            and isinstance(decorator, ast.Call)
+            and decorator.args
+            and isinstance(decorator.args[0], ast.Constant)
+            and isinstance(decorator.args[0].value, str)
+            and decorator.args[0].value.startswith("/")
+        ):
             return True
     return False
 
@@ -31,8 +39,19 @@ def _sql_text(expression: ast.AST, constants: dict[str, str]) -> str | None:
     return None
 
 
-def _returned_names(expression: ast.AST) -> set[str]:
-    return {node.id for node in ast.walk(expression) if isinstance(node, ast.Name)}
+def _returns_whole_row(expression: ast.AST, row_names: set[str]) -> bool:
+    """True uniquement si la ligne entière traverse la valeur retournée."""
+    if isinstance(expression, ast.Name):
+        return expression.id in row_names
+    if isinstance(expression, (ast.Dict, ast.List, ast.Tuple, ast.Set)):
+        values = expression.values if isinstance(expression, ast.Dict) else expression.elts
+        return any(value is not None and _returns_whole_row(value, row_names) for value in values)
+    if isinstance(expression, ast.Call):
+        return any(_returns_whole_row(argument, row_names) for argument in expression.args) or any(
+            _returns_whole_row(keyword.value, row_names) for keyword in expression.keywords
+        )
+    # Un accès à une seule colonne n'est pas assimilé à l'exposition de toute la ligne.
+    return False
 
 
 def _scan_route(node: ast.FunctionDef | ast.AsyncFunctionDef, filename: str, result) -> None:
@@ -67,12 +86,15 @@ def _scan_route(node: ast.FunctionDef | ast.AsyncFunctionDef, filename: str, res
             if not isinstance(receiver, ast.Name) or not call.args:
                 continue
             query = _sql_text(call.args[0], sql_constants)
-            if query and _SELECT_STAR.search(query):
-                full_row_cursors.add(receiver.id)
+            if query is not None:
+                if _SELECT_STAR.search(query):
+                    full_row_cursors.add(receiver.id)
+                else:
+                    full_row_cursors.discard(receiver.id)
 
         if not isinstance(statement, ast.Return) or statement.value is None:
             continue
-        if _returned_names(statement.value).isdisjoint(sensitive_row_names):
+        if not _returns_whole_row(statement.value, sensitive_row_names):
             continue
         # Le simple usage d'une ligne complète dans un retour HTTP est un
         # candidat ; aucune supposition n'est faite sur les colonnes réellement
