@@ -1,34 +1,26 @@
+"""Tests du corpus de sécurité labellisé."""
+import json
 from pathlib import Path
 
 import pytest
 
 from secuscan.scanner import scan_directory
 
-
 CORPUS = Path(__file__).parent / "fixtures" / "labelled_corpus"
+MANIFEST = CORPUS / "manifest.json"
+_DATA = json.loads(MANIFEST.read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize(
-    ("case", "expected_rules"),
-    [
-        ("sql_injection.py", {"SQLI-001", "SQLI-002"}),
-        ("reflected_xss.py", {"XSS-001", "XSS-003"}),
-        ("ssrf.py", {"SSRF-001"}),
-        ("command_injection.py", {"CMD-001", "CMD-002"}),
-    ],
-)
-def test_labelled_vulnerable_cases_trigger_expected_rule(case, expected_rules):
+@pytest.mark.parametrize("case,expected_groups", sorted(_DATA["vulnerable"].items()))
+def test_labelled_vulnerable_cases_trigger_expected_rule(case, expected_groups):
     result = scan_directory(CORPUS / "vulnerable" / case)
     observed = {finding.rule for finding in result.findings}
-    assert observed & expected_rules, (
-        f"{case}: aucune règle attendue détectée; observées={sorted(observed)}"
+    assert all(observed.intersection(group) for group in expected_groups), (
+        f"{case}: groupe(s) attendu(s) non détecté(s); observées={sorted(observed)}"
     )
 
 
-@pytest.mark.parametrize(
-    "case",
-    ["parameterized_sql.py", "fixed_remote_url.py", "plain_text_response.py"],
-)
+@pytest.mark.parametrize("case", sorted(_DATA["clean"]))
 def test_labelled_clean_cases_produce_no_findings(case):
     result = scan_directory(CORPUS / "clean" / case)
     assert not result.findings, [

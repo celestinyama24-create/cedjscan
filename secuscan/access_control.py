@@ -142,6 +142,35 @@ def _raw_sql_row_lookup(node: ast.Call) -> bool:
     )
 
 
+def _filter_by_delete_call(node: ast.Call) -> bool:
+    """Recognize a direct ORM filter_by(...).delete() mutation."""
+    if not (
+        isinstance(node.func, ast.Attribute)
+        and node.func.attr == "delete"
+        and isinstance(node.func.value, ast.Call)
+        and isinstance(node.func.value.func, ast.Attribute)
+        and node.func.value.func.attr == "filter_by"
+    ):
+        return False
+    query_expression = node.func.value.func.value
+    return any(
+        isinstance(item, ast.Attribute) and item.attr in {"query", "objects"}
+        for item in ast.walk(query_expression)
+    )
+
+
+def _is_explicit_public_route(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """Suppress IDOR candidates only for an explicitly public endpoint marker."""
+    public_markers = {"public_route", "public_endpoint", "allow_public_access"}
+    for decorator in node.decorator_list:
+        target = decorator.func if isinstance(decorator, ast.Call) else decorator
+        if isinstance(target, ast.Name) and target.id in public_markers:
+            return True
+        if isinstance(target, ast.Attribute) and target.attr in public_markers:
+            return True
+    return False
+
+
 def _lookup_call(node: ast.Call) -> bool:
     if _raw_sql_row_lookup(node):
         return True
@@ -313,7 +342,11 @@ def _function_access_findings(
     node: ast.FunctionDef | ast.AsyncFunctionDef,
     filename: str,
 ) -> list[tuple[int, str, str, str, str, str]]:
-    if _function_has_unsupported_control_flow(node) or _function_has_authorization_call(node):
+    if (
+        _function_has_unsupported_control_flow(node)
+        or _function_has_authorization_call(node)
+        or _is_explicit_public_route(node)
+    ):
         return []
 
     tainted_names = {
@@ -323,6 +356,7 @@ def _function_access_findings(
         if arg.arg.lower() in {"id", "pk"} or arg.arg.lower().endswith(_ID_SUFFIXES)
     }
     object_names: dict[str, ast.Call] = {}
+    direct_return_sinks: dict[str, int] = {}
     findings = []
 
     # Straight-line assignments only: no inferred state across branches.
@@ -353,11 +387,30 @@ def _function_access_findings(
             elif statement.value is not None and _contains_request_input(statement.value, tainted_names):
                 tainted_names.add(statement.target.id)
 
+    # Direct bulk mutations are sinks even when their QuerySet is not assigned:
+    # Document.query.filter_by(id=document_id).delete().
+    for statement in node.body:
+        candidate = None
+        if isinstance(statement, ast.Expr):
+            candidate = statement.value
+        elif isinstance(statement, ast.Assign):
+            candidate = statement.value
+        elif isinstance(statement, ast.AnnAssign):
+            candidate = statement.value
+        if (
+            isinstance(candidate, ast.Call)
+            and _filter_by_delete_call(candidate)
+            and _contains_request_input(candidate, tainted_names)
+            and not _is_owner_scoped(candidate)
+        ):
+            synthetic_name = f"__direct_delete_{candidate.lineno}_{candidate.col_offset}"
+            object_names[synthetic_name] = candidate
+            direct_return_sinks[synthetic_name] = candidate.lineno
+
     # Also inspect ORM lookups embedded directly in a return expression, such
     # as: return db.get_or_404(Document, document_id).to_dict().
     # Synthetic names let the existing sink/guard logic handle these lookups
     # without broadening data-flow inference beyond this function.
-    direct_return_sinks: dict[str, int] = {}
     for statement in node.body:
         if isinstance(statement, ast.Return) and statement.value is not None:
             for item in ast.walk(statement.value):
