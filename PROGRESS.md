@@ -28,8 +28,6 @@ Dernière mise à jour : 2026-12-26
 - Sur ce lot : corpus synthétique 13 TP / 0 FP / 0 FN ; scan des applications propres et benchmark contrôle d'accès réussis ; test Flask 83 fichiers réussi.
 
 ## En cours
-- Extraction de `control_flow_analysis.py` : analyse des branches `if`, fusion conservative des états et contrôle du MIME déclaré par le client ; validation CI en attente.
-- Extraction de `import_analysis.py` : résolution des imports, des alias et identification des clients HTTP ; validation CI en attente.
 - Tâche 6 : découpage progressif de `scanner.py`. La refactorisation est validée jusqu'aux modules `taint_analysis.py`, `class_analysis.py`, `function_analysis.py`, `path_analysis.py`, `import_analysis.py` et `control_flow_analysis.py`, mais le découpage du moteur n'est pas terminé.
 - La précision sur applications réelles reste à mesurer avec une revue manuelle des constats ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 
@@ -40,7 +38,7 @@ Dernière mise à jour : 2026-12-26
 - Préparer la commercialisation après stabilisation du moteur, de la documentation, du packaging et des rapports.
 
 ## SUITE
-1. Valider l'extraction de `control_flow_analysis.py` sur Python 3.10–3.14, couverture ≥95 %, auto-analyse, corpus labellisé et benchmarks.
-2. Corriger tout échec avant de poursuivre.
-3. Choisir la prochaine famille cohérente à extraire.
-4. Revoir les constats sur des projets réels pour mesurer les faux positifs et les limites de couverture.
+1. Choisir la prochaine famille cohérente de `scanner.py` à extraire sans modifier les règles.
+2. Ajouter les tests de délégation/composition nécessaires.
+3. Après chaque lot : pytest et couverture ≥95 % sur Python 3.10–3.14, auto-analyse, corpus labellisé, scan Flask 83 fichiers et benchmarks.
+4. Mesurer les faux positifs et les limites de couverture sur des applications réelles.
