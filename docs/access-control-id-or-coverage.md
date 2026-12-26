@@ -9,8 +9,9 @@ returned or modified without a recognized object-level authorization guard.
 
 The rule is deliberately conservative:
 
-- Recognizes common Django ORM lookup expressions, `get_object_or_404`, and
-  Flask-SQLAlchemy's `db.get_or_404()` / `db.first_or_404()` helpers and
+- Recognizes a narrow parameterized raw-SQL `SELECT ... WHERE id = ?` followed
+  by `fetchone()`, in addition to common Django ORM lookup expressions,
+  `get_object_or_404`, and Flask-SQLAlchemy's `db.get_or_404()` / `db.first_or_404()` helpers and
   SQLAlchemy `.query(...).filter(...).first()` chains (including FastAPI-style
   route functions) when an explicit route/function parameter named `id` / `pk`
   or ending in `_id` / `_pk` reaches the lookup.
@@ -20,9 +21,10 @@ The rule is deliberately conservative:
 - Tracks common route parameters ending in `_id` or `_pk`, and selected direct
   request-input expressions.
 - Recognizes owner filters only when their value is explicitly tied to the current principal (`request.user`, `self.request.user`, `current_user`, or their `id` / `pk`); arbitrary owner parameters or other user objects do not count as authorization. Explicit `is_public=True` scopes remain recognized.
-- Recognizes a narrow dominating denial guard:
-  `if not permission_check(object): return/raise/abort(...)`.
-  The guard must occur after the lookup and before the detected sensitive sink.
+- Recognizes narrow dominating denial guards: `if not permission_check(object): return/raise/abort(...)`
+  and `if row["owner_id"] != current_user.id: raise ...`. The guard must occur
+  after the lookup and before the detected sensitive sink. A client-controlled
+  identity header is not accepted as the authenticated principal.
 - Suppresses confident findings when an unrecognized/standalone authorization
   helper is present, rather than assuming that helper is ineffective.
 - Skips loops, exception handling, context managers, match statements, and
@@ -40,6 +42,8 @@ This is a function-local AST heuristic. It does not comprehensively model:
 
 - Multi-function or interprocedural data flow.
 - Custom ORM managers, repository layers, aliases, or policy engines.
+- Raw SQL beyond a parameterized `SELECT ... WHERE id = ?` / `fetchone()`
+  shape, and query parameter bindings other than the supported positional form.
 - Flask-SQLAlchemy lookups keyed by arbitrary route values such as `username`;
   these are not assumed to be IDORs because public profile/resource routes are common.
 - Positive-branch authorization patterns, complex `else`/nested branches, or
@@ -63,7 +67,8 @@ The controlled Flask, Django, and FastAPI fixtures cover:
 | Unscoped lookup followed by object mutation | `IDOR-001` candidate |
 | Lookup constrained by owner/tenant | No `IDOR-001` |
 | Explicit public-record scope | No `IDOR-001` |
-| Recognized permission helper in a dominating denial guard | No `IDOR-001` |
+| Recognized permission helper or current-principal owner comparison in a dominating denial guard | No `IDOR-001` |
+| Client-controlled owner identifier (for example, an untrusted request header) | `IDOR-001` candidate remains |
 | Custom/standalone authorization helper | No confident finding; unresolved |
 | Guard after the sensitive operation | Candidate remains |
 | Branch structures outside the supported guard shape | Skipped conservatively |
