@@ -11,4 +11,7 @@ Toutes les modifications notables de CEDJSCAN sont consignées ici.
 - Ajout de tests pour 30 000 éléments Python et pour le budget de performance de 83 fichiers sous 10 secondes.
 - Validation CI : 670 tests réussis sur Python 3.10–3.14 ; corpus synthétique 13 TP / 0 FP / 0 FN ; benchmarks d'accès, d'applications propres et de projets publics réussis.
 - Ajout de `REGLES.md` et `PROGRESS.md` pour cadrer les changements et suivre la feuille de route.
-- La migration du namespace historique `secuscan` vers `cedjscan` et le découpage supplémentaire du scanner restent à réaliser.
+- Déplacement de l'implémentation Python vers le paquet canonique `cedjscan/`, avec wrappers d'import et commande `secuscan` conservés pour compatibilité.
+- Les nouveaux rapports utilisent `"tool": "cedjscan"` ; le schéma accepte aussi l'identifiant historique `secuscan`.
+- Les historiques sont désormais stockés sous `~/.cedjscan/history` ; un ancien dossier `~/.secuscan/history` est automatiquement réutilisé s'il est présent et qu'aucun dossier canonique n'existe.
+- La migration doit encore être validée par la CI ; le découpage supplémentaire de `scanner.py` reste à faire.
