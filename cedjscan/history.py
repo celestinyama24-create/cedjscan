@@ -13,7 +13,12 @@ from uuid import uuid4
 
 def default_history_dir() -> Path:
     """Répertoire privé de l'historique dans le profil de l'utilisateur."""
-    return Path.home() / ".secuscan" / "history"
+    canonical = Path.home() / ".cedjscan" / "history"
+    legacy = Path.home() / ".secuscan" / "history"
+    # Réutiliser l'historique existant tant qu'aucun historique canonique n'existe.
+    if not canonical.exists() and legacy.exists():
+        return legacy
+    return canonical
 
 
 def _read_history_text(path: Path) -> str:
@@ -86,7 +91,7 @@ def save_report(report: Dict[str, Any], history_dir: Path) -> str:
 def _validate_report(report: Any, scan_id: str) -> Dict[str, Any]:
     """Reject foreign or structurally malformed history entries."""
     message = f"Le rapport {scan_id} n'est pas un rapport CEDJSCAN valide."
-    if not isinstance(report, dict) or report.get("tool") != "secuscan":
+    if not isinstance(report, dict) or report.get("tool") not in {"cedjscan", "secuscan"}:
         raise ValueError(message)
 
     summary = report.get("summary")
