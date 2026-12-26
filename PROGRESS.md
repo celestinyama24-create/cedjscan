@@ -32,7 +32,8 @@ Dernière mise à jour : 2026-12-26
 - Sur ce lot : corpus synthétique 13 TP / 0 FP / 0 FN ; scan des applications propres et benchmark contrôle d'accès réussis ; test Flask 83 fichiers réussi.
 
 ## En cours
-- Extraction des helpers transversaux du visiteur AST dans `visitor_support.py` (gestion `with`, XML externe, échappement HTML et chemin de requête), sans changement des règles.
+- Extraction du répartiteur AST `visit_Call` dans `call_rules.py` (PR #213) ; aucune modification volontaire des règles de détection.
+- Extraction des helpers transversaux du visiteur AST dans `visitor_support.py` (PR #212) : 690 tests réussis sur Python 3.10–3.14, couverture 95,06 % (2 845 / 2 993 instructions), corpus labellisé, benchmark de contrôle d'accès et scans propres réussis.
 - Extraction des modèles de résultats `Finding` et `ScanResult` vers `result_models.py`, avec réexport depuis `scanner.py` pour préserver la compatibilité des imports. PR #211 validée : 689 tests sur Python 3.10–3.14, couverture 95,05 %, scans propres et fixtures de contrôle d'accès réussis.
 - Extension de `function_analysis.py` avec l'orchestration des imports, la détection des modèles Pydantic et les résumés de paramètres/retours ; validation CI en attente.
 - Tâche 6 : découpage progressif de `scanner.py`. La refactorisation est validée jusqu'aux modules `taint_analysis.py`, `class_analysis.py`, `function_analysis.py`, `path_analysis.py`, `import_analysis.py`, `control_flow_analysis.py` et `assignment_analysis.py`, avec l'orchestration des résumés de module dans `function_analysis.py`, mais le découpage du moteur n'est pas terminé.
@@ -45,7 +46,7 @@ Dernière mise à jour : 2026-12-26
 - Préparer la commercialisation après stabilisation du moteur, de la documentation, du packaging et des rapports.
 
 ## SUITE
-1. Vérifier la validation CI de l'extraction `visitor_support.py`, puis choisir la prochaine famille cohérente de `scanner.py` à extraire sans modifier les règles.
+1. Valider l'extraction du répartiteur `visit_Call` dans `call_rules.py` (PR #213), puis poursuivre le découpage du pipeline de scan.
 2. Ajouter les tests de délégation/composition nécessaires.
 3. Après chaque lot : pytest et couverture ≥95 % sur Python 3.10–3.14, auto-analyse, corpus labellisé, scan Flask 83 fichiers et benchmarks.
 4. Mesurer les faux positifs et les limites de couverture sur des applications réelles.
