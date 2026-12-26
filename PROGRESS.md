@@ -27,7 +27,7 @@ Dernière mise à jour : 2026-12-27
 - Validation des extractions `path_analysis.py`, `import_analysis.py`, `control_flow_analysis.py`, `assignment_analysis.py`, `function_analysis.py`, `class_analysis.py` et `taint_analysis.py` : seuil de couverture de 95 % maintenu ; détails historiques conservés dans le changelog.
 
 ## En cours
-- Détection SEC-001 des valeurs littérales de secours pour les secrets d'environnement : modification ciblée dans `settings_rules.py), deux cas vulnérables et deux cas sûrs ajoutés au corpus labellisé, avec quatre tests dédiés ; validation CI en attente.
+- Détection SEC-001 des valeurs littérales de secours pour les secrets d'environnement : modification ciblée dans `settings_rules.py`, deux cas vulnérables et deux cas sûrs ajoutés au corpus labellisé, avec quatre tests dédiés ; validation CI en attente.
 - Le workflow de release peut être lancé manuellement ou sur tag `v*` ; la validation manuelle du workflow lui-même (installation réelle du wheel dans un environnement propre et génération des artefacts) reste à déclencher depuis GitHub Actions.
 - La revue manuelle source de projets publics progresse, mais la précision globale sur applications réelles reste à mesurer ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 - Les candidats de redirection Flask et SSRF DNS rebinding nécessitent des tests runtime isolés avant toute conclusion d'exploitabilité.
