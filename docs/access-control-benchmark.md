@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This corpus gives SecuScan paired, intentionally vulnerable and intentionally safe
+This corpus gives CEDJSCAN paired, intentionally vulnerable and intentionally safe
 Flask-, Django-, and FastAPI-style examples. It is a controlled regression benchmark for the experimental `IDOR-001` candidate heuristic, not a claim of general IDOR coverage.
 
 **Never deploy the vulnerable examples.** They are deliberately insecure static
