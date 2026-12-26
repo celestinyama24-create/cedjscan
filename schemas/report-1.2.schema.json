@@ -16,7 +16,7 @@
   ],
   "properties": {
     "schema_version": { "const": "1.2" },
-    "tool": { "const": "cedjscan" },
+    "tool": { "enum": ["cedjscan", "secuscan"] },
     "version": { "type": "string" },
     "language": { "enum": ["en", "fr", "es", "de"] },
     "target": { "type": "string" },
