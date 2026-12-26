@@ -30,7 +30,7 @@ def build_report(
 
     payload: Dict[str, Any] = {
         "schema_version": "1.2",
-        "tool": "secuscan",
+        "tool": "cedjscan",
         "version": __version__,
         "language": locale,
         "target": str(Path(target)) if target else "",
