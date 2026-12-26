@@ -14,7 +14,7 @@ Dernière mise à jour : 2026-12-26
 - Corpus labellisé : 5 cas IDOR vulnérables / 6 sûrs ; 2 vulnérables / 2 sûrs pour REDIR-001 et COOKIE-001.
 - Test de performance : analyse de 83 fichiers Flask en moins de 10 secondes.
 - Tâche 5 : paquet et dossier canoniques `cedjscan/`, commande `cedjscan`, compatibilité `secuscan` conservée ; migration sûre des rapports et historiques.
-- Extraction des familles configuration, templates, paramètres/secrets, téléversements, analyse de taint, classes/instances, gestion des portées de fonctions analyse des chemins de fichiers et résolution des imports/clients HTTP dans des modules dédiés.
+- Extraction des familles configuration, templates, paramètres/secrets, téléversements, analyse de taint, classes/instances, gestion des portées de fonctions et analyse des chemins de fichiers dans des modules dédiés.
 - Validation de l'extraction `path_analysis.py` (PR #198) : 685 tests réussis sur Python 3.10 à 3.14 ; couverture 95,05 % (2 824 / 2 971 instructions), seuil de 95 % respecté.
 - Sur ce lot : scans des applications propres et fixtures de contrôle d'accès réussis ; aucun changement volontaire de la règle PATH-001.
 - Couverture CI configurée avec `pytest-cov` et seuil bloquant de 95 %.
