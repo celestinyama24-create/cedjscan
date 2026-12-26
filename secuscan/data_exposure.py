@@ -65,18 +65,29 @@ def _scan_route(node: ast.FunctionDef | ast.AsyncFunctionDef, filename: str, res
         if isinstance(statement, (ast.Assign, ast.AnnAssign)):
             value = statement.value
             targets = statement.targets if isinstance(statement, ast.Assign) else [statement.target]
+            named_targets = [target.id for target in targets if isinstance(target, ast.Name)]
+
+            # Une réaffectation remplace l'ancienne valeur : ne pas conserver
+            # artificiellement la taint d'une ligne SQL dans une projection sûre.
+            carries_whole_row = _returns_whole_row(value, sensitive_row_names)
+            fetches_whole_row = (
+                isinstance(value, ast.Call)
+                and isinstance(value.func, ast.Attribute)
+                and value.func.attr in {"fetchone", "fetchall"}
+                and isinstance(value.func.value, ast.Name)
+                and value.func.value.id in full_row_cursors
+            )
+            for name in named_targets:
+                sql_constants.pop(name, None)
+                sensitive_row_names.discard(name)
+
             if isinstance(value, ast.Constant) and isinstance(value.value, str):
-                for target in targets:
-                    if isinstance(target, ast.Name):
-                        sql_constants[target.id] = value.value
-            elif isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute):
-                method = value.func.attr
-                receiver = value.func.value
-                if method in {"fetchone", "fetchall"} and isinstance(receiver, ast.Name):
-                    if receiver.id in full_row_cursors:
-                        for target in targets:
-                            if isinstance(target, ast.Name):
-                                sensitive_row_names.add(target.id)
+                for name in named_targets:
+                    sql_constants[name] = value.value
+
+            if carries_whole_row or fetches_whole_row:
+                for name in named_targets:
+                    sensitive_row_names.add(name)
 
         # Un curseur est marqué seulement si son execute reçoit SELECT *.
         for call in (item for item in ast.walk(statement) if isinstance(item, ast.Call)):
