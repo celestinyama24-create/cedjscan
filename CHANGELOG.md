@@ -12,5 +12,5 @@ Toutes les modifications notables de CEDJSCAN sont consignées ici.
 - Le paquet canonique et le dossier source sont désormais `cedjscan/` ; les wrappers `secuscan` et l'ancien exécutable restent compatibles.
 - Les nouveaux rapports utilisent `"tool": "cedjscan"` ; le schéma accepte aussi l'identifiant historique `secuscan`.
 - Les historiques sont stockés sous `~/.cedjscan/history` ; un ancien dossier `~/.secuscan/history` est automatiquement réutilisé s'il est présent et qu'aucun dossier canonique n'existe.
-- Extraction des règles de configuration et de templates dans `config_rules.py` et `template_rules.py`, afin de réduire la responsabilité de `scanner.py`.
+- Extraction des règles de configuration, de templates, de paramètres/secrets et de téléversements dans `config_rules.py`, `template_rules.py`, `settings_rules.py` et `upload_rules.py`, afin de réduire la responsabilité de `scanner.py`.
 - Validation de la migration de paquet : 676 tests réussis sur Python 3.10–3.14 ; corpus synthétique 13 TP / 0 FP / 0 FN ; benchmarks d'accès, d'applications propres et de projets publics réussis.
