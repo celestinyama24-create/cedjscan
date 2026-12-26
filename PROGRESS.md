@@ -3,6 +3,7 @@
 Dernière mise à jour : 2026-12-27
 
 ## Fait
+- Extension IDOR-001 des alias ORM locaux validée par PR #221 : suivi conservateur de requêtes `filter_by`/`filter` réparties sur plusieurs variables, avec filtres propriétaires authentifiés préservés. CI verte sur Python 3.10–3.14 : 715 tests réussis, couverture 95,33 % sur Python 3.12, corpus synthétique 100 % précision/rappel sur les cas étiquetés, 46 tests de contrôle d'accès réussis et scans Flask/Django propres.
 - PR #219 fusionnée (commit `4072042aaefad5e549ad5404da93969370f9e4b2`) : SEC-001 détecte désormais les valeurs littérales de secours via `os.getenv`, `os.environ.get` et `or`. CI verte sur Python 3.10–3.14 : 705 tests réussis, couverture 95,12 % sur Python 3.12, corpus labellisé à 100 % de précision/rappel sur ses cas synthétiques, scans propres et benchmark contrôle d'accès réussi.
 - PR #218 fusionnée : revue source Flask Microblog documentée ; CI verte sur Python 3.10–3.14, construction des distributions, corpus labellisé, scans Flask/Django propres et benchmark de contrôle d'accès réussis.
 - Revue source Flask Microblog (snapshot `a975ef64864354867c88e0ed3a17ba7d17dca752`) : injection de commande CLI forte, redirection à valider en navigateur, deux alertes IDOR dépendantes de la politique du graphe social ; piste de faux négatif sur la clé `SECRET_KEY` de repli dans `config.py` et limite des appels ORM chaînés documentées. Aucune règle modifiée lors de cette revue.
@@ -35,13 +36,11 @@ Dernière mise à jour : 2026-12-27
 ## Reste à faire
 - Tester le workflow de release avec un tag de préversion contrôlé, sans publication publique.
 - Étendre les mesures de précision sur des applications réelles avec revue manuelle des constats.
-- Vérifier les appels ORM chaînés avec fixtures positives/négatives appariées avant d'élargir IDOR.
 - Établir les conditions écrites de licence commerciale, de support, de mises à jour et de responsabilité avant toute remise à un client.
 - Préparer une première livraison client après validation technique, documentaire et contractuelle.
 
 ## SUITE
 1. Tester le workflow de release sur un tag de préversion contrôlé sans publication publique.
 2. Tester en environnement isolé les cas de redirection Flask et DNS rebinding SSRF avant de qualifier leur exploitabilité.
-3. Étudier les appels ORM chaînés avec corpus apparié, sans élargir une règle sans mesure.
-4. Continuer la revue manuelle de projets réels et consigner les limites observées.
-5. Préparer les conditions contractuelles de distribution commerciale avant toute remise à un client.
+3. Continuer la revue manuelle de projets réels et consigner les limites observées.
+4. Préparer les conditions contractuelles de distribution commerciale avant toute remise à un client.
