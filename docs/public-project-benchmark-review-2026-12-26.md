@@ -59,6 +59,23 @@ For SSRF, the so-called secure route performs a DNS preflight but does not bind 
 - These classifications are qualitative source-review labels for one pinned educational project. They are not a statistically meaningful precision/recall estimate and must not be generalized to production applications.
 - The current IDOR rule's report on A02 vulnerable does not replace a dedicated sensitive-response rule. That rule family remains a documented coverage gap.
 
+## FastAPI OWASP Security Lab — remaining four findings
+
+I also inspected the exact source for the remaining four findings in the ten-finding report, along with the paired secure implementations where available.
+
+| Finding | Source evidence | Manual classification |
+|---|---|---|
+| `SEC-001` `app/security.py:5` | `JWT_SECRET = "super-secret-key-change-me"` is a literal signing key used by `make_token()` and imported by the secure JWT route. | **Valid hard-coded-secret finding in the lab.** It is a deliberately obvious sample key, not evidence that a production credential was exposed. Because the secure route reuses it, signature verification alone does not make the system robust if this key is known. |
+| `CRYPTO-001` `app/db.py:46` | Seed creation computes `hashlib.md5(pw.encode()).hexdigest()`; the same schema also stores `password_plain`. | **Valid weak-password-storage finding.** MD5 is unsuitable for password hashing. The plaintext column is an additional serious design flaw, but the current alert is specifically the MD5 pattern and should not be presented as a dedicated plaintext-storage detection. |
+| `SQLI-001` `app/vulns/a03_injection/vulnerable.py:23` | Both `data.username` and `data.password` are interpolated into SQL with an f-string before `conn.execute(query)`. | **Strong positive.** User-controlled values alter the SQL statement. The paired secure module uses bound parameters; its comment explicitly limits that fix to injection and leaves password storage out of scope. |
+| `JWT-001` `app/vulns/a07_auth/vulnerable.py:11` | `jwt.decode(token, options={"verify_signature": False})` accepts claims without verifying the token signature. | **Strong positive.** The route trusts attacker-forgeable claims, including `is_admin`. The paired secure module verifies the signature and restricts the algorithm to HS256, but still relies on the hard-coded shared secret described above. |
+
+### Interpretation of the full FastAPI report
+
+The ten reported findings are now all source-reviewed at least once: one hard-coded JWT key, one weak MD5 password digest, one SQL injection, one disabled JWT signature check, two SSRF candidates, and four IDOR candidates. This is a source-level review of one intentionally vulnerable educational application, not a production accuracy benchmark.
+
+The SQL injection and JWT signature findings have clear vulnerable/fixed contrasts. The SEC-001 and CRYPTO-001 findings are also valid in the lab, with the caveats above: the signing key is an obvious lab secret, and MD5 is not the only password-storage problem present. The unresolved questions remain concentrated in IDOR policy and SSRF runtime behavior. No rule was changed as a result of this review.
+
 ## Follow-up validation
 
 1. Preserve the two social-graph IDOR candidates as review items until the expected visibility policy is confirmed.
