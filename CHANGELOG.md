@@ -1,18 +1,36 @@
-# Changelog
+# PROGRESS.md
 
-Toutes les modifications notables de CEDJSCAN sont consignées ici.
+Dernière mise à jour : 2026-12-26
 
-## [Unreleased]
-- Extraction des helpers de propagation de taint des entrées de requête et du SQL dynamique dans `taint_analysis.py`, avec conservation des méthodes et de l'helper historique via le visiteur.
-- Le moteur isole les erreurs de lecture, de syntaxe et de ressources par fichier et émet `PARSE-001` sans interrompre l'analyse du reste du projet.
-- REDIR-001 reconnaît les validations Django par `url_has_allowed_host_and_scheme` et les vérifications explicites d'hôte contre une allowlist ; le contrôle du seul `netloc` n'est pas considéré comme suffisant.
-- COOKIE-001 est couvert par des cas explicites de cookies de session créés avec `django.http.HttpResponse.set_cookie()`.
-- IDOR-001 détecte les mutations ORM `filter_by(...).delete()` et conserve les suppressions filtrées par le propriétaire ; les routes publiques ne sont ignorées que lorsqu'elles portent un marqueur explicite.
-- Le corpus labellisé contient cinq cas IDOR vulnérables et six cas sûrs, ainsi que deux cas vulnérables et deux cas sûrs pour REDIR-001 et COOKIE-001.
-- Ajout de tests pour 30 000 éléments Python et pour le budget de performance de 83 fichiers sous 10 secondes.
-- Le paquet canonique et le dossier source sont désormais `cedjscan/` ; les wrappers `secuscan` et l'ancien exécutable restent compatibles.
-- Les nouveaux rapports utilisent `"tool": "cedjscan"` ; le schéma accepte aussi l'identifiant historique `secuscan`.
-- Les historiques sont stockés sous `~/.cedjscan/history` ; un ancien dossier `~/.secuscan/history` est automatiquement réutilisé s'il est présent et qu'aucun dossier canonique n'existe.
-- Extraction des règles de configuration, de templates, de paramètres/secrets et de téléversements dans `config_rules.py`, `template_rules.py`, `settings_rules.py` et `upload_rules.py`, afin de réduire la responsabilité de `scanner.py`.
-- Ajout de `pytest-cov` à la CI ; couverture de 95,05 % (2 804 / 2 950 instructions) confirmée sur Python 3.10–3.14 avec un seuil minimal bloquant de 95 % pour le paquet canonique `cedjscan`.
-- Validation de la migration de paquet : 676 tests réussis sur Python 3.10–3.14 ; corpus synthétique 13 TP / 0 FP / 0 FN ; benchmarks d'accès, d'applications propres et de projets publics réussis.
+## Fait
+- Inventaire et audit initial du moteur, des tests, de la CI et du packaging.
+- Nom public du projet unifié en CEDJSCAN ; dépôt GitHub `celestinyama24-create/cedjscan`.
+- PR #183 : règle expérimentale DATA-001 intégrée.
+- PR #184 : correction du marquage DATA-001 après réaffectation.
+- Tâche 1 : isolation par fichier pour `RecursionError`, `MemoryError`, erreurs de lecture et fichiers mal formés ; émission de `PARSE-001` sans perdre les résultats des autres fichiers.
+- Tâche 2 : REDIR-001 reconnaît `url_has_allowed_host_and_scheme` et les comparaisons de hostname/netloc avec allowlist explicite ; le contrôle du seul netloc reste signalé.
+- Tâche 3 : COOKIE-001 couvre explicitement `HttpResponse.set_cookie()` de Django.
+- Tâche 4 : IDOR-001 détecte les suppressions ORM `filter_by(...).delete()` et les récupérations `get_or_404` ; les filtres propriétaires cumulés et routes explicitement publiques ne sont pas signalés.
+- Corpus labellisé : 5 cas IDOR vulnérables / 6 sûrs ; 2 vulnérables / 2 sûrs pour REDIR-001 et COOKIE-001.
+- Test de performance : analyse de 83 fichiers Flask en moins de 10 secondes.
+- Tâche 5 : paquet et dossier canoniques `cedjscan/`, commande `cedjscan`, compatibilité `secuscan` conservée ; migration sûre des rapports et historiques.
+- Extraction de familles de règles dans `config_rules.py`, `template_rules.py`, `settings_rules.py` et `upload_rules.py`.
+- Couverture CI configurée avec `pytest-cov` et seuil bloquant de 95 % ; mesure précédente : 95,05 % (2 804 / 2 950 instructions) sur Python 3.10 à 3.14.
+- Dernière validation enregistrée avant ce lot : tests verts sur Python 3.10 à 3.14, corpus synthétique 13 TP / 0 FP / 0 FN, auto-analyse propre et benchmarks de référence réussis.
+
+## En cours
+- Tâche 6 : découpage progressif de `scanner.py`. Les familles configuration, templates, paramètres/secrets, téléversements et analyse de taint (entrées de requête / SQL dynamique) sont isolées dans des modules dédiés.
+- Le lot d'extraction de `taint_analysis.py` doit encore passer les tests, l'auto-analyse et les benchmarks avant d'être considéré comme validé.
+- La précision sur applications réelles reste à mesurer ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
+
+## Reste à faire
+- Valider l'extraction de l'analyse de taint sur Python 3.10 à 3.14 et corriger tout échec.
+- Continuer le découpage de `scanner.py` par familles cohérentes, sans modifier les résultats.
+- Étendre les mesures de précision sur des applications réelles avec revue manuelle des constats.
+- Préparer la commercialisation après stabilisation du moteur, de la documentation, du packaging et des rapports.
+
+## SUITE
+1. Exécuter la matrice pytest / couverture sur Python 3.10–3.14.
+2. Exécuter l'auto-analyse, le corpus labellisé, le scan Flask de 83 fichiers et les benchmarks existants.
+3. Corriger tout échec avant un nouveau lot.
+4. Poursuivre l'extraction d'une famille cohérente de `scanner.py`.
