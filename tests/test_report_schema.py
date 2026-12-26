@@ -36,13 +36,14 @@ def test_generated_report_matches_documented_required_fields():
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     assert set(schema["required"]).issubset(report)
     assert report["schema_version"] == schema["properties"]["schema_version"]["const"]
-    assert report["tool"] == schema["properties"]["tool"]["const"]
+    assert report["tool"] in schema["properties"]["tool"]["enum"]
     assert report["language"] in schema["properties"]["language"]["enum"]
     assert set(schema["properties"]["summary"]["required"]).issubset(report["summary"])
     assert set(schema["properties"]["findings"]["items"]["required"]).issubset(report["findings"][0])
     assert set(schema["properties"]["engagement"]["required"]).issubset(report["engagement"])
 
 def test_json_schema_validates_generated_reports():
+    from copy import deepcopy
     from jsonschema import Draft202012Validator, FormatChecker
 
     result = ScanResult()
@@ -58,6 +59,11 @@ def test_json_schema_validates_generated_reports():
     Draft202012Validator.check_schema(schema)
     validator = Draft202012Validator(schema, format_checker=FormatChecker())
     validator.validate(report)
+
+    # Les rapports historiques restent valides pendant la migration douce.
+    legacy_report = deepcopy(report)
+    legacy_report["tool"] = "secuscan"
+    validator.validate(legacy_report)
 
 
 def test_json_schema_rejects_invalid_report_fields():

@@ -1,3 +1,4 @@
-"""CEDJSCAN : analyseur statique de sécurité pour applications web Python."""
+"""Compatibility package: legacy imports are forwarded to :mod:`cedjscan`."""
+from cedjscan import __version__
 
-__version__ = "0.1.0"
+__all__ = ["__version__"]

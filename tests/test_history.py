@@ -71,7 +71,7 @@ def test_save_list_and_load_history(tmp_path):
     assert entries[0]["id"] == scan_id
     assert entries[0]["target"] == "demo"
     assert entries[0]["total_findings"] == 2
-    assert load_history(scan_id, tmp_path)["tool"] == "secuscan"
+    assert load_history(scan_id, tmp_path)["tool"] == "secuscan"  # rapport historique conservé
 
 
 def test_history_ignores_invalid_json_files(tmp_path):
@@ -238,3 +238,29 @@ def test_load_history_rejects_non_string_severity_without_crashing(tmp_path):
 
     with pytest.raises(ValueError, match="rapport CEDJSCAN valide"):
         load_history("bad-severity", tmp_path)
+
+
+def test_history_accepts_new_cedjscan_report_identity(tmp_path):
+    report = sample_report("canonical-project")
+    report["tool"] = "cedjscan"
+    scan_id = save_report(report, tmp_path)
+
+    assert load_history(scan_id, tmp_path)["tool"] == "cedjscan"
+
+
+def test_default_history_dir_reuses_legacy_directory_without_copying(tmp_path, monkeypatch):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    legacy = tmp_path / ".secuscan" / "history"
+    legacy.mkdir(parents=True)
+
+    assert default_history_dir() == legacy
+
+
+def test_default_history_dir_prefers_canonical_directory_when_both_exist(tmp_path, monkeypatch):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    legacy = tmp_path / ".secuscan" / "history"
+    canonical = tmp_path / ".cedjscan" / "history"
+    legacy.mkdir(parents=True)
+    canonical.mkdir(parents=True)
+
+    assert default_history_dir() == canonical

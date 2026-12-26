@@ -34,8 +34,8 @@ web = ["flask>=3.0"]
 test = ["jsonschema>=4.20,<5", "pytest>=8,<9"]
 
 [project.scripts]
-cedjscan = "secuscan.cli:main"
+cedjscan = "cedjscan.cli:main"
 secuscan = "secuscan.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["secuscan*"]
+include = ["cedjscan*", "secuscan*"]

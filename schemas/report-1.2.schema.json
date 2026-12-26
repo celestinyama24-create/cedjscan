@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/celestinyama24-create/secuscan/blob/main/schemas/report-1.2.schema.json",
+  "$id": "https://github.com/celestinyama24-create/cedjscan/blob/main/schemas/report-1.2.schema.json",
   "title": "CEDJSCAN JSON report 1.2",
   "description": "Stable structure emitted by CEDJSCAN build_report for schema_version 1.2.",
   "type": "object",
@@ -16,7 +16,7 @@
   ],
   "properties": {
     "schema_version": { "const": "1.2" },
-    "tool": { "const": "secuscan" },
+    "tool": { "enum": ["cedjscan", "secuscan"] },
     "version": { "type": "string" },
     "language": { "enum": ["en", "fr", "es", "de"] },
     "target": { "type": "string" },

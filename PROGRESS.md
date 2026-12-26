@@ -17,7 +17,7 @@ Dernière mise à jour : 2026-12-26
 - Fichiers de pilotage `REGLES.md`, `PROGRESS.md` et `CHANGELOG.md` ajoutés.
 
 ## En cours
-- Tâche 5 : migration douce du namespace et du dossier Python vers `cedjscan`, avec compatibilité `secuscan`.
+- Tâche 5 : implémentation canonique copiée dans `cedjscan/` ; wrappers de compatibilité `secuscan`, nouvelle commande, nouveau dossier d'historique avec réutilisation de l'ancien, et prise en charge des anciens rapports.
 - Tâche 6 : extraction supplémentaire de familles de règles hors de `scanner.py`.
 - Mesure de la couverture globale et progression vers le seuil de 95 %.
 
@@ -29,9 +29,9 @@ Dernière mise à jour : 2026-12-26
 - Déclarer le projet terminé uniquement avec tests verts, couverture ≥ 95 %, auto-analyse propre et changelog à jour.
 
 ## SUITE
-1. Créer le namespace et le dossier `cedjscan` comme implémentation canonique.
-2. Transformer progressivement `secuscan` en couche de compatibilité (imports et commande).
-3. Mettre à jour le packaging, les points d'entrée et les tests de migration.
+1. Valider la migration du namespace et du dossier avec la matrice CI Python 3.10–3.14.
+2. Vérifier les imports historiques `secuscan.*`, l'ancien exécutable et les rapports / historiques hérités.
+3. Fusionner la migration seulement si les tests, l'auto-analyse et les benchmarks restent verts.
 4. Extraire une famille de règles de `scanner.py` vers un module dédié sans changer les résultats.
 5. Activer la couverture dans la CI, mesurer le pourcentage et combler les lacunes jusqu'à ≥ 95 %.
 6. Lancer pytest, auto-analyse, corpus, scan Flask 83 fichiers et benchmarks publics ; corriger tout échec.

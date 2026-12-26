@@ -101,3 +101,13 @@ def test_load_baseline_rejects_symlinked_report(tmp_path):
 def test_load_baseline_rejects_directory(tmp_path):
     with pytest.raises(ValueError, match="fichier ordinaire"):
         load_baseline(tmp_path)
+
+
+def test_load_baseline_accepts_canonical_cedjscan_report(tmp_path):
+    path = tmp_path / "canonical-baseline.json"
+    path.write_text(
+        json.dumps({"tool": "cedjscan", "findings": [finding()]}),
+        encoding="utf-8",
+    )
+
+    assert load_baseline(path)[finding_key(finding())] == 1

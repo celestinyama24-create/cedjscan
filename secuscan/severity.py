@@ -1,9 +1,6 @@
-"""Constantes partagées pour l'ordre des niveaux de gravité."""
+"""Compatibility alias for :mod:`cedjscan.severity`."""
+from importlib import import_module
+import sys
 
-SEVERITY_ORDER = (
-    "critique",
-    "haute",
-    "moyenne",
-    "faible",
-    "info",
-)
+_module = import_module("cedjscan.severity")
+sys.modules[__name__] = _module

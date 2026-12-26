@@ -82,7 +82,7 @@ cedjscan ./mon-projet --language es
 cedjscan ./mon-projet --language de
 ```
 
-L'option courte `--lang` est également disponible. La variable d'environnement `SECU_SCAN_LANG` permet de définir la langue par défaut pour la session. Les codes de langue régionaux comme `fr_FR`, `fr-CA`, `es_ES` et `de-DE` sont normalisés.
+L'option courte `--lang` est également disponible. La variable d'environnement `CEDJSCAN_LANG` définit la langue par défaut ; l'ancien nom `SECU_SCAN_LANG` reste accepté comme alias. Les codes de langue régionaux comme `fr_FR`, `fr-CA`, `es_ES` et `de-DE` sont normalisés.
 
 Les identifiants de règles (par exemple `SQLI-001`) et les valeurs de gravité du JSON restent stables pour préserver l'intégration avec les outils existants. Les descriptions et correctifs destinés aux personnes, ainsi que les libellés des rapports PDF, suivent la langue choisie. Les descriptions d'avis provenant de bases externes de vulnérabilités peuvent rester dans leur langue d'origine.
 ### Historique des analyses en anglais, français, espagnol ou allemand
@@ -206,7 +206,7 @@ Le tableau de bord affiche les 20 dernières analyses de l'historique local, leu
 
 ## Historique des analyses
 
-Chaque analyse est automatiquement enregistrée au format JSON dans `~/.secuscan/history` (dans le profil de l'utilisateur). Les rapports restent sur la machine et ne sont pas envoyés à un service externe. Sous POSIX, le dossier d'historique par défaut est protégé en mode `700` et les rapports en mode `600` afin de limiter l'accès aux autres comptes locaux.
+Chaque nouvelle installation enregistre les analyses au format JSON dans `~/.cedjscan/history` (dans le profil de l'utilisateur). Si l'ancien dossier `~/.secuscan/history` existe et qu'aucun dossier canonique n'existe, il est réutilisé automatiquement afin de préserver l'historique existant. Les rapports restent sur la machine et ne sont pas envoyés à un service externe. Sous POSIX, le dossier d'historique par défaut est protégé en mode `700` et les rapports en mode `600` afin de limiter l'accès aux autres comptes locaux.
 
 ```bash
 # Afficher les analyses enregistrées
@@ -257,4 +257,4 @@ CEDJSCAN est un logiciel propriétaire. **Tous droits réservés.** Aucune autor
 
 ## Identifiants techniques et compatibilité
 
-Le nom commercial est **CEDJSCAN**. La commande recommandée est `cedjscan` ; l'ancienne commande `secuscan` reste disponible comme alias de compatibilité. Le namespace Python `secuscan` et le dossier d'historique `~/.secuscan` sont conservés dans cette version afin de ne pas casser les intégrations existantes ni les rapports déjà enregistrés.
+Le paquet Python canonique est `cedjscan`, le dossier source est `cedjscan/` et la commande recommandée est `cedjscan`. L'ancien namespace `secuscan` et la commande `secuscan` restent disponibles comme alias de compatibilité. Les rapports historiques identifiés par `"tool": "secuscan"` et l'ancien dossier `~/.secuscan/history` restent acceptés.

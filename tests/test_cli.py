@@ -70,7 +70,7 @@ def test_cli_json_output_is_valid(tmp_path, capsys):
     output = json.loads(capsys.readouterr().out)
 
     assert exit_code == 1
-    assert output["tool"] == "secuscan"
+    assert output["tool"] == "cedjscan"
     assert output["findings"][0]["rule"] == "SEC-001"
     assert output["findings"][0]["severity"] == "critique"
 
@@ -242,7 +242,9 @@ def test_cli_version_option(capsys):
         assert exc.code == 0
     else:
         raise AssertionError("--version should exit through argparse")
-    assert __version__ in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert output.startswith("cedjscan ")
+    assert __version__ in output
 
 
 def test_cli_rejects_port_outside_valid_range(tmp_path):
