@@ -3,6 +3,8 @@
 Toutes les modifications notables de CEDJSCAN sont consignées ici.
 
 ## [Unreleased]
+- Revue source des quatre autres constats FastAPI : clé JWT de laboratoire codée en dur, digest MD5, injection SQL par interpolation et désactivation de la vérification JWT ; limites des correctifs associés documentées. Les dix constats du rapport ont été examinés sans modifier les règles.
+- PR #216 : revue manuelle des six candidats IDOR/SSRF FastAPI documentée ; validation CI verte (693 tests, 95,08 % de couverture, scans propres sans constat, corpus de contrôle d'accès 13 TP / 0 FP / 0 FN / 13 TN). Aucun changement des règles.
 - Revue manuelle approfondie du snapshot FastAPI épinglé : A01 « secure » reste vulnérable car l'identité vient d'un en-tête contrôlé par le client ; A02 distingue l'exposition de mots de passe de la lecture de profil ; SSRF « secure » conserve un risque de DNS rebinding. Aucun changement des règles.
 - Ajout d'un guide d'installation utilisateur pour les distributions wheel, avec procédures Windows/macOS/Linux, extras, vérification, confidentialité et désinstallation.
 - Ajout d'une checklist de préparation commerciale et d'un workflow lançable manuellement ou sur tags `v*` qui construit wheel/sdist, vérifie les métadonnées, teste l'installation isolée et génère SHA-256 sans publier automatiquement.
