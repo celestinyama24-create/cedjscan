@@ -1,4 +1,4 @@
-"""Spanish and German translations for SecuScan.
+"""Spanish and German translations for CEDJSCAN.
 
 The core scanner and rule identifiers remain language-independent.
 """
@@ -7,11 +7,11 @@ import re
 
 CATALOG_TRANSLATIONS = {
     "es": {
-        "cli.no_findings": "Las reglas actuales de SecuScan no han detectado hallazgos.",
+        "cli.no_findings": "Las reglas actuales de CEDJSCAN no han detectado hallazgos.",
         "cli.fix": "Corrección recomendada",
         "cli.total": "Total: {count} hallazgo(s) — {summary}",
         "cli.history_empty": "No hay análisis registrados en: {directory}",
-        "cli.history_title": "Historial de SecuScan — {count} análisis",
+        "cli.history_title": "Historial de CEDJSCAN — {count} análisis",
         "cli.finding_count": "{count} hallazgo(s)",
         "cli.history_directory": "Directorio: {directory}",
         "cli.history_target": "Objetivo: {target}",
@@ -25,10 +25,10 @@ CATALOG_TRANSLATIONS = {
         "cli.dependencies_no_files": "ADVERTENCIA: no se encontraron archivos de dependencias compatibles; no se realizó la auditoría de dependencias.",
         "cli.dependencies_unavailable": "ADVERTENCIA: pip-audit no está instalado; las dependencias NO se auditaron. Instálelo con pip install '.[security]' y vuelva a ejecutar --dependencies.",
         "cli.dependencies_error": "Error al auditar dependencias: {error}",
-        "report.title": "SecuScan — Informe de seguridad",
+        "report.title": "CEDJSCAN — Informe de seguridad",
         "report.subtitle": "Informe de análisis estático • Generado: {date}",
         "report.target": "Objetivo",
-        "report.version": "Versión de SecuScan",
+        "report.version": "Versión de CEDJSCAN",
         "report.schema_version": "Versión del esquema del informe",
         "report.client": "Cliente",
         "report.engagement": "Referencia del encargo",
@@ -77,8 +77,8 @@ CATALOG_TRANSLATIONS = {
         "web.col_report": "Informe",
         "web.view": "Ver →",
         "web.no_scans": "No hay análisis registrados",
-        "web.first_scan": "Ejecute su primer análisis con el comando SecuScan. El informe aparecerá aquí.",
-        "web.footer": "SecuScan · Los informes permanecen en este equipo.",
+        "web.first_scan": "Ejecute su primer análisis con el comando CEDJSCAN. El informe aparecerá aquí.",
+        "web.footer": "CEDJSCAN · Los informes permanecen en este equipo.",
         "web.language": "Idioma",
         "web.search": "Buscar objetivo",
         "web.search_placeholder": "Introduzca una ruta de proyecto…",
@@ -101,11 +101,11 @@ CATALOG_TRANSLATIONS = {
         "web.risk.info": "info",
     },
     "de": {
-        "cli.no_findings": "Die aktuellen SecuScan-Regeln haben keine Befunde erkannt.",
+        "cli.no_findings": "Die aktuellen CEDJSCAN-Regeln haben keine Befunde erkannt.",
         "cli.fix": "Empfohlene Behebung",
         "cli.total": "Gesamt: {count} Befund(e) — {summary}",
         "cli.history_empty": "Keine Scans gespeichert unter: {directory}",
-        "cli.history_title": "SecuScan-Verlauf — {count} Scan(s)",
+        "cli.history_title": "CEDJSCAN-Verlauf — {count} Scan(s)",
         "cli.finding_count": "{count} Befund(e)",
         "cli.history_directory": "Verzeichnis: {directory}",
         "cli.history_target": "Ziel: {target}",
@@ -119,10 +119,10 @@ CATALOG_TRANSLATIONS = {
         "cli.dependencies_no_files": "WARNUNG: Keine unterstützten Abhängigkeitsdateien gefunden; es wurde kein Abhängigkeitsaudit durchgeführt.",
         "cli.dependencies_unavailable": "WARNUNG: pip-audit ist nicht installiert; Abhängigkeiten wurden NICHT geprüft. Installieren Sie es mit pip install '.[security]' und führen Sie --dependencies erneut aus.",
         "cli.dependencies_error": "Fehler beim Abhängigkeitsaudit: {error}",
-        "report.title": "SecuScan — Sicherheitsbericht",
+        "report.title": "CEDJSCAN — Sicherheitsbericht",
         "report.subtitle": "Statischer Analysebericht • Erstellt: {date}",
         "report.target": "Ziel",
-        "report.version": "SecuScan-Version",
+        "report.version": "CEDJSCAN-Version",
         "report.schema_version": "Berichtsschema-Version",
         "report.client": "Kunde",
         "report.engagement": "Auftragsreferenz",
@@ -171,8 +171,8 @@ CATALOG_TRANSLATIONS = {
         "web.col_report": "Bericht",
         "web.view": "Anzeigen →",
         "web.no_scans": "Keine Scans gespeichert",
-        "web.first_scan": "Starten Sie Ihren ersten Scan mit dem SecuScan-Befehl. Der Bericht erscheint hier.",
-        "web.footer": "SecuScan · Berichte bleiben auf diesem Computer.",
+        "web.first_scan": "Starten Sie Ihren ersten Scan mit dem CEDJSCAN-Befehl. Der Bericht erscheint hier.",
+        "web.footer": "CEDJSCAN · Berichte bleiben auf diesem Computer.",
         "web.language": "Sprache",
         "web.search": "Ziel suchen",
         "web.search_placeholder": "Projektpfad eingeben…",
