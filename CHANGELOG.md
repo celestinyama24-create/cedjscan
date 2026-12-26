@@ -3,6 +3,7 @@
 Toutes les modifications notables de CEDJSCAN sont consignées ici.
 
 ## [Unreleased]
+- Revue manuelle approfondie du snapshot FastAPI épinglé : A01 « secure » reste vulnérable car l'identité vient d'un en-tête contrôlé par le client ; A02 distingue l'exposition de mots de passe de la lecture de profil ; SSRF « secure » conserve un risque de DNS rebinding. Aucun changement des règles.
 - Ajout d'un guide d'installation utilisateur pour les distributions wheel, avec procédures Windows/macOS/Linux, extras, vérification, confidentialité et désinstallation.
 - Ajout d'une checklist de préparation commerciale et d'un workflow lançable manuellement ou sur tags `v*` qui construit wheel/sdist, vérifie les métadonnées, teste l'installation isolée et génère SHA-256 sans publier automatiquement.
 - Clarification du README : l'installation éditable est réservée au développement ; les utilisateurs finaux suivent le guide de distribution.
