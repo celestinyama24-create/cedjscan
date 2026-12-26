@@ -1,8 +1,20 @@
-"""Tests for the extracted file-family rule modules."""
-from cedjscan import config_rules, scanner, template_rules
+"""Tests for the extracted rule-family modules."""
+from cedjscan import (
+    config_rules,
+    scanner,
+    settings_rules,
+    template_rules,
+    upload_rules,
+)
 
 
 def test_scanner_delegates_template_and_config_files_to_rule_modules():
     assert scanner.scan_template_file is template_rules.scan_template_file
     assert scanner.scan_config_file is config_rules.scan_config_file
     assert scanner._has_database_url_credentials is config_rules._has_database_url_credentials
+
+
+def test_scanner_composes_settings_and_upload_rule_mixins():
+    assert issubclass(scanner._Visitor, settings_rules._SettingsRulesMixin)
+    assert issubclass(scanner._Visitor, upload_rules._UploadRulesMixin)
+    assert scanner._flask_upload_size_limit_status is upload_rules._flask_upload_size_limit_status

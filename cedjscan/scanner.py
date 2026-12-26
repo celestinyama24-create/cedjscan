@@ -6,7 +6,6 @@ from .call_rules import _CallRulesMixin
 from .access_control import scan_access_control
 from .data_exposure import scan_sensitive_response_exposure
 from .rule_constants import (
-    SECRET_NAMES,
     SEV_CRITICAL,
     SEV_HIGH,
     SEV_INFO,
@@ -16,6 +15,8 @@ from .rule_constants import (
 )
 from .config_rules import _has_database_url_credentials, scan_config_file
 from .template_rules import scan_template_file
+from .settings_rules import _SettingsRulesMixin
+from .upload_rules import _UploadRulesMixin, _flask_upload_size_limit_status
 from copy import deepcopy
 import re
 from dataclasses import dataclass, field
@@ -70,7 +71,7 @@ def _sql_expression_kind(node: ast.AST) -> Optional[str]:
     return None
 
 
-class _Visitor(_CallRulesMixin, ast.NodeVisitor):
+class _Visitor(_SettingsRulesMixin, _UploadRulesMixin, _CallRulesMixin, ast.NodeVisitor):
     def __init__(self, filename: str, result: ScanResult, external_function_taint_summaries: dict[tuple[str, str], list[dict[str, object]]] | None = None) -> None:
         self.external_function_taint_summaries = external_function_taint_summaries or {}
         self.filename = filename
@@ -433,181 +434,6 @@ class _Visitor(_CallRulesMixin, ast.NodeVisitor):
     def _flag(self, node: ast.AST, rule: str, severity: str, message: str, fix: str) -> None:
         self.result.add(self.filename, getattr(node, "lineno", 0), rule, severity, message, fix)
 
-    def _check_secret_assignment(self, target: ast.AST, value: ast.AST, node: ast.AST) -> None:
-        name = target.id if isinstance(target, ast.Name) else (
-            target.attr if isinstance(target, ast.Attribute) else (
-                target.slice.value if isinstance(target, ast.Subscript)
-                and isinstance(target.slice, ast.Constant)
-                and isinstance(target.slice.value, str) else None
-            )
-        )
-        if name and SECRET_NAMES.fullmatch(name) and isinstance(value, ast.Constant):
-            secret_value = value.value
-            if isinstance(secret_value, str) and len(secret_value) >= 4 and not re.match(r"https?://", secret_value):
-                self._flag(
-                    node, "SEC-001", SEV_CRITICAL,
-                    f"Secret codé en dur dans « {name} ».",
-                    "Déplacer le secret dans une variable d'environnement (os.environ / python-dotenv).",
-                )
-
-    def _check_django_security_setting(
-        self, target: ast.AST, value: ast.AST, node: ast.AST
-    ) -> None:
-        """Flag explicitly unsafe Django deployment settings."""
-        name = None
-        if isinstance(target, ast.Name):
-            name = target.id
-        elif isinstance(target, ast.Attribute):
-            name = target.attr
-        elif isinstance(target, ast.Constant) and isinstance(target.value, str):
-            name = target.value
-        elif (
-            isinstance(target, ast.Subscript)
-            and isinstance(target.slice, ast.Constant)
-            and isinstance(target.slice.value, str)
-        ):
-            name = target.slice.value
-        if name in {
-            "SECURE_SSL_REDIRECT",
-            "SECURE_CONTENT_TYPE_NOSNIFF",
-        } and isinstance(value, ast.Constant) and value.value is False:
-            self._flag(
-                node, "CFG-002", SEV_MEDIUM,
-                f"Le paramètre Django {name} est explicitement désactivé.",
-                "Activer ce paramètre en production afin de renforcer le transport HTTPS et les en-têtes de sécurité.",
-            )
-        elif name == "SECURE_HSTS_SECONDS":
-            hsts_value = None
-            if isinstance(value, ast.Constant):
-                hsts_value = value.value
-            elif (
-                isinstance(value, ast.UnaryOp)
-                and isinstance(value.op, ast.USub)
-                and isinstance(value.operand, ast.Constant)
-                and isinstance(value.operand.value, int)
-                and not isinstance(value.operand.value, bool)
-            ):
-                hsts_value = -value.operand.value
-            if (
-                isinstance(hsts_value, int)
-                and not isinstance(hsts_value, bool)
-                and hsts_value <= 0
-            ):
-                self._flag(
-                    node, "CFG-002", SEV_MEDIUM,
-                    "SECURE_HSTS_SECONDS est nul ou négatif : le navigateur ne reçoit pas de politique HSTS effective.",
-                    "Configurer une durée HSTS positive après avoir confirmé que tout le site fonctionne en HTTPS.",
-                )
-        elif name == "ALLOWED_HOSTS" and isinstance(value, (ast.List, ast.Tuple, ast.Set)):
-            if any(
-                isinstance(item, ast.Constant) and item.value == "*"
-                for item in value.elts
-            ):
-                self._flag(
-                    node, "CFG-002", SEV_MEDIUM,
-                    "ALLOWED_HOSTS autorise tous les hôtes avec le joker « * ».",
-                    "Définir explicitement les noms d'hôte attendus dans ALLOWED_HOSTS.",
-                )
-        elif (
-            name == "SECURE_REFERRER_POLICY"
-            and isinstance(value, ast.Constant)
-            and isinstance(value.value, str)
-            and value.value.strip().lower() == "unsafe-url"
-        ):
-            self._flag(
-                node, "CFG-003", SEV_MEDIUM,
-                "SECURE_REFERRER_POLICY utilise « unsafe-url » et peut transmettre l'URL complète à des sites tiers.",
-                "Préférer une politique limitant les informations du référent, par exemple strict-origin-when-cross-origin ou no-referrer.",
-            )
-        elif (
-            name == "SECURE_CROSS_ORIGIN_OPENER_POLICY"
-            and isinstance(value, ast.Constant)
-            and isinstance(value.value, str)
-            and value.value.strip().lower() == "unsafe-none"
-        ):
-            self._flag(
-                node, "CFG-003", SEV_MEDIUM,
-                "SECURE_CROSS_ORIGIN_OPENER_POLICY utilise « unsafe-none » et désactive l'isolation des contextes de navigation.",
-                "Conserver same-origin lorsque l'application le permet, ou choisir une politique COOP adaptée après vérification des flux inter-fenêtres.",
-            )
-
-    def _check_django_cookie_setting(
-        self, target: ast.AST, value: ast.AST, node: ast.AST
-    ) -> None:
-        """Detect Django session/CSRF cookies explicitly sent without Secure."""
-        name = None
-        if isinstance(target, ast.Name):
-            name = target.id
-        elif isinstance(target, ast.Attribute):
-            name = target.attr
-        elif isinstance(target, ast.Constant) and isinstance(target.value, str):
-            name = target.value
-        elif (
-            isinstance(target, ast.Subscript)
-            and isinstance(target.slice, ast.Constant)
-            and isinstance(target.slice.value, str)
-        ):
-            name = target.slice.value
-        if (
-            name == "SESSION_COOKIE_HTTPONLY"
-            and isinstance(value, ast.Constant)
-            and value.value is False
-        ):
-            self._flag(
-                node, "COOKIE-004", SEV_MEDIUM,
-                "Le cookie de session Django est explicitement configuré sans l'attribut HttpOnly.",
-                "Activer SESSION_COOKIE_HTTPONLY en production pour empêcher l'accès direct au cookie de session depuis JavaScript.",
-            )
-        if (
-            name in {"SESSION_COOKIE_SECURE", "CSRF_COOKIE_SECURE"}
-            and isinstance(value, ast.Constant)
-            and value.value is False
-        ):
-            cookie_type = "session" if name == "SESSION_COOKIE_SECURE" else "CSRF"
-            self._flag(
-                node, "COOKIE-003", SEV_MEDIUM,
-                f"Le cookie Django {cookie_type} est explicitement configuré sans l'attribut Secure.",
-                "Activer " + name + " en production et servir l'application exclusivement en HTTPS.",
-            )
-
-    def _check_debug_assignment(self, target: ast.AST, value: ast.AST, node: ast.AST) -> None:
-        """Repère les paramètres DEBUG explicitement activés dans le code."""
-        if not isinstance(value, ast.Constant) or value.value is not True:
-            return
-        name = None
-        if isinstance(target, ast.Name):
-            name = target.id
-        elif isinstance(target, ast.Attribute):
-            name = target.attr
-        elif isinstance(target, ast.Constant) and isinstance(target.value, str):
-            name = target.value
-        elif (
-            isinstance(target, ast.Subscript)
-            and isinstance(target.slice, ast.Constant)
-            and isinstance(target.slice.value, str)
-        ):
-            name = target.slice.value
-        if name == "DEBUG":
-            self._flag(
-                node, "CFG-001", SEV_MEDIUM,
-                "Le paramètre DEBUG est explicitement activé ; cela peut exposer des informations sensibles si cette configuration est utilisée en production.",
-                "Désactiver DEBUG dans les paramètres de production et vérifier que la configuration de déploiement remplace bien les valeurs de développement.",
-            )
-
-    def _check_secret_mapping_entry(self, key: ast.AST, value: ast.AST, node: ast.AST) -> None:
-        if not isinstance(key, ast.Constant) or not isinstance(key.value, str):
-            return
-        name = key.value
-        if not SECRET_NAMES.fullmatch(name) or not isinstance(value, ast.Constant):
-            return
-        secret_value = value.value
-        if isinstance(secret_value, str) and len(secret_value) >= 4 and not re.match(r"https?://", secret_value):
-            self._flag(
-                node, "SEC-001", SEV_CRITICAL,
-                f"Secret codé en dur dans la clé de dictionnaire « {name} ».",
-                "Déplacer le secret dans une variable d'environnement (os.environ / python-dotenv).",
-            )
-
     def visit_Constant(self, node: ast.Constant) -> None:  # noqa: N802
         if isinstance(node.value, str) and _has_database_url_credentials(node.value):
             self._flag(
@@ -625,17 +451,6 @@ class _Visitor(_CallRulesMixin, ast.NodeVisitor):
                 self._check_django_security_setting(key, value, node)
                 self._check_django_cookie_setting(key, value, node)
         self.generic_visit(node)
-
-    @staticmethod
-    def _security_sensitive_target(target: ast.AST) -> bool:
-        name = target.id if isinstance(target, ast.Name) else (
-            target.attr if isinstance(target, ast.Attribute) else ""
-        )
-        return bool(re.search(
-            r"(?:secret|token|password|passwd|session|csrf|api[_-]?key|private[_-]?key|signing[_-]?key|nonce)",
-            name,
-            re.IGNORECASE,
-        ))
 
     def visit_Assign(self, node: ast.Assign) -> None:  # noqa: N802
         value_container_items = self._container_sql_items(node.value)
@@ -1289,58 +1104,6 @@ class _Visitor(_CallRulesMixin, ast.NodeVisitor):
                         )
         self.generic_visit(node)
 
-    def _is_uploaded_files_collection(self, node: ast.AST) -> bool:
-        """Repère request.files, y compris lorsqu'une variable en conserve l'alias."""
-        for item in ast.walk(node):
-            if isinstance(item, ast.Name) and item.id in self.uploaded_files_collection_names:
-                return True
-            if (
-                isinstance(item, ast.Attribute)
-                and item.attr in {"files", "FILES"}
-                and isinstance(item.value, ast.Name)
-                and item.value.id == "request"
-            ):
-                return True
-        return False
-
-    def _contains_uploaded_file(self, node: ast.AST) -> bool:
-        """Repère un objet fichier provenant de request.files ou d'un alias local."""
-        for item in ast.walk(node):
-            if isinstance(item, ast.Name):
-                if item.id in self.upload_file_names or item.id in self.uploaded_files_collection_names:
-                    return True
-            if (
-                isinstance(item, ast.Attribute)
-                and item.attr in {"files", "FILES"}
-                and isinstance(item.value, ast.Name)
-                and item.value.id == "request"
-            ):
-                return True
-        return False
-
-    def _is_secure_filename_call(self, node: ast.Call) -> bool:
-        if isinstance(node.func, ast.Name):
-            imported = self.imported_names.get(node.func.id, "")
-            return node.func.id == "secure_filename" or imported.endswith(".secure_filename")
-        return isinstance(node.func, ast.Attribute) and node.func.attr == "secure_filename"
-
-    def _contains_unsafe_upload_filename(self, node: ast.AST) -> bool:
-        """Repère filename issu d'un upload, sauf s'il est passé par secure_filename()."""
-        def visit(item: ast.AST) -> bool:
-            if isinstance(item, ast.Call) and self._is_secure_filename_call(item):
-                return False
-            if isinstance(item, ast.Name) and item.id in self.unsafe_upload_filename_names:
-                return True
-            if (
-                isinstance(item, ast.Attribute)
-                and item.attr == "filename"
-                and self._contains_uploaded_file(item.value)
-            ):
-                return True
-            return any(visit(child) for child in ast.iter_child_nodes(item))
-
-        return visit(node)
-
     def _is_pathlib_constructor(self, node: ast.AST) -> bool:
         if not isinstance(node, ast.Call):
             return False
@@ -1858,78 +1621,6 @@ def scan_python_file(
             "Fichier inaccessible ou impossible à analyser ; son contenu n'a pas pu être contrôlé.",
             "Vérifier les droits de lecture, l'encodage et la structure du fichier, puis relancer l'analyse.",
         )
-
-
-def _flask_upload_size_limit_status(path: Path) -> tuple[bool, bool, int | None]:
-    """Retourne si le fichier contient un upload Flask et une limite applicative."""
-    try:
-        tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"), filename=str(path))
-    except (SyntaxError, UnicodeError, OSError):
-        return False, False, None
-
-    has_upload = any(
-        isinstance(node, ast.Attribute)
-        and node.attr == "files"
-        and isinstance(node.value, ast.Name)
-        and node.value.id == "request"
-        for node in ast.walk(tree)
-    )
-    def is_disabled(value: ast.AST | None) -> bool:
-        return isinstance(value, ast.Constant) and (
-            value.value is None
-            or isinstance(value.value, bool)
-            or (isinstance(value.value, (int, float)) and value.value <= 0)
-        )
-
-    limit_declared = False
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.Assign, ast.AnnAssign)):
-            value = node.value
-            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            for target in targets:
-                is_named_setting = isinstance(target, ast.Name) and target.id == "MAX_CONTENT_LENGTH"
-                is_config_key = (
-                    isinstance(target, ast.Subscript)
-                    and isinstance(target.value, ast.Attribute)
-                    and target.value.attr == "config"
-                    and isinstance(target.slice, ast.Constant)
-                    and target.slice.value == "MAX_CONTENT_LENGTH"
-                )
-                is_attribute_setting = isinstance(target, ast.Attribute) and target.attr == "MAX_CONTENT_LENGTH"
-                if is_named_setting or is_config_key or is_attribute_setting:
-                    if not is_disabled(value):
-                        limit_declared = True
-        elif isinstance(node, ast.Call):
-            func = node.func
-            is_config_update = (
-                isinstance(func, ast.Attribute)
-                and func.attr == "update"
-                and isinstance(func.value, ast.Attribute)
-                and func.value.attr == "config"
-            )
-            if is_config_update:
-                for keyword in node.keywords:
-                    if keyword.arg == "MAX_CONTENT_LENGTH" and not is_disabled(keyword.value):
-                        limit_declared = True
-        elif isinstance(node, ast.Dict):
-            for key, value in zip(node.keys, node.values):
-                if (
-                    isinstance(key, ast.Constant)
-                    and key.value == "MAX_CONTENT_LENGTH"
-                    and not is_disabled(value)
-                ):
-                    limit_declared = True
-
-    upload_nodes = [
-        node for node in ast.walk(tree)
-        if isinstance(node, ast.Attribute)
-        and node.attr == "files"
-        and isinstance(node.value, ast.Name)
-        and node.value.id == "request"
-    ]
-    first_line = min((getattr(node, "lineno", 1) for node in upload_nodes), default=1)
-    return has_upload, limit_declared, first_line if has_upload else None
-
 
 
 def scan_directory(root: Path) -> ScanResult:
