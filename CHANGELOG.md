@@ -3,7 +3,8 @@
 Toutes les modifications notables de CEDJSCAN sont consignées ici.
 
 ## [Unreleased]
-- Extraction en cours du suivi des affectations, des alias d'objets, des états de taint et des conteneurs SQL dans `assignment_analysis.py`.
+- Extraction du suivi des affectations, des alias d'objets, des états de taint et des conteneurs SQL dans `assignment_analysis.py`.
+- Validation : 688 tests réussis sur Python 3.10–3.14, couverture 95,08 % (2 840 / 2 987 instructions), corpus labellisé, scans propres et benchmark contrôle d'accès réussis.
 - Extraction de l'analyse des branches `if`, de la fusion conservative des états et du contrôle du MIME client dans `control_flow_analysis.py`.
 - Validation : 687 tests réussis sur Python 3.10–3.14, couverture 95,07 % (2 833 / 2 980 instructions), corpus labellisé, scans propres et benchmark contrôle d'accès réussis.
 - Extraction de la résolution des imports, des alias et de l'identification des clients HTTP dans `import_analysis.py`.
