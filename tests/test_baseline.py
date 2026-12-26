@@ -1,4 +1,4 @@
-"""Régressions de comparaison des lignes de base SecuScan."""
+"""Régressions de comparaison des lignes de base CEDJSCAN."""
 import json
 import os
 
@@ -75,7 +75,7 @@ def test_load_baseline_rejects_non_secuscan_report(tmp_path):
     path = tmp_path / "foreign.json"
     path.write_text(json.dumps({"tool": "other", "findings": []}), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="rapport JSON SecuScan"):
+    with pytest.raises(ValueError, match="rapport JSON CEDJSCAN"):
         load_baseline(path)
 
 
