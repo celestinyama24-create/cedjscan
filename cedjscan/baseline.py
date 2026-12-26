@@ -74,7 +74,7 @@ def load_baseline(path: str | Path) -> Counter:
     data = json.loads(_read_baseline_text(Path(path)))
     if (
         not isinstance(data, dict)
-        or data.get("tool") != "secuscan"
+        or data.get("tool") not in {"cedjscan", "secuscan"}
         or not isinstance(data.get("findings"), list)
     ):
         raise ValueError(
