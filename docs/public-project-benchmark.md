@@ -83,20 +83,32 @@ they do not fail merely because findings are reported.
 
 ## FastAPI public-project review — 2026-12-26
 
-The pinned `gabryelvs/owasp-security-lab` snapshot produced four findings:
+The pinned `gabryelvs/owasp-security-lab` snapshot now produces ten findings:
 
-| File / location | Rule | Manual interpretation |
-|---|---|---|
-| `app/security.py:5` | `SEC-001` | Expected hard-coded JWT signing secret in the intentionally vulnerable lab. |
-| `app/db.py:46` | `CRYPTO-001` | MD5 is used to create a password digest for seeded lab accounts; this is a weak password-storage pattern in the deliberately vulnerable fixture. |
-| `app/vulns/a03_injection/vulnerable.py:23` | `SQLI-001` | Expected positive: user-supplied login fields are interpolated into SQL. |
-| `app/vulns/a07_auth/vulnerable.py:11` | `JWT-001` | Expected positive: JWT signature verification is explicitly disabled. |
+| Rule | Count | Source locations | Manual interpretation |
+|---|---:|---|---|
+| `SEC-001` | 1 | `app/security.py:5` | Expected hard-coded JWT signing secret in the intentionally vulnerable lab. |
+| `CRYPTO-001` | 1 | `app/db.py:46` | MD5 is used to create a password digest for seeded lab accounts; weak password-storage pattern in the deliberately vulnerable fixture. |
+| `SQLI-001` | 1 | `app/vulns/a03_injection/vulnerable.py:23` | Expected positive: user-supplied login fields are interpolated into SQL. |
+| `JWT-001` | 1 | `app/vulns/a07_auth/vulnerable.py:11` | Expected positive: JWT signature verification is explicitly disabled. |
+| `SSRF-001` | 2 | `app/vulns/a10_ssrf/{vulnerable,secure}.py` | Both endpoints send the request-body URL to HTTPX. The so-called secure version's separate DNS preflight does not pin the address used by the subsequent connection; retain as a candidate pending runtime validation. |
+| `IDOR-001` | 4 | `app/vulns/a01_access_control/{vulnerable,secure}.py`; `app/vulns/a02_crypto/{vulnerable,secure}.py` | Two raw-SQL note lookups and two user-profile lookups are reported. The A01 "secure" route compares ownership with caller-supplied `X-User-Id`, which does not establish authenticated identity. A02 user-profile access may be intentionally public; intended policy is undocumented, so these remain candidates rather than confirmed vulnerabilities or false positives. |
 
 ### Missed patterns found during source review
 
-- **IDOR / BOLA:** `app/vulns/a01_access_control/vulnerable.py` selects a note by the route's `note_id` and returns the row without comparing its `owner_id` to the caller. The paired secure route performs that ownership comparison. The current IDOR rule is ORM-oriented and does not track raw SQLite `execute(...).fetchone()` row flow, so neither route is classified. This is a confirmed coverage gap in the current detector, not a false-positive classification.
-- **SSRF:** `app/vulns/a10_ssrf/vulnerable.py` passes `req.url` from a Pydantic request-body model to `httpx.get()`. The initial scan missed it because the scanner did not mark Pydantic model parameters on FastAPI route handlers as untrusted input. This is the target of the paired regression fix in the current validation work.
+- **IDOR / BOLA:** `app/vulns/a01_access_control/vulnerable.py` selects a note by the route's `note_id` and returns the row without comparing its `owner_id` to the caller. The paired route compares `owner_id` with `x_user_id`, but that value comes directly from the caller-controlled `X-User-Id` header; without trusted authentication middleware, a caller can choose another user's ID. Therefore the paired route does not establish a trusted identity boundary either. The initial scanner missed both raw SQLite `execute(...).fetchone()` flows. This is a confirmed coverage gap, not a false-positive classification.
+- **SSRF:** `app/vulns/a10_ssrf/vulnerable.py` passes `req.url` from a Pydantic request-body model to `httpx.get()`. The initial scan missed it because the scanner did not mark Pydantic model parameters on FastAPI route handlers as untrusted input. PR #179 added this source tracking; the next scan now reports candidates in both SSRF route variants.
 - **Sensitive response fields:** `app/vulns/a02_crypto/vulnerable.py` returns `dict(row)` after `SELECT *`, exposing plaintext, MD5, and bcrypt password fields. The current rule set has no dedicated response-field exposure rule for this pattern; it remains a documented coverage gap.
+
+
+The two A01 candidates validate the raw-SQL row lookup extension. The A02 candidates
+also demonstrate an important policy boundary: a route parameter named `user_id`
+and a returned row are not enough to establish that a profile is private. The lab
+does not document whether user profiles are intended to be publicly readable, so
+the scanner's candidates must remain unresolved until that policy is clarified.
+The vulnerable A02 route additionally serializes password fields from `SELECT *`;
+this is a sensitive-response exposure pattern for which SecuScan currently has no
+dedicated rule. The existing MD5 alert is not a substitute for that response check.
 
 The secure SSRF counterpart validates a hostname with `socket.gethostbyname()` and then makes a separate request with `httpx.get()`. Because validation and connection resolution are separate, DNS rebinding remains a concern; the static scanner's candidate alert should not be suppressed solely because a preflight DNS check exists. Runtime validation is still required.
 
