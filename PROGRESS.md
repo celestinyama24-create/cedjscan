@@ -3,6 +3,7 @@
 Dernière mise à jour : 2026-12-27
 
 ## Fait
+- PR #219 fusionnée (commit `4072042aaefad5e549ad5404da93969370f9e4b2`) : SEC-001 détecte désormais les valeurs littérales de secours via `os.getenv`, `os.environ.get` et `or`. CI verte sur Python 3.10–3.14 : 705 tests réussis, couverture 95,12 % sur Python 3.12, corpus labellisé à 100 % de précision/rappel sur ses cas synthétiques, scans propres et benchmark contrôle d'accès réussi.
 - PR #218 fusionnée : revue source Flask Microblog documentée ; CI verte sur Python 3.10–3.14, construction des distributions, corpus labellisé, scans Flask/Django propres et benchmark de contrôle d'accès réussis.
 - Revue source Flask Microblog (snapshot `a975ef64864354867c88e0ed3a17ba7d17dca752`) : injection de commande CLI forte, redirection à valider en navigateur, deux alertes IDOR dépendantes de la politique du graphe social ; piste de faux négatif sur la clé `SECRET_KEY` de repli dans `config.py` et limite des appels ORM chaînés documentées. Aucune règle modifiée lors de cette revue.
 - PR #217 fusionnée : revue source des dix constats FastAPI achevée ; CI verte sur Python 3.10–3.14, scan Flask/Django propre et benchmark contrôle d'accès réussi.
@@ -27,13 +28,11 @@ Dernière mise à jour : 2026-12-27
 - Validation des extractions `path_analysis.py`, `import_analysis.py`, `control_flow_analysis.py`, `assignment_analysis.py`, `function_analysis.py`, `class_analysis.py` et `taint_analysis.py` : seuil de couverture de 95 % maintenu ; détails historiques conservés dans le changelog.
 
 ## En cours
-- Détection SEC-001 des valeurs littérales de secours pour les secrets d'environnement : modification ciblée dans `settings_rules.py`, deux cas vulnérables et deux cas sûrs ajoutés au corpus labellisé, avec huit tests ciblés ; validation CI en attente.
 - Le workflow de release peut être lancé manuellement ou sur tag `v*` ; la validation manuelle du workflow lui-même (installation réelle du wheel dans un environnement propre et génération des artefacts) reste à déclencher depuis GitHub Actions.
 - La revue manuelle source de projets publics progresse, mais la précision globale sur applications réelles reste à mesurer ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 - Les candidats de redirection Flask et SSRF DNS rebinding nécessitent des tests runtime isolés avant toute conclusion d'exploitabilité.
 
 ## Reste à faire
-- Valider la détection des valeurs de secours sur la matrice Python 3.10–3.14, le corpus labellisé, les scans propres et le benchmark d'accès ; corriger tout échec avant fusion.
 - Tester le workflow de release avec un tag de préversion contrôlé, sans publication publique.
 - Étendre les mesures de précision sur des applications réelles avec revue manuelle des constats.
 - Vérifier les appels ORM chaînés avec fixtures positives/négatives appariées avant d'élargir IDOR.
@@ -41,9 +40,8 @@ Dernière mise à jour : 2026-12-27
 - Préparer une première livraison client après validation technique, documentaire et contractuelle.
 
 ## SUITE
-1. Vérifier tous les jobs CI de la PR sur la détection SEC-001 ; fusionner uniquement si tous les contrôles requis sont verts.
-2. Tester le workflow de release sur un tag de préversion contrôlé sans publication publique.
-3. Tester en environnement isolé les cas de redirection Flask et DNS rebinding SSRF avant de qualifier leur exploitabilité.
-4. Étudier les appels ORM chaînés avec corpus apparié, sans élargir une règle sans mesure.
-5. Continuer la revue manuelle de projets réels et consigner les limites observées.
-6. Préparer les conditions contractuelles de distribution commerciale avant toute remise à un client.
+1. Tester le workflow de release sur un tag de préversion contrôlé sans publication publique.
+2. Tester en environnement isolé les cas de redirection Flask et DNS rebinding SSRF avant de qualifier leur exploitabilité.
+3. Étudier les appels ORM chaînés avec corpus apparié, sans élargir une règle sans mesure.
+4. Continuer la revue manuelle de projets réels et consigner les limites observées.
+5. Préparer les conditions contractuelles de distribution commerciale avant toute remise à un client.
