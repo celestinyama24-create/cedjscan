@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/celestinyama24-create/secuscan/blob/main/schemas/report-1.2.schema.json",
-  "title": "SecuScan JSON report 1.2",
-  "description": "Stable structure emitted by SecuScan build_report for schema_version 1.2.",
+  "title": "CEDJSCAN JSON report 1.2",
+  "description": "Stable structure emitted by CEDJSCAN build_report for schema_version 1.2.",
   "type": "object",
   "required": [
     "schema_version",
