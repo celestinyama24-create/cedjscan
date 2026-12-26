@@ -54,10 +54,24 @@ def test_django_safe_fixture_contains_owner_and_permission_guards():
     assert "is_public=True" in source
 
 
+def test_fastapi_vulnerable_fixture_contains_unscoped_sqlalchemy_query():
+    source = _source("fastapi", "vulnerable.py")
+    assert "db.query(Document)" in source
+    assert "Document.id == document_id" in source
+    assert "document.title = payload.title" in source
+
+
+def test_fastapi_safe_fixture_contains_current_principal_scope_and_public_scope():
+    source = _source("fastapi", "safe.py")
+    assert "owner_id=current_user.id" in source
+    assert "is_public=True" in source
+
+
 def test_scanner_reports_candidates_in_vulnerable_access_control_fixtures():
     for framework, filename in (
         ("flask", "vulnerable.py"),
         ("django", "vulnerable.py"),
+        ("fastapi", "vulnerable.py"),
     ):
         result = scan_directory(ROOT / framework / filename)
         candidates = [finding for finding in result.findings if finding.rule == "IDOR-001"]
@@ -68,6 +82,7 @@ def test_scanner_does_not_report_safe_or_public_access_control_fixtures():
     for framework, filename in (
         ("flask", "safe.py"),
         ("django", "safe.py"),
+        ("fastapi", "safe.py"),
     ):
         result = scan_directory(ROOT / framework / filename)
         candidates = [finding for finding in result.findings if finding.rule == "IDOR-001"]
@@ -134,8 +149,8 @@ def test_scanner_does_not_accept_an_authorization_guard_after_the_sink(tmp_path)
     assert [finding for finding in result.findings if finding.rule == "IDOR-001"]
 
 
-def test_guarded_flask_and_django_fixtures_are_not_reported_as_idor():
-    for framework in ("flask", "django"):
+def test_guarded_flask_django_and_fastapi_fixtures_are_not_reported_as_idor():
+    for framework in ("flask", "django", "fastapi"):
         path = ROOT / framework / "guarded.py"
         result = scan_directory(path)
         candidates = [finding for finding in result.findings if finding.rule == "IDOR-001"]
