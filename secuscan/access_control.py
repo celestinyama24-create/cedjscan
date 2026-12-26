@@ -219,6 +219,25 @@ def _owner_comparison_guard(item: ast.If) -> bool:
     )
 
 
+def _is_null_existence_guard(item: ast.If) -> bool:
+    """Allow a terminating not-found check without treating it as authorization."""
+    test = item.test
+    return (
+        isinstance(test, ast.Compare)
+        and len(test.ops) == 1
+        and isinstance(test.ops[0], ast.Is)
+        and len(test.comparators) == 1
+        and (
+            isinstance(test.comparators[0], ast.Constant)
+            and test.comparators[0].value is None
+            or isinstance(test.left, ast.Constant)
+            and test.left.value is None
+        )
+        and _terminates_guard_body(item.body)
+        and not item.orelse
+    )
+
+
 def _is_dominating_authorization_guard(item: ast.If) -> bool:
     # Support: if not permission_check(...): return/raise/abort(...)
     # and explicit owner-field comparisons against the authenticated principal.
@@ -259,7 +278,11 @@ def _function_scope_nodes(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[
 def _function_has_unsupported_control_flow(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
     for item in _function_scope_nodes(node):
         if isinstance(item, ast.If):
-            if not (_is_dominating_authorization_guard(item) or _owner_comparison_guard(item)):
+            if not (
+                _is_dominating_authorization_guard(item)
+                or _owner_comparison_guard(item)
+                or _is_null_existence_guard(item)
+            ):
                 return True
         elif isinstance(item, (ast.For, ast.AsyncFor, ast.While, ast.Try, ast.Match, ast.With)):
             return True
