@@ -3,6 +3,8 @@
 Toutes les modifications notables de CEDJSCAN sont consignées ici.
 
 ## [Unreleased]
+- PR #214 fusionnée : extraction du pipeline fichier/projet dans `scan_pipeline.py`, wrappers de compatibilité conservés dans `scanner.py` ; test ciblé de résolution des méthodes et de propagation du taint par arguments nommés.
+- Validation finale PR #214 : 693 tests réussis sur Python 3.10, 3.11, 3.12, 3.13 et 3.14 ; couverture 95,08 % (2 860 / 3 008 instructions) sur chaque version ; corpus labellisé, scans propres et benchmark contrôle d'accès réussis.
 - Ajout d'un test ciblé sur la résolution du propriétaire de méthode et la propagation du taint par arguments nommés des constructeurs ; validation CI en attente.
 - Extraction de l'orchestration des analyses par fichier et par projet dans `scan_pipeline.py` ; les fonctions historiques de `scanner.py` restent disponibles comme wrappers.
 - Validation PR #213 : 691 tests réussis sur Python 3.10–3.14, couverture 95,06 %, benchmark contrôle d'accès et scans propres réussis.
