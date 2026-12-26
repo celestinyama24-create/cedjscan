@@ -42,3 +42,6 @@ include = ["cedjscan*", "secuscan*"]
 
 [tool.coverage.run]
 source = ["cedjscan"]
+
+[tool.coverage.report]
+precision = 2
