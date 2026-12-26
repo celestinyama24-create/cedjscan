@@ -377,11 +377,11 @@ def test_nested_function_body_is_not_counted_as_outer_object_sink(tmp_path):
 def test_raw_sql_row_lookup_by_route_id_is_reported_as_idor(tmp_path):
     source = tmp_path / "app.py"
     source.write_text(
-        "def read_note(note_id, x_user_id):\\n"
-        "    row = conn.execute(\\n"
-        "        'SELECT id, owner_id, body FROM notes WHERE id = ?', (note_id,)\\n"
-        "    ).fetchone()\\n"
-        "    return dict(row)\\n",
+        "def read_note(note_id, x_user_id):\n"
+        "    row = conn.execute(\n"
+        "        'SELECT id, owner_id, body FROM notes WHERE id = ?', (note_id,)\n"
+        "    ).fetchone()\n"
+        "    return dict(row)\n",
         encoding="utf-8",
     )
     result = scan_directory(source)
@@ -391,13 +391,13 @@ def test_raw_sql_row_lookup_by_route_id_is_reported_as_idor(tmp_path):
 def test_raw_sql_row_lookup_with_authenticated_owner_guard_is_not_reported(tmp_path):
     source = tmp_path / "app.py"
     source.write_text(
-        "def read_note(note_id):\\n"
-        "    row = conn.execute(\\n"
-        "        'SELECT id, owner_id, body FROM notes WHERE id = ?', (note_id,)\\n"
-        "    ).fetchone()\\n"
-        "    if row['owner_id'] != current_user.id:\\n"
-        "        raise PermissionError()\\n"
-        "    return dict(row)\\n",
+        "def read_note(note_id):\n"
+        "    row = conn.execute(\n"
+        "        'SELECT id, owner_id, body FROM notes WHERE id = ?', (note_id,)\n"
+        "    ).fetchone()\n"
+        "    if row['owner_id'] != current_user.id:\n"
+        "        raise PermissionError()\n"
+        "    return dict(row)\n",
         encoding="utf-8",
     )
     result = scan_directory(source)
@@ -407,13 +407,13 @@ def test_raw_sql_row_lookup_with_authenticated_owner_guard_is_not_reported(tmp_p
 def test_client_controlled_identity_header_does_not_protect_raw_sql_row_lookup(tmp_path):
     source = tmp_path / "app.py"
     source.write_text(
-        "def read_note(note_id, x_user_id):\\n"
-        "    row = conn.execute(\\n"
-        "        'SELECT id, owner_id, body FROM notes WHERE id = ?', (note_id,)\\n"
-        "    ).fetchone()\\n"
-        "    if row['owner_id'] != x_user_id:\\n"
-        "        raise PermissionError()\\n"
-        "    return dict(row)\\n",
+        "def read_note(note_id, x_user_id):\n"
+        "    row = conn.execute(\n"
+        "        'SELECT id, owner_id, body FROM notes WHERE id = ?', (note_id,)\n"
+        "    ).fetchone()\n"
+        "    if row['owner_id'] != x_user_id:\n"
+        "        raise PermissionError()\n"
+        "    return dict(row)\n",
         encoding="utf-8",
     )
     result = scan_directory(source)
@@ -423,12 +423,12 @@ def test_client_controlled_identity_header_does_not_protect_raw_sql_row_lookup(t
 def test_raw_sql_owner_filter_bound_to_authenticated_principal_is_not_reported(tmp_path):
     source = tmp_path / "app.py"
     source.write_text(
-        "def read_note(note_id):\\n"
-        "    row = conn.execute(\\n"
-        "        'SELECT id, owner_id, body FROM notes WHERE id = ? AND owner_id = ?',\\n"
-        "        (note_id, current_user.id),\\n"
-        "    ).fetchone()\\n"
-        "    return dict(row)\\n",
+        "def read_note(note_id):\n"
+        "    row = conn.execute(\n"
+        "        'SELECT id, owner_id, body FROM notes WHERE id = ? AND owner_id = ?',\n"
+        "        (note_id, current_user.id),\n"
+        "    ).fetchone()\n"
+        "    return dict(row)\n",
         encoding="utf-8",
     )
     result = scan_directory(source)
