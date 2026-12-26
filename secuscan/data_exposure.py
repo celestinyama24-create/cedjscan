@@ -11,7 +11,7 @@ import re
 from .rule_constants import SEV_MEDIUM
 
 
-_SELECT_STAR = re.compile(r"\\bselect\\s+\\*\\s+from\\b", re.IGNORECASE)
+_SELECT_STAR = re.compile(r"\bselect\s+\*\s+from\b", re.IGNORECASE)
 _ROUTE_DECORATORS = {"route", "get", "post", "put", "patch", "delete", "api_route"}
 
 
