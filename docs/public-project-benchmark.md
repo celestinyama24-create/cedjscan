@@ -40,6 +40,24 @@ but it does not validate the URL scheme. SecuScan retains `REDIR-001` for this p
 rather than treating it as a proven false positive. Scheme-specific browser behavior and
 the exact impact still require focused validation.
 
+The latest scan also reports two `IDOR-001` candidates in
+`app/api/users.py`: the followers and following collection endpoints. Both require a
+valid API token, but neither checks that the caller owns the target user. The model's
+serialized user representation publishes links to these endpoints, which suggests that
+the social graph is intentionally readable. This is not enough to prove the intended
+privacy policy, so both alerts remain review candidates rather than confirmed
+vulnerabilities or proven false positives. Authentication alone is not object-level
+authorization.
+
+The same source contains a direct chained lookup in `get_user` that the current
+function-local detector does not report. This is a known coverage gap, not evidence of
+a missed vulnerability in this particular public-profile endpoint. Chained lookup
+support should be added only with paired private-resource and intentionally public
+fixtures to control false positives.
+
+A detailed source review and classification is recorded in
+[the 2026-12-26 benchmark review](public-project-benchmark-review-2026-12-26.md).
+
 ## Interpretation
 
 - A reported finding requires manual source review and, where possible, a focused reproducer.

@@ -54,7 +54,6 @@ def test_django_safe_fixture_contains_owner_and_permission_guards():
     assert "is_public=True" in source
 
 
-
 def test_scanner_reports_candidates_in_vulnerable_access_control_fixtures():
     for framework, filename in (
         ("flask", "vulnerable.py"),
@@ -143,7 +142,6 @@ def test_guarded_flask_and_django_fixtures_are_not_reported_as_idor():
         assert not candidates, f"Unexpected IDOR candidate for guarded {framework} fixture"
 
 
-
 def test_flask_sqlalchemy_get_or_404_with_route_id_is_reported(tmp_path):
     source = tmp_path / "app.py"
     source.write_text(
@@ -189,7 +187,6 @@ def test_flask_sqlalchemy_username_lookup_is_not_assumed_to_be_idor(tmp_path):
     assert not [finding for finding in result.findings if finding.rule == "IDOR-001"]
 
 
-
 def test_flask_sqlalchemy_get_or_404_with_generic_id_parameter_is_reported(tmp_path):
     source = tmp_path / "app.py"
     source.write_text(
@@ -209,6 +206,19 @@ def test_django_lookup_with_generic_pk_parameter_is_reported(tmp_path):
         "def read_document(pk):\n"
         "    document = Document.objects.get(pk=pk)\n"
         "    return JsonResponse({'id': document.id})\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(source)
+    assert [finding for finding in result.findings if finding.rule == "IDOR-001"]
+
+
+def test_authentication_decorator_alone_does_not_suppress_object_access_candidate(tmp_path):
+    source = tmp_path / "app.py"
+    source.write_text(
+        "@token_auth.login_required\n"
+        "def read_private_document(document_id):\n"
+        "    document = Document.objects.get(pk=document_id)\n"
+        "    return JsonResponse({'secret': document.secret})\n",
         encoding="utf-8",
     )
     result = scan_directory(source)
