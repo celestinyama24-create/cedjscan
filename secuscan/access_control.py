@@ -48,18 +48,51 @@ def _contains_request_input(node: ast.AST, tainted_names: set[str]) -> bool:
     return False
 
 
+def _attribute_path(node: ast.AST) -> tuple[str, ...] | None:
+    """Return a simple dotted name for a Name/Attribute expression."""
+    if isinstance(node, ast.Name):
+        return (node.id,)
+    if isinstance(node, ast.Attribute):
+        parent = _attribute_path(node.value)
+        return (*parent, node.attr) if parent else None
+    return None
+
+
+def _is_authenticated_principal(value: ast.AST) -> bool:
+    """Accept only explicit references to the current request principal."""
+    path = _attribute_path(value)
+    if not path:
+        return False
+    # owner=request.user, owner_id=request.user.id,
+    # owner_id=current_user.id, and self.request.user are recognized.
+    if path[-1:] in {("id",), ("pk",)}:
+        path = path[:-1]
+    return path in {
+        ("current_user",),
+        ("request", "user"),
+        ("self", "request", "user"),
+        ("flask_login", "current_user"),
+    }
+
+
 def _is_owner_scoped(call: ast.Call) -> bool:
     for item in ast.walk(call):
-        if isinstance(item, ast.Call):
-            if any(keyword.arg in _OWNER_KEYS for keyword in item.keywords):
-                return True
-            if any(
-                keyword.arg in {"is_public", "public"}
-                and isinstance(keyword.value, ast.Constant)
-                and keyword.value.value is True
-                for keyword in item.keywords
-            ):
-                return True
+        if not isinstance(item, ast.Call):
+            continue
+        if any(
+            keyword.arg in _OWNER_KEYS
+            and keyword.value is not None
+            and _is_authenticated_principal(keyword.value)
+            for keyword in item.keywords
+        ):
+            return True
+        if any(
+            keyword.arg in {"is_public", "public"}
+            and isinstance(keyword.value, ast.Constant)
+            and keyword.value.value is True
+            for keyword in item.keywords
+        ):
+            return True
     return False
 
 
