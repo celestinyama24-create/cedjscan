@@ -3,6 +3,7 @@
 Toutes les modifications notables de CEDJSCAN sont consignées ici.
 
 ## [Unreleased]
+- Extraction des helpers de propagation de taint des entrées de requête et du SQL dynamique dans `taint_analysis.py`, avec conservation des méthodes et de l'helper historique via le visiteur.
 - Le moteur isole les erreurs de lecture, de syntaxe et de ressources par fichier et émet `PARSE-001` sans interrompre l'analyse du reste du projet.
 - REDIR-001 reconnaît les validations Django par `url_has_allowed_host_and_scheme` et les vérifications explicites d'hôte contre une allowlist ; le contrôle du seul `netloc` n'est pas considéré comme suffisant.
 - COOKIE-001 est couvert par des cas explicites de cookies de session créés avec `django.http.HttpResponse.set_cookie()`.
