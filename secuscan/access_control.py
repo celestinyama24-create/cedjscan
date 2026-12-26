@@ -273,7 +273,12 @@ def _function_has_authorization_call(node: ast.FunctionDef | ast.AsyncFunctionDe
     guarded_calls = {
         id(item.test.operand)
         for item in scope_nodes
-        if isinstance(item, ast.If) and _is_dominating_authorization_guard(item)
+        if (
+            isinstance(item, ast.If)
+            and isinstance(item.test, ast.UnaryOp)
+            and isinstance(item.test.op, ast.Not)
+            and _is_dominating_authorization_guard(item)
+        )
     }
     for item in scope_nodes:
         if _authorization_call(item) and id(item) not in guarded_calls:
