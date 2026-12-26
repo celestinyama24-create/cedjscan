@@ -25,10 +25,10 @@ jobs:
       - name: Validate installation and build distributions
         run: |
           python -m pip check
-          python -m compileall -q secuscan
+          python -m compileall -q cedjscan secuscan
           python -m pip install build
           python -m build
       - name: Run tests
-        run: pytest
+        run: pytest --cov=cedjscan --cov-report=term-missing
       - name: Evaluate labelled security corpus
         run: python tests/evaluate_labelled_corpus.py
