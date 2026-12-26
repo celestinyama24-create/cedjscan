@@ -120,7 +120,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
     )
     parser.add_argument(
         "--history-dir", metavar="DOSSIER", type=Path, default=default_history_dir(),
-        help="Répertoire de l'historique (défaut : ~/.cedjscan/history (ancien dossier réutilisé s'il existe))",
+        help="Répertoire de l'historique (défaut : ~/.cedjscan/history ; réutilise ~/.secuscan/history si présent)",
     )
     parser.add_argument(
         "--no-history", action="store_true",
