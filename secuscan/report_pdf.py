@@ -1,4 +1,4 @@
-"""Export PDF des rapports de sécurité SecuScan."""
+"""Export PDF des rapports de sécurité CEDJSCAN."""
 from __future__ import annotations
 
 from html import escape
@@ -18,7 +18,7 @@ from .i18n import translate
 
 
 def export_pdf(report: Dict[str, Any], destination: str) -> Path:
-    """Write a localized JSON SecuScan report to a readable PDF."""
+    """Write a localized JSON CEDJSCAN report to a readable PDF."""
     output = Path(destination)
     if output.suffix.lower() != ".pdf":
         output = output.with_suffix(".pdf")
@@ -160,7 +160,7 @@ def export_pdf(report: Dict[str, Any], destination: str) -> Path:
         canvas.saveState()
         canvas.setFont("Helvetica", 8)
         canvas.setFillColor(colors.HexColor("#666666"))
-        canvas.drawString(20 * mm, 12 * mm, "SecuScan • " + translate("report.title", language))
+        canvas.drawString(20 * mm, 12 * mm, "CEDJSCAN • " + translate("report.title", language))
         canvas.drawRightString(A4[0] - 20 * mm, 12 * mm, f"Page {document.page}")
         canvas.restoreState()
 
@@ -169,7 +169,7 @@ def export_pdf(report: Dict[str, Any], destination: str) -> Path:
         rightMargin=20 * mm, leftMargin=20 * mm,
         topMargin=18 * mm, bottomMargin=20 * mm,
         title=translate("report.title", language),
-        author="SecuScan",
+        author="CEDJSCAN",
     )
     try:
         document.build(story, onFirstPage=footer, onLaterPages=footer)
