@@ -296,3 +296,49 @@ def test_authenticated_principal_owner_scopes_remain_suppressed(tmp_path):
         source.write_text(source_text, encoding="utf-8")
         result = scan_directory(source)
         assert not [finding for finding in result.findings if finding.rule == "IDOR-001"]
+
+
+
+def test_nested_function_branch_does_not_suppress_outer_idor_candidate(tmp_path):
+    source = tmp_path / "app.py"
+    source.write_text(
+        "def view(document_id):\n"
+        "    document = Document.objects.get(pk=document_id)\n"
+        "    def helper():\n"
+        "        if feature_enabled():\n"
+        "            return True\n"
+        "        return False\n"
+        "    return JsonResponse({'id': document.id})\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(source)
+    assert [finding for finding in result.findings if finding.rule == "IDOR-001"]
+
+
+def test_nested_authorization_call_does_not_suppress_outer_idor_candidate(tmp_path):
+    source = tmp_path / "app.py"
+    source.write_text(
+        "def view(document_id):\n"
+        "    document = Document.objects.get(pk=document_id)\n"
+        "    def helper():\n"
+        "        authorize(document)\n"
+        "    return JsonResponse({'id': document.id})\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(source)
+    assert [finding for finding in result.findings if finding.rule == "IDOR-001"]
+
+
+def test_nested_permission_guard_does_not_protect_outer_idor_candidate(tmp_path):
+    source = tmp_path / "app.py"
+    source.write_text(
+        "def view(document_id):\n"
+        "    document = Document.objects.get(pk=document_id)\n"
+        "    def helper():\n"
+        "        if not can_access(document):\n"
+        "            abort(403)\n"
+        "    return JsonResponse({'id': document.id})\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(source)
+    assert [finding for finding in result.findings if finding.rule == "IDOR-001"]
