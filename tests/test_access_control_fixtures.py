@@ -223,3 +223,37 @@ def test_authentication_decorator_alone_does_not_suppress_object_access_candidat
     )
     result = scan_directory(source)
     assert [finding for finding in result.findings if finding.rule == "IDOR-001"]
+
+
+
+def test_direct_return_of_unscoped_orm_lookup_is_reported(tmp_path):
+    source = tmp_path / "app.py"
+    source.write_text(
+        "def get_user(id):\n"
+        "    return db.get_or_404(User, id).to_dict()\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(source)
+    assert [finding for finding in result.findings if finding.rule == "IDOR-001"]
+
+
+def test_direct_return_of_owner_scoped_orm_lookup_is_not_reported(tmp_path):
+    source = tmp_path / "app.py"
+    source.write_text(
+        "def get_document(document_id):\n"
+        "    return Document.objects.filter(owner=request.user).get(pk=document_id)\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(source)
+    assert not [finding for finding in result.findings if finding.rule == "IDOR-001"]
+
+
+def test_direct_return_of_explicitly_public_orm_lookup_is_not_reported(tmp_path):
+    source = tmp_path / "app.py"
+    source.write_text(
+        "def get_catalogue_item(id):\n"
+        "    return CatalogueItem.objects.filter(is_public=True).get(pk=id)\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(source)
+    assert not [finding for finding in result.findings if finding.rule == "IDOR-001"]

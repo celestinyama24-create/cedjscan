@@ -11,7 +11,11 @@ The rule is deliberately conservative:
 
 - Recognizes common Django ORM lookup expressions, `get_object_or_404`, and
   Flask-SQLAlchemy's `db.get_or_404()` / `db.first_or_404()` helpers when an
-  explicit route/function parameter ending in `_id` or `_pk` reaches the lookup.
+  explicit route/function parameter named `id` / `pk` or ending in `_id` /
+  `_pk` reaches the lookup.
+- Detects supported ORM lookups embedded directly in a top-level `return`
+  expression, including chained serialization calls, while retaining owner/public
+  scope checks.
 - Tracks common route parameters ending in `_id` or `_pk`, and selected direct
   request-input expressions.
 - Recognizes owner/tenant query keywords and explicit `is_public=True` scopes.
@@ -38,6 +42,8 @@ This is a function-local AST heuristic. It does not comprehensively model:
 - Positive-branch authorization patterns, complex `else`/nested branches, or
   guards whose behavior cannot be inferred statically.
 - All possible read sinks, indirect mutations, or framework response APIs.
+- Direct-return lookups nested in conditional/branch structures or custom
+  repository abstractions; unsupported control flow is still skipped.
 - Runtime identity, tenant boundaries, or whether a record is actually reachable
   by another user.
 
@@ -50,7 +56,7 @@ The controlled Flask and Django fixtures cover:
 
 | Case | Expected result |
 |---|---|
-| Unscoped lookup followed by object response | `IDOR-001` candidate |
+| Unscoped lookup followed by object response, including a supported direct return | `IDOR-001` candidate |
 | Unscoped lookup followed by object mutation | `IDOR-001` candidate |
 | Lookup constrained by owner/tenant | No `IDOR-001` |
 | Explicit public-record scope | No `IDOR-001` |
