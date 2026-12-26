@@ -321,7 +321,7 @@ def test_dashboard_exports_filtered_history_as_formula_safe_csv(tmp_path):
     response = client.get("/export.csv?q=HYPERLINK")
     assert response.status_code == 200
     assert response.mimetype == "text/csv"
-    assert response.headers["Content-Disposition"] == 'attachment; filename="secuscan-history.csv"'
+    assert response.headers["Content-Disposition"] == 'attachment; filename="cedjscan-history.csv"'
     csv_text = response.get_data(as_text=True)
     assert "'=HYPERLINK(" in csv_text
     assert "/projects/other" not in csv_text
