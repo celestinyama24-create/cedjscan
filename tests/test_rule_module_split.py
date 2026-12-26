@@ -1,6 +1,7 @@
 """Tests for the extracted rule-family modules."""
 from cedjscan import (
     assignment_analysis,
+    call_rules,
     class_analysis,
     control_flow_analysis,
     config_rules,
@@ -84,3 +85,7 @@ def test_scanner_composes_visitor_support_helpers():
         scanner._Visitor._contains_unescaped_request_path
         is visitor_support._VisitorSupportMixin._contains_unescaped_request_path
     )
+
+def test_scanner_uses_call_rules_mixin_dispatcher():
+    assert issubclass(scanner._Visitor, call_rules._CallRulesMixin)
+    assert scanner._Visitor.visit_Call is call_rules._CallRulesMixin.visit_Call

@@ -9,6 +9,16 @@ from .rule_constants import SECRET_NAMES, SEV_CRITICAL, SEV_HIGH, SEV_MEDIUM, SQ
 
 
 class _CallRulesMixin:
+    def visit_Call(self, node: ast.Call) -> None:  # noqa: N802
+        func = node.func
+        module, method = self._call_target(func)
+        self._analyze_instance_method(node)
+        self._check_call_crypto_archive(node, func, module, method)
+        self._check_call_data_flow_network(node, func, module, method)
+        self._check_call_xml_cookie_command(node, func, module, method)
+        self._check_call_output_deserialization(node, func, module, method)
+        self.generic_visit(node)
+
     def _is_gravatar_hash_compatibility_use(self, node: ast.Call) -> bool:
         """Recognize an MD5 digest used specifically as a Gravatar image identifier."""
         function = getattr(self, "_active_function", None)
