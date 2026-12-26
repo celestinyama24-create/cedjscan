@@ -2486,3 +2486,40 @@ def test_does_not_flag_md5_used_as_gravatar_avatar_identifier(tmp_path):
         "    return f'https://www.gravatar.com/avatar/{digest}?s={size}'\n",
     )
     assert "CRYPTO-001" not in f
+
+
+def test_memory_error_in_one_file_does_not_abort_directory_scan(tmp_path, monkeypatch):
+    import secuscan.scanner as scanner_module
+
+    (tmp_path / "pathological.py").write_text("value = 1\n", encoding="utf-8")
+    (tmp_path / "secrets.py").write_text('SECRET_KEY = "hardcoded-test-secret"\n', encoding="utf-8")
+    original_visit = scanner_module._Visitor.visit
+
+    def visit_with_memory_failure(visitor, node):
+        if visitor.filename.endswith("pathological.py"):
+            raise MemoryError("synthetic memory exhaustion")
+        return original_visit(visitor, node)
+
+    monkeypatch.setattr(scanner_module._Visitor, "visit", visit_with_memory_failure)
+    result = scan_directory(tmp_path)
+
+    assert any(f.rule == "PARSE-001" and f.file.endswith("pathological.py") for f in result.findings)
+    assert any(f.rule == "SEC-001" and f.file.endswith("secrets.py") for f in result.findings)
+
+
+def test_flask_sized_project_of_83_python_files_scans_under_ten_seconds(tmp_path):
+    import time
+
+    for index in range(83):
+        (tmp_path / f"view_{index:02d}.py").write_text(
+            "def view():\n"
+            "    return {'status': 'ok'}\n",
+            encoding="utf-8",
+        )
+
+    started = time.perf_counter()
+    result = scan_directory(tmp_path)
+    elapsed = time.perf_counter() - started
+
+    assert elapsed < 10.0, f"83 fichiers Python analysés en {elapsed:.2f}s"
+    assert not [finding for finding in result.findings if finding.rule == "PARSE-001"]
