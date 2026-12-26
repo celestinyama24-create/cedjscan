@@ -8,6 +8,7 @@ check in the same function.
 from __future__ import annotations
 
 import ast
+import re
 
 
 _ID_SUFFIXES = ("_id", "_pk")
@@ -96,7 +97,30 @@ def _is_owner_scoped(call: ast.Call) -> bool:
     return False
 
 
+def _raw_sql_row_lookup(node: ast.Call) -> bool:
+    """Recognize a narrow parameterized SELECT ... WHERE id=? row lookup."""
+    if not (
+        isinstance(node.func, ast.Attribute)
+        and node.func.attr in {"fetchone"}
+        and isinstance(node.func.value, ast.Call)
+        and isinstance(node.func.value.func, ast.Attribute)
+        and node.func.value.func.attr == "execute"
+        and node.func.value.args
+    ):
+        return False
+    query = node.func.value.args[0]
+    if not isinstance(query, ast.Constant) or not isinstance(query.value, str):
+        return False
+    sql = query.value
+    return bool(
+        re.search(r"\\bselect\\b[\\s\\S]*\\bfrom\\b[\\s\\S]*\\bwhere\\b", sql, re.IGNORECASE)
+        and re.search(r"\\b(?:id|pk|[a-z_]+_id)\\s*=\\s*\\?", sql, re.IGNORECASE)
+    )
+
+
 def _lookup_call(node: ast.Call) -> bool:
+    if _raw_sql_row_lookup(node):
+        return True
     if isinstance(node.func, ast.Name):
         return node.func.id == "get_object_or_404"
     if not isinstance(node.func, ast.Attribute) or node.func.attr not in _LOOKUP_METHODS:
@@ -138,16 +162,56 @@ def _terminates_guard_body(statements: list[ast.stmt]) -> bool:
     return False
 
 
-def _is_dominating_authorization_guard(item: ast.If) -> bool:
-    # Support only: if not permission_check(...): return/raise/abort(...)
-    # More complex branches remain outside the rule's confidence boundary.
+def _owner_field_object_name(node: ast.AST) -> str | None:
+    if (
+        isinstance(node, ast.Subscript)
+        and isinstance(node.value, ast.Name)
+        and isinstance(node.slice, ast.Constant)
+        and isinstance(node.slice.value, str)
+        and node.slice.value.lower() in _OWNER_KEYS
+    ):
+        return node.value.id
+    if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.attr.lower() in _OWNER_KEYS:
+        return node.value.id
+    return None
+
+
+def _owner_comparison_guard(item: ast.If) -> bool:
+    """Recognize a terminating row-owner inequality guard's control-flow shape."""
     test = item.test
-    return (
+    if not (
+        isinstance(test, ast.Compare)
+        and len(test.ops) == 1
+        and isinstance(test.ops[0], ast.NotEq)
+        and len(test.comparators) == 1
+        and not item.orelse
+        and _terminates_guard_body(item.body)
+    ):
+        return False
+    left, right = test.left, test.comparators[0]
+    return bool(
+        (_owner_field_object_name(left) and isinstance(right, ast.AST))
+        or (_owner_field_object_name(right) and isinstance(left, ast.AST))
+    )
+
+
+def _is_dominating_authorization_guard(item: ast.If) -> bool:
+    # Support: if not permission_check(...): return/raise/abort(...)
+    # and explicit owner-field comparisons against the authenticated principal.
+    test = item.test
+    call_guard = (
         isinstance(test, ast.UnaryOp)
         and isinstance(test.op, ast.Not)
         and _authorization_call(test.operand)
-        and _terminates_guard_body(item.body)
-        and not item.orelse
+    )
+    if call_guard:
+        return _terminates_guard_body(item.body) and not item.orelse
+    if not _owner_comparison_guard(item):
+        return False
+    left, right = test.left, test.comparators[0]
+    return (
+        (_owner_field_object_name(left) is not None and _is_authenticated_principal(right))
+        or (_owner_field_object_name(right) is not None and _is_authenticated_principal(left))
     )
 
 
@@ -171,7 +235,7 @@ def _function_scope_nodes(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[
 def _function_has_unsupported_control_flow(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
     for item in _function_scope_nodes(node):
         if isinstance(item, ast.If):
-            if not _is_dominating_authorization_guard(item):
+            if not (_is_dominating_authorization_guard(item) or _owner_comparison_guard(item)):
                 return True
         elif isinstance(item, (ast.For, ast.AsyncFor, ast.While, ast.Try, ast.Match, ast.With)):
             return True
@@ -296,7 +360,13 @@ def _function_access_findings(
                     exposed = True
                     sink_line = min(sink_line or item.lineno, item.lineno)
         protected = sink_line is not None and any(
-            lookup.lineno < guard.lineno < sink_line for guard in guards
+            lookup.lineno < guard.lineno < sink_line
+            and (
+                _owner_field_object_name(guard.test.left) in {None, object_name}
+                if isinstance(guard.test, ast.Compare)
+                else True
+            )
+            for guard in guards
         )
         if exposed and not protected:
             findings.append((
