@@ -24,13 +24,13 @@ Dernière mise à jour : 2026-12-26
 - La précision sur applications réelles reste à mesurer avec une revue manuelle des constats ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 
 ## Reste à faire
+- Valider l'extraction en cours de `class_analysis.py` sur Python 3.10–3.14 avant de la considérer comme terminée.
 - Continuer le découpage de `scanner.py` par familles cohérentes, sans modifier les résultats.
 - Étendre les mesures de précision sur des applications réelles avec revue manuelle des constats.
 - Finaliser la documentation utilisateur, les scénarios d'installation et la préparation des distributions.
 - Préparer la commercialisation après stabilisation du moteur, de la documentation, du packaging et des rapports.
 
 ## SUITE
-1. Choisir la prochaine famille cohérente de `scanner.py` à extraire sans modifier les règles.
-2. Ajouter les tests de délégation/composition nécessaires.
-3. Après le lot : pytest et couverture ≥95 % sur Python 3.10–3.14, auto-analyse, corpus labellisé, scan Flask 83 fichiers et benchmarks existants.
-4. Revoir les constats sur des projets réels pour mesurer les faux positifs et les limites de couverture.
+1. Valider l'extraction de `class_analysis.py` : pytest et couverture ≥95 % sur Python 3.10–3.14, auto-analyse, corpus labellisé, scan Flask 83 fichiers et benchmarks existants.
+2. Corriger tout échec avant de poursuivre.
+3. Revoir les constats sur des projets réels pour mesurer les faux positifs et les limites de couverture.
