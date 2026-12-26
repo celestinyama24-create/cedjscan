@@ -18,7 +18,7 @@ ne vaut pas autorisation de distribution au public ou à un client.
 
 ## Générer les distributions
 
-Créer un tag de version `vX.Y.Z` après validation de la version correspondante.
+Le workflow `Release artifacts` peut être lancé manuellement depuis l'onglet Actions pour vérifier un candidat sans créer de tag. Pour une version formelle, créer un tag `vX.Y.Z` correspondant exactement à la version du paquet.
 Le workflow `Release artifacts` construit le wheel et le sdist, vérifie les
 métadonnées, installe le wheel dans un environnement vierge, teste les commandes
 et produit les empreintes SHA-256.
