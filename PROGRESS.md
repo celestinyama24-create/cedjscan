@@ -14,17 +14,16 @@ Dernière mise à jour : 2026-12-26
 - Corpus labellisé : 5 cas IDOR vulnérables / 6 sûrs ; 2 vulnérables / 2 sûrs pour REDIR-001 et COOKIE-001.
 - Test de performance : analyse de 83 fichiers Flask en moins de 10 secondes.
 - Tâche 5 : paquet et dossier canoniques `cedjscan/`, commande `cedjscan`, compatibilité `secuscan` conservée ; migration sûre des rapports et historiques.
-- Extraction des familles configuration, templates, paramètres/secrets, téléversements, analyse de taint et analyse des classes/instances dans des modules dédiés.
+- Extraction des familles configuration, templates, paramètres/secrets, téléversements, analyse de taint, classes/instances et gestion des portées de fonctions dans des modules dédiés.
 - Couverture CI configurée avec `pytest-cov` et seuil bloquant de 95 %.
 - Validation du lot `taint_analysis.py` (PR #191) : 682 tests réussis sur Python 3.10, 3.11, 3.12, 3.13 et 3.14 ; couverture 95,03 % (2 808 / 2 955 instructions), seuil de 95 % respecté.
 - Sur le même lot : corpus synthétique 13 TP / 0 FP / 0 FN ; scan des applications propres réussi ; benchmark contrôle d'accès réussi ; test de performance Flask 83 fichiers réussi.
 - Validation de l'extraction `class_analysis.py` (PR #193) : 683 tests réussis sur Python 3.10 à 3.14 ; couverture 95,03 % (2 813 / 2 960 instructions), seuil de 95 % respecté.
 - Validation de l'extraction `function_analysis.py` (PR #195) : 684 tests réussis sur Python 3.10 à 3.14 ; couverture 95,04 % (2 819 / 2 966 instructions), seuil de 95 % respecté.
 - Sur ce lot : corpus synthétique 13 TP / 0 FP / 0 FN ; scan des applications propres et benchmark contrôle d'accès réussis ; test Flask 83 fichiers réussi.
-- Sur ce lot : corpus synthétique, scan des applications propres et benchmark contrôle d'accès réussis ; aucune modification volontaire des règles de détection.
 
 ## En cours
-- Tâche 6 : découpage progressif de `scanner.py`. La refactorisation est validée jusqu'aux modules `taint_analysis.py` et `class_analysis.py`, mais le découpage du moteur n'est pas terminé.
+- Tâche 6 : découpage progressif de `scanner.py`. La refactorisation est validée jusqu'aux modules `taint_analysis.py`, `class_analysis.py` et `function_analysis.py`, mais le découpage du moteur n'est pas terminé.
 - La précision sur applications réelles reste à mesurer avec une revue manuelle des constats ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 
 ## Reste à faire
