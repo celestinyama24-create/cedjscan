@@ -14,23 +14,23 @@ Dernière mise à jour : 2026-12-26
 - Corpus labellisé : 5 cas IDOR vulnérables / 6 sûrs ; 2 vulnérables / 2 sûrs pour REDIR-001 et COOKIE-001.
 - Test de performance : analyse de 83 fichiers Flask en moins de 10 secondes.
 - Tâche 5 : paquet et dossier canoniques `cedjscan/`, commande `cedjscan`, compatibilité `secuscan` conservée ; migration sûre des rapports et historiques.
-- Extraction de familles de règles dans `config_rules.py`, `template_rules.py`, `settings_rules.py` et `upload_rules.py`.
-- Couverture CI configurée avec `pytest-cov` et seuil bloquant de 95 % ; mesure précédente : 95,05 % (2 804 / 2 950 instructions) sur Python 3.10 à 3.14.
-- Dernière validation enregistrée avant ce lot : tests verts sur Python 3.10 à 3.14, corpus synthétique 13 TP / 0 FP / 0 FN, auto-analyse propre et benchmarks de référence réussis.
+- Extraction des familles configuration, templates, paramètres/secrets, téléversements et analyse de taint (entrées de requête / SQL dynamique) dans des modules dédiés.
+- Couverture CI configurée avec `pytest-cov` et seuil bloquant de 95 %.
+- Validation du lot `taint_analysis.py` (PR #191) : 682 tests réussis sur Python 3.10, 3.11, 3.12, 3.13 et 3.14 ; couverture 95,03 % (2 808 / 2 955 instructions), seuil de 95 % respecté.
+- Sur le même lot : corpus synthétique 13 TP / 0 FP / 0 FN ; scan des applications propres réussi ; benchmark contrôle d'accès réussi ; test de performance Flask 83 fichiers réussi.
 
 ## En cours
-- Tâche 6 : découpage progressif de `scanner.py`. Les familles configuration, templates, paramètres/secrets, téléversements et analyse de taint (entrées de requête / SQL dynamique) sont isolées dans des modules dédiés.
-- Le lot d'extraction de `taint_analysis.py` doit encore passer les tests, l'auto-analyse et les benchmarks avant d'être considéré comme validé.
-- La précision sur applications réelles reste à mesurer ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
+- Tâche 6 : découpage progressif de `scanner.py`. La refactorisation est validée jusqu'à l'extraction de `taint_analysis.py), mais le découpage du moteur n'est pas terminé.
+- La précision sur applications réelles reste à mesurer avec une revue manuelle des constats ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 
 ## Reste à faire
-- Valider l'extraction de l'analyse de taint sur Python 3.10 à 3.14 et corriger tout échec.
 - Continuer le découpage de `scanner.py` par familles cohérentes, sans modifier les résultats.
 - Étendre les mesures de précision sur des applications réelles avec revue manuelle des constats.
+- Finaliser la documentation utilisateur, les scénarios d'installation et la préparation des distributions.
 - Préparer la commercialisation après stabilisation du moteur, de la documentation, du packaging et des rapports.
 
 ## SUITE
-1. Exécuter la matrice pytest / couverture sur Python 3.10–3.14.
-2. Exécuter l'auto-analyse, le corpus labellisé, le scan Flask de 83 fichiers et les benchmarks existants.
-3. Corriger tout échec avant un nouveau lot.
-4. Poursuivre l'extraction d'une famille cohérente de `scanner.py`.
+1. Choisir la prochaine famille cohérente de `scanner.py` à extraire sans modifier les règles.
+2. Ajouter les tests de délégation/composition nécessaires.
+3. Après le lot : pytest et couverture ≥95 % sur Python 3.10–3.14, auto-analyse, corpus labellisé, scan Flask 83 fichiers et benchmarks existants.
+4. Revoir les constats sur des projets réels pour mesurer les faux positifs et les limites de couverture.
