@@ -1,4 +1,4 @@
-"""Stockage local et consultation de l'historique des analyses SecuScan."""
+"""Stockage local et consultation de l'historique des analyses CEDJSCAN."""
 from __future__ import annotations
 
 import json
@@ -85,7 +85,7 @@ def save_report(report: Dict[str, Any], history_dir: Path) -> str:
 
 def _validate_report(report: Any, scan_id: str) -> Dict[str, Any]:
     """Reject foreign or structurally malformed history entries."""
-    message = f"Le rapport {scan_id} n'est pas un rapport SecuScan valide."
+    message = f"Le rapport {scan_id} n'est pas un rapport CEDJSCAN valide."
     if not isinstance(report, dict) or report.get("tool") != "secuscan":
         raise ValueError(message)
 
