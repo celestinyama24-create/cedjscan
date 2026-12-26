@@ -3,6 +3,7 @@
 Dernière mise à jour : 2026-12-26
 
 ## Fait
+- PR #216 fusionnée : revue source approfondie des six candidats IDOR/SSRF du snapshot FastAPI ; la CI a confirmé 693 tests réussis, couverture 95,08 % sur Python 3.12, scans propres à 0 constat sur les exemples Flask/Django et benchmark contrôle d'accès à 13 TP / 0 FP / 0 FN / 13 TN. La revue reste qualitative et ne constitue pas une mesure de précision en production.
 - Revue source approfondie du benchmark FastAPI épinglé (commit `20cbeab3e0f80bec66f11f843350bc77369a482b`) : 3 positifs forts parmi les 6 candidats IDOR/SSRF inspectés, un A01 dit « secure » reste positif car l'identité provient d'un en-tête contrôlé par le client, A02 « secure » reste probablement bénin mais dépend de la politique de profil public, et SSRF « secure » conserve un risque DNS rebinding. Limites consignées sans modifier les règles.
 - PR #215 fusionnée : guide d'installation des wheels pour Windows/macOS/Linux, checklist de livraison et workflow de construction des distributions (wheel + sdist), contrôle Twine, installation isolée, smoke tests des commandes historiques/canoniques et génération SHA-256. Aucun changement des règles de détection ni de la licence.
 - Validation PR #215 : 693 tests réussis sur Python 3.10 à 3.14, couverture 95,08 % (2 860 / 3 008 instructions) sur chaque version ; construction wheel/sdist réussie, corpus labellisé, scans propres et benchmark contrôle d'accès réussis.
