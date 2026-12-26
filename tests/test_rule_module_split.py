@@ -68,3 +68,19 @@ def test_scanner_reexports_result_models_from_dedicated_module():
         "app.py", 12, "TEST-001", "low", "message", "fix"
     )
     assert result.counts_by_severity == {"low": 1}
+
+
+def test_scanner_composes_visitor_support_helpers():
+    from cedjscan import visitor_support
+
+    assert issubclass(scanner._Visitor, visitor_support._VisitorSupportMixin)
+    assert scanner._Visitor.visit_With is visitor_support._VisitorSupportMixin.visit_With
+    assert (
+        scanner._Visitor._is_external_entity_feature
+        is visitor_support._VisitorSupportMixin._is_external_entity_feature
+    )
+    assert scanner._Visitor._is_html_escaped is visitor_support._VisitorSupportMixin._is_html_escaped
+    assert (
+        scanner._Visitor._contains_unescaped_request_path
+        is visitor_support._VisitorSupportMixin._contains_unescaped_request_path
+    )
