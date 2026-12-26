@@ -2523,3 +2523,23 @@ def test_flask_sized_project_of_83_python_files_scans_under_ten_seconds(tmp_path
 
     assert elapsed < 10.0, f"83 fichiers Python analysés en {elapsed:.2f}s"
     assert not [finding for finding in result.findings if finding.rule == "PARSE-001"]
+
+
+def test_30000_python_terms_do_not_hide_findings_from_other_files(tmp_path):
+    large_source = "VALUES = [" + ",".join(str(index) for index in range(30000)) + "]\n"
+    (tmp_path / "large_module.py").write_text(large_source, encoding="utf-8")
+    (tmp_path / "secrets.py").write_text(
+        'SECRET_KEY = "hardcoded-test-secret"\n',
+        encoding="utf-8",
+    )
+
+    result = scan_directory(tmp_path)
+
+    assert any(
+        finding.rule == "SEC-001" and finding.file.endswith("secrets.py")
+        for finding in result.findings
+    )
+    assert not any(
+        finding.rule == "PARSE-001" and finding.file.endswith("large_module.py")
+        for finding in result.findings
+    )
