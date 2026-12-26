@@ -1,4 +1,6 @@
 """Tests for the extracted rule-family modules."""
+import ast
+
 from cedjscan import (
     assignment_analysis,
     call_rules,
@@ -86,6 +88,44 @@ def test_scanner_composes_visitor_support_helpers():
         is visitor_support._VisitorSupportMixin._contains_unescaped_request_path
     )
 
+
 def test_scanner_uses_call_rules_mixin_dispatcher():
     assert issubclass(scanner._Visitor, call_rules._CallRulesMixin)
     assert scanner._Visitor.visit_Call is call_rules._CallRulesMixin.visit_Call
+
+
+def test_scanner_delegates_scan_pipeline_to_dedicated_module():
+    from cedjscan import scan_pipeline
+
+    assert scanner._scan_python_file is scan_pipeline.scan_python_file
+    assert scanner._scan_directory is scan_pipeline.scan_directory
+
+
+def test_constructor_taint_resolves_keyword_arguments_and_method_owners():
+    visitor = scanner._Visitor("app.py", scanner.ScanResult())
+    visitor.visit(
+        ast.parse(
+            "class RemoteClient:\n"
+            "    def __init__(self, url, query):\n"
+            "        self.url = url\n"
+            "        self.query = f'SELECT {query}'\n"
+            "    def fetch(self):\n"
+            "        pass\n"
+        )
+    )
+
+    initializer, owner = visitor._resolve_class_method_owner("RemoteClient", "__init__")
+    assert initializer is not None
+    assert owner == "RemoteClient"
+    assert visitor._resolve_class_method_owner("RemoteClient", "missing") == (None, None)
+
+    call = ast.parse(
+        "RemoteClient("
+        "url=request.args.get('url'), "
+        "query=f'SELECT {user_input}'"
+        ")"
+    ).body[0].value
+    path_attrs, sql_attrs = visitor._constructor_taint(call, "RemoteClient")
+
+    assert "url" in path_attrs
+    assert "query" in sql_attrs
