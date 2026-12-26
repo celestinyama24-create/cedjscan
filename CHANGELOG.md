@@ -3,6 +3,8 @@
 Toutes les modifications notables de CEDJSCAN sont consignées ici.
 
 ## [Unreleased]
+- Extraction de la reconnaissance des chemins `pathlib.Path` et de la détection des chemins de fichiers contrôlés par les requêtes dans `path_analysis.py`.
+- Validation : 685 tests réussis sur Python 3.10–3.14, couverture 95,05 % (2 824 / 2 971 instructions) ; scans des applications propres et fixtures de contrôle d'accès réussis.
 - Extraction de l'isolation des portées de fonctions, du contexte des gestionnaires de routes et de la détection du décorateur CSRF dans `function_analysis.py`.
 - Validation de cette extraction : 684 tests réussis sur Python 3.10–3.14, couverture 95,04 % (2 819 / 2 966 instructions), corpus synthétique 13 TP / 0 FP / 0 FN, scan des applications propres et benchmark contrôle d'accès réussis.
 - Extraction du calcul de MRO, de l'analyse des classes et de la propagation du contexte des instances dans `class_analysis.py`, afin de réduire la responsabilité de `scanner.py`.
