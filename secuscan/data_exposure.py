@@ -1,0 +1,98 @@
+"""Détection prudente des lignes SQL complètes renvoyées par des routes HTTP.
+
+Cette règle signale un candidat à la fuite de données, pas une vulnérabilité
+confirmée : le schéma de la table et la politique de visibilité restent inconnus.
+"""
+from __future__ import annotations
+
+import ast
+import re
+
+from .rule_constants import SEV_MEDIUM
+
+
+_SELECT_STAR = re.compile(r"\\bselect\\s+\\*\\s+from\\b", re.IGNORECASE)
+_ROUTE_DECORATORS = {"route", "get", "post", "put", "patch", "delete", "api_route"}
+
+
+def _is_http_route(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    for decorator in node.decorator_list:
+        target = decorator.func if isinstance(decorator, ast.Call) else decorator
+        if isinstance(target, ast.Attribute) and target.attr in _ROUTE_DECORATORS:
+            return True
+    return False
+
+
+def _sql_text(expression: ast.AST, constants: dict[str, str]) -> str | None:
+    if isinstance(expression, ast.Constant) and isinstance(expression.value, str):
+        return expression.value
+    if isinstance(expression, ast.Name):
+        return constants.get(expression.id)
+    return None
+
+
+def _returned_names(expression: ast.AST) -> set[str]:
+    return {node.id for node in ast.walk(expression) if isinstance(node, ast.Name)}
+
+
+def _scan_route(node: ast.FunctionDef | ast.AsyncFunctionDef, filename: str, result) -> None:
+    sql_constants: dict[str, str] = {}
+    full_row_cursors: set[str] = set()
+    sensitive_row_names: set[str] = set()
+    reported_lines: set[int] = set()
+
+    for statement in node.body:
+        # Mémoriser uniquement les chaînes SQL littérales simples.
+        if isinstance(statement, (ast.Assign, ast.AnnAssign)):
+            value = statement.value
+            targets = statement.targets if isinstance(statement, ast.Assign) else [statement.target]
+            if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                for target in targets:
+                    if isinstance(target, ast.Name):
+                        sql_constants[target.id] = value.value
+            elif isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute):
+                method = value.func.attr
+                receiver = value.func.value
+                if method in {"fetchone", "fetchall"} and isinstance(receiver, ast.Name):
+                    if receiver.id in full_row_cursors:
+                        for target in targets:
+                            if isinstance(target, ast.Name):
+                                sensitive_row_names.add(target.id)
+
+        # Un curseur est marqué seulement si son execute reçoit SELECT *.
+        for call in (item for item in ast.walk(statement) if isinstance(item, ast.Call)):
+            if not isinstance(call.func, ast.Attribute) or call.func.attr not in {"execute", "exec_driver_sql"}:
+                continue
+            receiver = call.func.value
+            if not isinstance(receiver, ast.Name) or not call.args:
+                continue
+            query = _sql_text(call.args[0], sql_constants)
+            if query and _SELECT_STAR.search(query):
+                full_row_cursors.add(receiver.id)
+
+        if not isinstance(statement, ast.Return) or statement.value is None:
+            continue
+        if _returned_names(statement.value).isdisjoint(sensitive_row_names):
+            continue
+        # Le simple usage d'une ligne complète dans un retour HTTP est un
+        # candidat ; aucune supposition n'est faite sur les colonnes réellement
+        # sensibles ni sur les règles d'accès métier.
+        line = getattr(statement, "lineno", 0)
+        if line in reported_lines:
+            continue
+        reported_lines.add(line)
+        result.add(
+            filename,
+            line,
+            "DATA-001",
+            SEV_MEDIUM,
+            "Une ligne issue de SELECT * semble être renvoyée par une route HTTP ; vérifier qu'aucun champ privé (mot de passe, jeton ou donnée personnelle) n'est exposé.",
+            "Remplacer SELECT * par une liste explicite de colonnes publiques, construire une réponse avec schéma/DTO autorisé et appliquer les contrôles d'accès attendus.",
+        )
+
+
+def scan_sensitive_response_exposure(tree: ast.Module, filename: str, result) -> None:
+    """Repère les retours de lignes SELECT * dans des routes HTTP simples."""
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and _is_http_route(node):
+            _scan_route(node, filename, result)
