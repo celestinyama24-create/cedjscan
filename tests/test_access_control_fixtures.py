@@ -449,3 +449,61 @@ def test_raw_sql_idor_is_still_reported_after_not_found_guard(tmp_path):
     )
     result = scan_directory(source)
     assert [finding for finding in result.findings if finding.rule == "IDOR-001"]
+
+
+def test_detects_filter_by_delete_with_request_id(tmp_path):
+    source = tmp_path / "app.py"
+    source.write_text(
+        "def delete_document(document_id):\n"
+        "    Document.query.filter_by(id=document_id).delete()\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(source)
+    assert [finding for finding in result.findings if finding.rule == "IDOR-001"]
+
+
+def test_filter_by_delete_with_multiple_filters_including_owner_is_safe(tmp_path):
+    source = tmp_path / "app.py"
+    source.write_text(
+        "def delete_document(document_id):\n"
+        "    Document.query.filter_by(status='draft', id=document_id, owner_id=current_user.id).delete()\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(source)
+    assert not [finding for finding in result.findings if finding.rule == "IDOR-001"]
+
+
+def test_chained_filter_by_delete_with_owner_filter_is_safe(tmp_path):
+    source = tmp_path / "app.py"
+    source.write_text(
+        "def delete_document(document_id):\n"
+        "    Document.query.filter_by(id=document_id).filter_by(owner_id=current_user.id).delete()\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(source)
+    assert not [finding for finding in result.findings if finding.rule == "IDOR-001"]
+
+
+def test_explicit_public_route_is_not_reported_as_idor(tmp_path):
+    source = tmp_path / "app.py"
+    source.write_text(
+        "@public_route\n"
+        "def read_catalogue(item_id):\n"
+        "    item = db.get_or_404(CatalogueItem, item_id)\n"
+        "    return {'id': item.id, 'name': item.name}\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(source)
+    assert not [finding for finding in result.findings if finding.rule == "IDOR-001"]
+
+
+def test_filter_by_with_explicit_public_flag_is_not_reported_for_read(tmp_path):
+    source = tmp_path / "app.py"
+    source.write_text(
+        "def read_catalogue(item_id):\n"
+        "    item = CatalogueItem.query.filter_by(id=item_id, is_public=True).first_or_404()\n"
+        "    return {'id': item.id}\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(source)
+    assert not [finding for finding in result.findings if finding.rule == "IDOR-001"]
