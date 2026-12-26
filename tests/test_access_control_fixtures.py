@@ -562,3 +562,33 @@ def test_chained_orm_query_alias_with_authenticated_owner_filter_is_safe(tmp_pat
     )
     result = scan_directory(source)
     assert not [finding for finding in result.findings if finding.rule == "IDOR-001"]
+
+
+
+def test_orm_query_alias_can_be_copied_to_another_local_name(tmp_path):
+    source = tmp_path / "app.py"
+    source.write_text(
+        "def read_document(document_id):\n"
+        "    query = Document.query.filter_by(id=document_id)\n"
+        "    query_alias = query\n"
+        "    document = query_alias.first()\n"
+        "    document_alias = document\n"
+        "    return jsonify({'id': document_alias.id})\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(source)
+    assert [finding for finding in result.findings if finding.rule == "IDOR-001"]
+
+
+def test_annotated_orm_query_aliases_are_tracked(tmp_path):
+    source = tmp_path / "app.py"
+    source.write_text(
+        "def read_document(document_id):\n"
+        "    query: object = Document.query\n"
+        "    filtered_query: object = query.filter_by(id=document_id)\n"
+        "    document: object = filtered_query.first()\n"
+        "    return jsonify({'id': document.id})\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(source)
+    assert [finding for finding in result.findings if finding.rule == "IDOR-001"]
