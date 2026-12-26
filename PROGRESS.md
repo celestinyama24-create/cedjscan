@@ -3,6 +3,7 @@
 Dernière mise à jour : 2026-12-27
 
 ## Fait
+- Extension IDOR-001 des alias ORM locaux validée par PR #221 : suivi conservateur de requêtes `filter_by`/`filter` réparties sur plusieurs variables, avec filtres propriétaires authentifiés préservés. CI verte sur Python 3.10–3.14 : 715 tests réussis, couverture 95,33 % sur Python 3.12, corpus synthétique 100 % précision/rappel sur les cas étiquetés, 46 tests de contrôle d'accès réussis et scans Flask/Django propres.
 - PR #219 fusionnée (commit `4072042aaefad5e549ad5404da93969370f9e4b2`) : SEC-001 détecte désormais les valeurs littérales de secours via `os.getenv`, `os.environ.get` et `or`. CI verte sur Python 3.10–3.14 : 705 tests réussis, couverture 95,12 % sur Python 3.12, corpus labellisé à 100 % de précision/rappel sur ses cas synthétiques, scans propres et benchmark contrôle d'accès réussi.
 - PR #218 fusionnée : revue source Flask Microblog documentée ; CI verte sur Python 3.10–3.14, construction des distributions, corpus labellisé, scans Flask/Django propres et benchmark de contrôle d'accès réussis.
 - Revue source Flask Microblog (snapshot `a975ef64864354867c88e0ed3a17ba7d17dca752`) : injection de commande CLI forte, redirection à valider en navigateur, deux alertes IDOR dépendantes de la politique du graphe social ; piste de faux négatif sur la clé `SECRET_KEY` de repli dans `config.py` et limite des appels ORM chaînés documentées. Aucune règle modifiée lors de cette revue.
@@ -28,7 +29,6 @@ Dernière mise à jour : 2026-12-27
 - Validation des extractions `path_analysis.py`, `import_analysis.py`, `control_flow_analysis.py`, `assignment_analysis.py`, `function_analysis.py`, `class_analysis.py` et `taint_analysis.py` : seuil de couverture de 95 % maintenu ; détails historiques conservés dans le changelog.
 
 ## En cours
-- Extension IDOR-001 en cours : suivi limité des alias ORM locaux chaînés ; validation des faux positifs et de la couverture en CI avant fusion.
 - Le workflow de release peut être lancé manuellement ou sur tag `v*` ; la validation manuelle du workflow lui-même (installation réelle du wheel dans un environnement propre et génération des artefacts) reste à déclencher depuis GitHub Actions.
 - La revue manuelle source de projets publics progresse, mais la précision globale sur applications réelles reste à mesurer ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 - Les candidats de redirection Flask et SSRF DNS rebinding nécessitent des tests runtime isolés avant toute conclusion d'exploitabilité.
@@ -40,9 +40,7 @@ Dernière mise à jour : 2026-12-27
 - Préparer une première livraison client après validation technique, documentaire et contractuelle.
 
 ## SUITE
-1. Valider l'extension IDOR-001 des alias ORM locaux par CI, corpus apparié et benchmark.
 1. Tester le workflow de release sur un tag de préversion contrôlé sans publication publique.
 2. Tester en environnement isolé les cas de redirection Flask et DNS rebinding SSRF avant de qualifier leur exploitabilité.
-3. Étudier les appels ORM chaînés avec corpus apparié, sans élargir une règle sans mesure.
-4. Continuer la revue manuelle de projets réels et consigner les limites observées.
-5. Préparer les conditions contractuelles de distribution commerciale avant toute remise à un client.
+3. Continuer la revue manuelle de projets réels et consigner les limites observées.
+4. Préparer les conditions contractuelles de distribution commerciale avant toute remise à un client.
