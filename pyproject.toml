@@ -31,7 +31,7 @@ classifiers = [
 security = ["pip-audit>=2.9.0"]
 pdf = ["reportlab>=4.0,<5"]
 web = ["flask>=3.0"]
-test = ["jsonschema>=4.20,<5", "pytest>=8,<9"]
+test = ["jsonschema>=4.20,<5", "pytest>=8,<9", "pytest-cov>=5,<7"]
 
 [project.scripts]
 cedjscan = "cedjscan.cli:main"
@@ -39,3 +39,10 @@ secuscan = "secuscan.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["cedjscan*", "secuscan*"]
+
+[tool.coverage.run]
+source = ["cedjscan"]
+
+[tool.coverage.report]
+precision = 2
+fail_under = 95

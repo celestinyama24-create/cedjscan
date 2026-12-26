@@ -20,7 +20,7 @@ Dernière mise à jour : 2026-12-26
 
 ## En cours
 - Tâche 6 : extraction de familles de règles hors de `scanner.py`. Les règles de configuration, templates, paramètres/secrets et téléversements sont désormais isolées dans `config_rules.py`, `template_rules.py`, `settings_rules.py` et `upload_rules.py` ; la validation de non-régression est en cours.
-- Mesure de la couverture globale et progression vers le seuil de 95 %.
+- Couverture mesurée à 95,05 % sur Python 3.14 (2 804 lignes couvertes sur 2 950 instructions) ; seuil CI `fail_under = 95` activé, validation de toute la matrice en cours.
 
 ## Reste à faire
 - Valider l'extraction de configuration et templates par pytest, auto-analyse, corpus et benchmarks.
@@ -32,5 +32,5 @@ Dernière mise à jour : 2026-12-26
 1. Valider les modules `config_rules.py`, `template_rules.py`, `settings_rules.py` et `upload_rules.py` sur Python 3.10–3.14.
 2. Corriger tout échec de tests, d'auto-analyse ou de benchmark avant la suite.
 3. Extraire une autre famille cohérente de `scanner.py` vers un module dédié.
-4. Activer `pytest-cov` dans la CI, mesurer la couverture et combler les lacunes jusqu'à ≥ 95 %.
+4. Lire la première mesure `pytest-cov`, ajouter des tests ciblés pour les lignes non couvertes et atteindre ≥ 95 %.
 5. Lancer pytest, auto-analyse, corpus, scan Flask 83 fichiers et benchmarks publics.
