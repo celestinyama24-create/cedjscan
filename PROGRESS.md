@@ -22,6 +22,7 @@ Dernière mise à jour : 2026-12-26
 - Sur ce lot : corpus synthétique, scan des applications propres et benchmark contrôle d'accès réussis ; aucune modification volontaire des règles de détection.
 
 ## En cours
+- L'extraction de `function_analysis.py` (isolation des portées de fonctions et contexte des gestionnaires de routes) est en cours et doit être validée avant fusion.
 - Tâche 6 : découpage progressif de `scanner.py`. La refactorisation est validée jusqu'aux modules `taint_analysis.py` et `class_analysis.py`, mais le découpage du moteur n'est pas terminé.
 - La précision sur applications réelles reste à mesurer avec une revue manuelle des constats ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 
@@ -32,7 +33,6 @@ Dernière mise à jour : 2026-12-26
 - Préparer la commercialisation après stabilisation du moteur, de la documentation, du packaging et des rapports.
 
 ## SUITE
-1. Choisir une autre famille cohérente de `scanner.py` à extraire sans modifier les règles.
-2. Ajouter les tests de délégation/composition nécessaires.
-3. Après le lot : pytest et couverture ≥95 % sur Python 3.10–3.14, auto-analyse, corpus labellisé, scan Flask 83 fichiers et benchmarks existants.
-4. Revoir les constats sur des projets réels pour mesurer les faux positifs et les limites de couverture.
+1. Valider l'extraction de `function_analysis.py` : pytest et couverture ≥95 % sur Python 3.10–3.14, auto-analyse, corpus labellisé, scan Flask 83 fichiers et benchmarks existants.
+2. Corriger tout échec avant de poursuivre.
+3. Revoir les constats sur des projets réels pour mesurer les faux positifs et les limites de couverture.

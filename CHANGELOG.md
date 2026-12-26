@@ -3,6 +3,7 @@
 Toutes les modifications notables de CEDJSCAN sont consignées ici.
 
 ## [Unreleased]
+- Extraction en cours de l'isolation des portées de fonctions, du contexte des gestionnaires de routes et de la détection du décorateur CSRF dans `function_analysis.py`.
 - Extraction du calcul de MRO, de l'analyse des classes et de la propagation du contexte des instances dans `class_analysis.py`, afin de réduire la responsabilité de `scanner.py`.
 - Validation de cette extraction : 683 tests réussis sur Python 3.10–3.14, couverture 95,03 % (2 813 / 2 960 instructions), corpus synthétique 13 TP / 0 FP / 0 FN, scan des applications propres et benchmark contrôle d'accès réussis.
 - Extraction des helpers de propagation de taint des entrées de requête et du SQL dynamique dans `taint_analysis.py`, avec conservation des méthodes et de l'helper historique via le visiteur.
