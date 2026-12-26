@@ -76,13 +76,13 @@ def _main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("path", nargs="?", help="Fichier ou répertoire à analyser")
     parser.add_argument(
         "--language", "--lang", dest="language", choices=("en", "fr", "es", "de"),
-        default=normalize_language(os.environ.get("SECU_SCAN_LANG", "en")),
+        default=normalize_language(os.environ.get("CEDJSCAN_LANG", os.environ.get("SECU_SCAN_LANG", "en"))),
         help="Langue des messages et des rapports : en, fr, es ou de (défaut : en).",
     )
     parser.add_argument("--json", action="store_true", help="Sortie JSON")
     parser.add_argument(
         "--pdf", metavar="FICHIER",
-        help="Enregistrer aussi le rapport au format PDF (nécessite secuscan[pdf])",
+        help="Enregistrer aussi le rapport au format PDF (nécessite cedjscan[pdf])",
     )
     parser.add_argument(
         "--sarif", metavar="FICHIER",
@@ -120,13 +120,13 @@ def _main(argv: Optional[List[str]] = None) -> int:
     )
     parser.add_argument(
         "--history-dir", metavar="DOSSIER", type=Path, default=default_history_dir(),
-        help="Répertoire de l'historique (défaut : ~/.secuscan/history)",
+        help="Répertoire de l'historique (défaut : ~/.cedjscan/history (ancien dossier réutilisé s'il existe))",
     )
     parser.add_argument(
         "--no-history", action="store_true",
         help="Ne pas enregistrer cette analyse dans l'historique",
     )
-    parser.add_argument("--version", action="version", version=f"secuscan {__version__}")
+    parser.add_argument("--version", action="version", version=f"cedjscan {__version__}")
     args = parser.parse_args(argv)
 
     if not 1 <= args.port <= 65535:
