@@ -28,6 +28,7 @@ Dernière mise à jour : 2026-12-27
 - Validation des extractions `path_analysis.py`, `import_analysis.py`, `control_flow_analysis.py`, `assignment_analysis.py`, `function_analysis.py`, `class_analysis.py` et `taint_analysis.py` : seuil de couverture de 95 % maintenu ; détails historiques conservés dans le changelog.
 
 ## En cours
+- Extension IDOR-001 en cours : suivi limité des alias ORM locaux chaînés ; validation des faux positifs et de la couverture en CI avant fusion.
 - Le workflow de release peut être lancé manuellement ou sur tag `v*` ; la validation manuelle du workflow lui-même (installation réelle du wheel dans un environnement propre et génération des artefacts) reste à déclencher depuis GitHub Actions.
 - La revue manuelle source de projets publics progresse, mais la précision globale sur applications réelles reste à mesurer ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 - Les candidats de redirection Flask et SSRF DNS rebinding nécessitent des tests runtime isolés avant toute conclusion d'exploitabilité.
@@ -35,11 +36,11 @@ Dernière mise à jour : 2026-12-27
 ## Reste à faire
 - Tester le workflow de release avec un tag de préversion contrôlé, sans publication publique.
 - Étendre les mesures de précision sur des applications réelles avec revue manuelle des constats.
-- Vérifier les appels ORM chaînés avec fixtures positives/négatives appariées avant d'élargir IDOR.
 - Établir les conditions écrites de licence commerciale, de support, de mises à jour et de responsabilité avant toute remise à un client.
 - Préparer une première livraison client après validation technique, documentaire et contractuelle.
 
 ## SUITE
+1. Valider l'extension IDOR-001 des alias ORM locaux par CI, corpus apparié et benchmark.
 1. Tester le workflow de release sur un tag de préversion contrôlé sans publication publique.
 2. Tester en environnement isolé les cas de redirection Flask et DNS rebinding SSRF avant de qualifier leur exploitabilité.
 3. Étudier les appels ORM chaînés avec corpus apparié, sans élargir une règle sans mesure.
