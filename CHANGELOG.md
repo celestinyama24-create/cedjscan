@@ -3,15 +3,14 @@
 Toutes les modifications notables de CEDJSCAN sont consignées ici.
 
 ## [Unreleased]
-- Le moteur isole désormais les erreurs de lecture, de syntaxe et de ressources par fichier et émet `PARSE-001` sans interrompre l'analyse du reste du projet.
+- Le moteur isole les erreurs de lecture, de syntaxe et de ressources par fichier et émet `PARSE-001` sans interrompre l'analyse du reste du projet.
 - REDIR-001 reconnaît les validations Django par `url_has_allowed_host_and_scheme` et les vérifications explicites d'hôte contre une allowlist ; le contrôle du seul `netloc` n'est pas considéré comme suffisant.
 - COOKIE-001 est couvert par des cas explicites de cookies de session créés avec `django.http.HttpResponse.set_cookie()`.
 - IDOR-001 détecte les mutations ORM `filter_by(...).delete()` et conserve les suppressions filtrées par le propriétaire ; les routes publiques ne sont ignorées que lorsqu'elles portent un marqueur explicite.
 - Le corpus labellisé contient cinq cas IDOR vulnérables et six cas sûrs, ainsi que deux cas vulnérables et deux cas sûrs pour REDIR-001 et COOKIE-001.
 - Ajout de tests pour 30 000 éléments Python et pour le budget de performance de 83 fichiers sous 10 secondes.
-- Validation CI : 670 tests réussis sur Python 3.10–3.14 ; corpus synthétique 13 TP / 0 FP / 0 FN ; benchmarks d'accès, d'applications propres et de projets publics réussis.
-- Ajout de `REGLES.md` et `PROGRESS.md` pour cadrer les changements et suivre la feuille de route.
-- Déplacement de l'implémentation Python vers le paquet canonique `cedjscan/`, avec wrappers d'import et commande `secuscan` conservés pour compatibilité.
+- Le paquet canonique et le dossier source sont désormais `cedjscan/` ; les wrappers `secuscan` et l'ancien exécutable restent compatibles.
 - Les nouveaux rapports utilisent `"tool": "cedjscan"` ; le schéma accepte aussi l'identifiant historique `secuscan`.
-- Les historiques sont désormais stockés sous `~/.cedjscan/history` ; un ancien dossier `~/.secuscan/history` est automatiquement réutilisé s'il est présent et qu'aucun dossier canonique n'existe.
-- La migration doit encore être validée par la CI ; le découpage supplémentaire de `scanner.py` reste à faire.
+- Les historiques sont stockés sous `~/.cedjscan/history` ; un ancien dossier `~/.secuscan/history` est automatiquement réutilisé s'il est présent et qu'aucun dossier canonique n'existe.
+- Extraction des règles de configuration et de templates dans `config_rules.py` et `template_rules.py`, afin de réduire la responsabilité de `scanner.py`.
+- Validation de la migration de paquet : 676 tests réussis sur Python 3.10–3.14 ; corpus synthétique 13 TP / 0 FP / 0 FN ; benchmarks d'accès, d'applications propres et de projets publics réussis.
