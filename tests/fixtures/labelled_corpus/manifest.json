@@ -1,73 +1,20 @@
 {
   "vulnerable": {
-    "sql_injection.py": [
-      [
-        "SQLI-001",
-        "SQLI-002"
-      ]
-    ],
-    "reflected_xss.py": [
-      [
-        "XSS-001",
-        "XSS-003"
-      ]
-    ],
-    "ssrf.py": [
-      [
-        "SSRF-001"
-      ]
-    ],
-    "command_injection.py": [
-      [
-        "CMD-001",
-        "CMD-002"
-      ]
-    ],
-    "redirect_unvalidated.py": [
-      [
-        "REDIR-001"
-      ]
-    ],
-    "redirect_netloc_only.py": [
-      [
-        "REDIR-001"
-      ]
-    ],
-    "django_cookie_session.py": [
-      [
-        "COOKIE-001"
-      ]
-    ],
-    "django_cookie_auth.py": [
-      [
-        "COOKIE-001"
-      ]
-    ],
-    "idor_get_or_404.py": [
-      [
-        "IDOR-001"
-      ]
-    ],
-    "idor_django_get_object.py": [
-      [
-        "IDOR-001"
-      ]
-    ],
-    "idor_filter_by_delete.py": [
-      [
-        "IDOR-001"
-      ]
-    ],
-    "idor_filter_by_bulk_delete.py": [
-      [
-        "IDOR-001"
-      ]
-    ],
-    "idor_query_get_or_404.py": [
-      [
-        "IDOR-001"
-      ]
-    ]
+    "sql_injection.py": [["SQLI-001", "SQLI-002"]],
+    "reflected_xss.py": [["XSS-001", "XSS-003"]],
+    "ssrf.py": [["SSRF-001"]],
+    "command_injection.py": [["CMD-001", "CMD-002"]],
+    "redirect_unvalidated.py": [["REDIR-001"]],
+    "redirect_netloc_only.py": [["REDIR-001"]],
+    "django_cookie_session.py": [["COOKIE-001"]],
+    "django_cookie_auth.py": [["COOKIE-001"]],
+    "idor_get_or_404.py": [["IDOR-001"]],
+    "idor_django_get_object.py": [["IDOR-001"]],
+    "idor_filter_by_delete.py": [["IDOR-001"]],
+    "idor_filter_by_bulk_delete.py": [["IDOR-001"]],
+    "idor_query_get_or_404.py": [["IDOR-001"]],
+    "secret_key_or_fallback.py": [["SEC-001"]],
+    "secret_key_getenv_default.py": [["SEC-001"]]
   },
   "clean": [
     "parameterized_sql.py",
@@ -82,6 +29,8 @@
     "idor_public_route.py",
     "idor_public_flag.py",
     "idor_owner_get_or_404.py",
-    "idor_public_catalogue.py"
+    "idor_public_catalogue.py",
+    "secret_key_environment_required.py",
+    "secret_key_getenv_without_default.py"
   ]
 }
