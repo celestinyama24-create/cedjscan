@@ -267,35 +267,34 @@ def _function_access_findings(
     for object_name, lookup in object_names.items():
         exposed = object_name in direct_return_sinks
         sink_line = direct_return_sinks.get(object_name)
-        for statement in node.body:
-            for item in ast.walk(statement):
-                if isinstance(item, ast.Return) and item.value is not None and any(
-                    isinstance(child, ast.Name) and child.id == object_name
-                    for child in ast.walk(item.value)
+        for item in scope_nodes:
+            if isinstance(item, ast.Return) and item.value is not None and any(
+                isinstance(child, ast.Name) and child.id == object_name
+                for child in ast.walk(item.value)
+            ):
+                exposed = True
+                sink_line = min(sink_line or item.lineno, item.lineno)
+            elif isinstance(item, ast.Call) and isinstance(item.func, ast.Attribute):
+                if item.func.attr in _MUTATION_METHODS and isinstance(item.func.value, ast.Name) and item.func.value.id == object_name:
+                    exposed = True
+                    sink_line = min(sink_line or item.lineno, item.lineno)
+            elif isinstance(item, ast.Assign):
+                if any(
+                    isinstance(target, ast.Attribute)
+                    and isinstance(target.value, ast.Name)
+                    and target.value.id == object_name
+                    for target in item.targets
                 ):
                     exposed = True
                     sink_line = min(sink_line or item.lineno, item.lineno)
-                elif isinstance(item, ast.Call) and isinstance(item.func, ast.Attribute):
-                    if item.func.attr in _MUTATION_METHODS and isinstance(item.func.value, ast.Name) and item.func.value.id == object_name:
-                        exposed = True
-                        sink_line = min(sink_line or item.lineno, item.lineno)
-                elif isinstance(item, ast.Assign):
-                    if any(
-                        isinstance(target, ast.Attribute)
-                        and isinstance(target.value, ast.Name)
-                        and target.value.id == object_name
-                        for target in item.targets
-                    ):
-                        exposed = True
-                        sink_line = min(sink_line or item.lineno, item.lineno)
-                elif isinstance(item, ast.AnnAssign):
-                    if (
-                        isinstance(item.target, ast.Attribute)
-                        and isinstance(item.target.value, ast.Name)
-                        and item.target.value.id == object_name
-                    ):
-                        exposed = True
-                        sink_line = min(sink_line or item.lineno, item.lineno)
+            elif isinstance(item, ast.AnnAssign):
+                if (
+                    isinstance(item.target, ast.Attribute)
+                    and isinstance(item.target.value, ast.Name)
+                    and item.target.value.id == object_name
+                ):
+                    exposed = True
+                    sink_line = min(sink_line or item.lineno, item.lineno)
         protected = sink_line is not None and any(
             lookup.lineno < guard.lineno < sink_line for guard in guards
         )
