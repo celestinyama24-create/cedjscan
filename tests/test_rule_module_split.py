@@ -38,6 +38,7 @@ def test_scanner_composes_class_analysis_mixin():
 
 def test_scanner_composes_function_analysis_mixin():
     assert issubclass(scanner._Visitor, function_analysis._FunctionAnalysisMixin)
+    assert scanner._Visitor.visit_Module is function_analysis._FunctionAnalysisMixin.visit_Module
 
 
 def test_scanner_composes_path_analysis_mixin():
