@@ -1,6 +1,6 @@
 """Tests for CEDJSCAN language catalog and localized findings."""
 
-from secuscan.i18n import normalize_language, translate
+from secuscan.i18n import localize_finding, normalize_language, translate
 from secuscan.report import build_report
 from secuscan.scanner import ScanResult, SEV_CRITICAL
 
@@ -120,3 +120,66 @@ def test_every_security_rule_has_spanish_and_german_text():
     expected = set(RULE_TEXT_EN)
     assert set(RULE_TRANSLATIONS["es"]) == expected
     assert set(RULE_TRANSLATIONS["de"]) == expected
+
+
+def test_normalize_missing_language_uses_default():
+    assert normalize_language(None) == "en"
+    assert normalize_language("") == "en"
+
+
+def test_english_localizer_handles_command_xss_cookie_and_dependency_messages():
+    command = localize_finding({
+        "file": "app.py", "line": 1, "rule": "CMD-003",
+        "severity": "haute",
+        "message": "subprocess.Popen exécute une commande shell.",
+        "fix": "Utiliser une API sans shell.",
+    }, "en")
+    xss = localize_finding({
+        "file": "templates/page.html", "line": 2, "rule": "XSS-002",
+        "severity": "moyenne",
+        "message": "Le filtre |safe est utilisé dans un template dynamique.",
+        "fix": "Retirer |safe.",
+    }, "en")
+    cookie = localize_finding({
+        "file": "app.py", "line": 3, "rule": "COOKIE-001",
+        "severity": "moyenne",
+        "message": "Le cookie sensible «sessionid» n'a pas d'attributs explicites.",
+        "fix": "Activer Secure et HttpOnly.",
+    }, "en")
+    dependency = localize_finding({
+        "file": "requirements.txt", "line": 1, "rule": "DEP-001",
+        "severity": "haute",
+        "message": "CVE-2026-0001: advisory upstream",
+        "fix": "Upgrade dependency.",
+    }, "en")
+
+    assert "subprocess.Popen" in command["message"]
+    assert "|safe" in xss["message"]
+    assert "sessionid" in cookie["message"]
+    assert dependency["message"] == "CVE-2026-0001: advisory upstream"
+
+
+def test_spanish_and_german_special_finding_localization_branches():
+    for locale in ("es", "de"):
+        command = localize_finding({
+            "file": "app.py", "line": 1, "rule": "CMD-003",
+            "severity": "haute",
+            "message": "subprocess.Popen exécute une commande shell.",
+            "fix": "Utiliser une API sans shell.",
+        }, locale)
+        cookie = localize_finding({
+            "file": "app.py", "line": 2, "rule": "COOKIE-001",
+            "severity": "moyenne",
+            "message": "Le cookie sensible «sessionid» n'a pas d'attributs explicites.",
+            "fix": "Activer Secure et HttpOnly.",
+        }, locale)
+        dependency = localize_finding({
+            "file": "requirements.txt", "line": 1, "rule": "DEP-001",
+            "severity": "haute",
+            "message": "CVE-2026-0001: upstream advisory text",
+            "fix": "Upgrade dependency.",
+        }, locale)
+
+        assert command["message"] != "subprocess.Popen exécute une commande shell."
+        assert "sessionid" in cookie["message"]
+        assert dependency["message"] == "CVE-2026-0001: upstream advisory text"
