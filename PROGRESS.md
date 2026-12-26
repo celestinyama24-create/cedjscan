@@ -33,7 +33,7 @@ Dernière mise à jour : 2026-12-26
 - Sur ce lot : corpus synthétique 13 TP / 0 FP / 0 FN ; scan des applications propres et benchmark contrôle d'accès réussis ; test Flask 83 fichiers réussi.
 
 ## En cours
-- Préparation de la distribution : guide d'installation utilisateur, checklist de livraison et workflow de construction vérifiée des artefacts ajoutés sur la branche de travail ; validation CI de cette branche et premier test déclenché par tag restent à faire.
+- Préparation de la distribution : guide d'installation utilisateur, checklist de livraison et workflow de construction vérifiée des artefacts (déclenchement manuel ou tag) ; validation CI de cette branche et premier test déclenché par tag restent à faire.
 - La précision sur applications réelles reste à mesurer avec une revue manuelle des constats ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 
 ## Reste à faire
