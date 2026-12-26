@@ -74,3 +74,17 @@ def test_does_not_flag_route_when_row_is_not_returned(tmp_path):
         "    return {'ok': True}\n",
     )
     assert not any(item.rule == "DATA-001" for item in result.findings)
+
+
+def test_does_not_flag_explicit_projection_from_full_row(tmp_path):
+    result = _scan(
+        tmp_path,
+        "from flask import Flask, jsonify\\n"
+        "app = Flask(__name__)\\n"
+        "@app.route('/profile/<int:user_id>')\\n"
+        "def profile(user_id):\\n"
+        "    cursor.execute('SELECT * FROM users WHERE id = ?', (user_id,))\\n"
+        "    user = cursor.fetchone()\\n"
+        "    return jsonify({'id': user['id'], 'display_name': user['display_name']})\\n",
+    )
+    assert not any(item.rule == "DATA-001" for item in result.findings)
