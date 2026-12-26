@@ -55,20 +55,21 @@ d'autres projets.
 
 ## 3. Options complémentaires
 
-Installer les extras seulement si nécessaire :
+Installer les dépendances optionnelles après le wheel, seulement si nécessaire :
 
 ```bash
-python -m pip install "./cedjscan-0.1.0-py3-none-any.whl[pdf]"
-python -m pip install "./cedjscan-0.1.0-py3-none-any.whl[web]"
-python -m pip install "./cedjscan-0.1.0-py3-none-any.whl[security]"
+python -m pip install "reportlab>=4.0,<5"  # extra pdf
+python -m pip install "flask>=3.0"         # extra web
+python -m pip install "pip-audit>=2.9.0"   # extra security
 ```
 
-- `pdf` : génération de rapports PDF.
-- `web` : tableau de bord local.
-- `security` : audit des dépendances avec `pip-audit`.
+- `pdf` : génération de rapports PDF (dépendance `reportlab`).
+- `web` : tableau de bord local (dépendance `flask`).
+- `security` : audit des dépendances (outil `pip-audit`).
 
-Les extras peuvent être combinés dans une seule installation, par exemple
-`[pdf,web,security]`. Les guillemets sont recommandés dans les shells.
+Ces commandes installent les mêmes dépendances optionnelles déclarées dans le
+paquet. Si CEDJSCAN est installé depuis un index privé configuré par l'éditeur,
+les extras peuvent être demandés directement avec `cedjscan[pdf,web,security]`.
 
 ## 4. Vérifier l'installation
 
