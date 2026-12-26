@@ -4,6 +4,7 @@ from cedjscan import (
     scanner,
     settings_rules,
     template_rules,
+    taint_analysis,
     upload_rules,
 )
 
@@ -18,3 +19,8 @@ def test_scanner_composes_settings_and_upload_rule_mixins():
     assert issubclass(scanner._Visitor, settings_rules._SettingsRulesMixin)
     assert issubclass(scanner._Visitor, upload_rules._UploadRulesMixin)
     assert scanner._flask_upload_size_limit_status is upload_rules._flask_upload_size_limit_status
+
+
+def test_scanner_composes_taint_analysis_mixin_and_reexports_expression_helper():
+    assert issubclass(scanner._Visitor, taint_analysis._TaintAnalysisMixin)
+    assert scanner._sql_expression_kind is taint_analysis._sql_expression_kind
