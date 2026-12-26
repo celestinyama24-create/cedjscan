@@ -3,6 +3,8 @@
 Toutes les modifications notables de CEDJSCAN sont consignées ici.
 
 ## [Unreleased]
+- Extraction du répartiteur AST `visit_Call` dans `call_rules.py` ; le visiteur principal conserve la composition du mixin sans changement volontaire des détections.
+- Validation PR #212 : 690 tests réussis sur Python 3.10–3.14, couverture 95,06 % (2 845 / 2 993 instructions), benchmark contrôle d'accès et scans propres réussis.
 - Extraction des helpers transversaux du visiteur AST dans `visitor_support.py` ; composition par `_Visitor` sans modification volontaire des règles.
 - Validation PR #211 : 689 tests réussis sur Python 3.10–3.14, couverture 95,05 % (2 841 / 2 989 instructions), scans propres et fixtures de contrôle d'accès réussis.
 - Extraction des modèles de résultats `Finding` et `ScanResult` dans `result_models.py` ; `scanner.py` conserve leur réexport pour préserver les imports historiques.
