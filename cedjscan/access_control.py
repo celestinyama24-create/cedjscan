@@ -22,6 +22,7 @@ _AUTH_CALLS = {
 }
 _LOOKUP_METHODS = {"get", "get_or_404", "first", "first_or_404"}
 _MUTATION_METHODS = {"save", "delete", "update", "bulk_update"}
+_QUERY_BUILDER_METHODS = {"filter", "filter_by", "where", "join", "outerjoin", "order_by", "limit", "offset"}
 
 
 def _name(node: ast.AST) -> str | None:
@@ -195,6 +196,40 @@ def _lookup_call(node: ast.Call) -> bool:
     )
 
 
+def _query_manager_expression(node: ast.AST) -> bool:
+    return isinstance(node, ast.Attribute) and node.attr in {"query", "objects"}
+
+
+def _query_builder_call(node: ast.AST, query_names: dict[str, tuple[bool, bool]]) -> bool:
+    """Recognize a query-builder expression rooted in an ORM manager or known alias."""
+    if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+        return False
+    if node.func.attr not in _QUERY_BUILDER_METHODS:
+        return False
+    expression = node.func.value
+    if any(isinstance(item, ast.Attribute) and item.attr in {"query", "objects"} for item in ast.walk(expression)):
+        return True
+    return any(isinstance(item, ast.Name) and item.id in query_names for item in ast.walk(expression))
+
+
+def _lookup_call_with_query_alias(node: ast.AST, query_names: dict[str, tuple[bool, bool]]) -> bool:
+    if _lookup_call(node):
+        return True
+    return bool(
+        isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+        and node.func.attr in _LOOKUP_METHODS and isinstance(node.func.value, ast.Name)
+        and node.func.value.id in query_names
+    )
+
+
+def _query_alias_state(expression: ast.AST, query_names: dict[str, tuple[bool, bool]], tainted_names: set[str]) -> tuple[bool, bool]:
+    inherited = [query_names[item.id] for item in ast.walk(expression) if isinstance(item, ast.Name) and item.id in query_names]
+    return (
+        _contains_request_input(expression, tainted_names) or any(state[0] for state in inherited),
+        _is_owner_scoped(expression) or any(state[1] for state in inherited),
+    )
+
+
 def _authorization_call(node: ast.AST) -> bool:
     return isinstance(node, ast.Call) and (
         (isinstance(node.func, ast.Attribute) and node.func.attr in _AUTH_CALLS)
@@ -356,35 +391,69 @@ def _function_access_findings(
         if arg.arg.lower() in {"id", "pk"} or arg.arg.lower().endswith(_ID_SUFFIXES)
     }
     object_names: dict[str, ast.Call] = {}
+    query_names: dict[str, tuple[bool, bool]] = {}
     direct_return_sinks: dict[str, int] = {}
     findings = []
 
-    # Straight-line assignments only: no inferred state across branches.
+    # Straight-line assignments only: track local ORM query aliases without
+    # inferring state across branches or function boundaries.
     for statement in node.body:
         if isinstance(statement, ast.Assign):
             targets = [target for target in statement.targets if isinstance(target, ast.Name)]
             value = statement.value
-            if isinstance(value, ast.Call) and _lookup_call(value):
-                if _contains_request_input(value, tainted_names) and not _is_owner_scoped(value):
+            if isinstance(value, ast.Call) and _query_builder_call(value, query_names):
+                state = _query_alias_state(value, query_names, tainted_names)
+                for target in targets:
+                    query_names[target.id] = state
+                    object_names.pop(target.id, None)
+            elif isinstance(value, ast.Attribute) and _query_manager_expression(value):
+                for target in targets:
+                    query_names[target.id] = (False, False)
+                    object_names.pop(target.id, None)
+            elif isinstance(value, ast.Call) and _lookup_call_with_query_alias(value, query_names):
+                if isinstance(value.func, ast.Attribute) and isinstance(value.func.value, ast.Name) and value.func.value.id in query_names:
+                    tainted, owner_scoped = query_names[value.func.value.id]
+                else:
+                    tainted, owner_scoped = _query_alias_state(value, query_names, tainted_names)
+                if tainted and not (owner_scoped or _is_owner_scoped(value)):
                     for target in targets:
                         object_names[target.id] = value
+                else:
+                    for target in targets:
+                        object_names.pop(target.id, None)
+                for target in targets:
+                    query_names.pop(target.id, None)
+            elif isinstance(value, ast.Name) and value.id in query_names:
+                for target in targets:
+                    query_names[target.id] = query_names[value.id]
             elif isinstance(value, ast.Name) and value.id in object_names:
                 for target in targets:
                     object_names[target.id] = object_names[value.id]
-            elif targets:
+            else:
                 for target in targets:
                     object_names.pop(target.id, None)
+                    query_names.pop(target.id, None)
 
-            # Propagate direct request values into local aliases.
             for target in targets:
                 if _contains_request_input(value, tainted_names):
                     tainted_names.add(target.id)
 
         elif isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name):
-            if isinstance(statement.value, ast.Call) and _lookup_call(statement.value):
-                if _contains_request_input(statement.value, tainted_names) and not _is_owner_scoped(statement.value):
-                    object_names[statement.target.id] = statement.value
-            elif statement.value is not None and _contains_request_input(statement.value, tainted_names):
+            value = statement.value
+            if isinstance(value, ast.Call) and _query_builder_call(value, query_names):
+                query_names[statement.target.id] = _query_alias_state(value, query_names, tainted_names)
+            elif isinstance(value, ast.Attribute) and _query_manager_expression(value):
+                query_names[statement.target.id] = (False, False)
+            elif isinstance(value, ast.Call) and _lookup_call_with_query_alias(value, query_names):
+                if isinstance(value.func, ast.Attribute) and isinstance(value.func.value, ast.Name) and value.func.value.id in query_names:
+                    tainted, owner_scoped = query_names[value.func.value.id]
+                else:
+                    tainted, owner_scoped = _query_alias_state(value, query_names, tainted_names)
+                if tainted and not (owner_scoped or _is_owner_scoped(value)):
+                    object_names[statement.target.id] = value
+            elif value is not None and isinstance(value, ast.Name) and value.id in query_names:
+                query_names[statement.target.id] = query_names[value.id]
+            elif value is not None and _contains_request_input(value, tainted_names):
                 tainted_names.add(statement.target.id)
 
     # Direct bulk mutations are sinks even when their QuerySet is not assigned:
