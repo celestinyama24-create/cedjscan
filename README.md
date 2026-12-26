@@ -205,7 +205,7 @@ Le tableau de bord affiche les 20 dernières analyses de l'historique local, leu
 
 ## Historique des analyses
 
-Chaque analyse est automatiquement enregistrée au format JSON dans `~/.cedjscan/history` (dans le profil de l'utilisateur). Les rapports restent sur la machine et ne sont pas envoyés à un service externe. Sous POSIX, le dossier d'historique par défaut est protégé en mode `700` et les rapports en mode `600` afin de limiter l'accès aux autres comptes locaux.
+Chaque analyse est automatiquement enregistrée au format JSON dans `~/.secuscan/history` (dans le profil de l'utilisateur). Les rapports restent sur la machine et ne sont pas envoyés à un service externe. Sous POSIX, le dossier d'historique par défaut est protégé en mode `700` et les rapports en mode `600` afin de limiter l'accès aux autres comptes locaux.
 
 ```bash
 # Afficher les analyses enregistrées
@@ -252,3 +252,8 @@ Le workflow télécharge uniquement les sources, n'installe pas les dépendances
 ## Licence
 
 CEDJSCAN est un logiciel propriétaire. **Tous droits réservés.** Aucune autorisation de copier, modifier, redistribuer ou exploiter le logiciel, notamment à des fins commerciales, n'est accordée sans autorisation écrite préalable du titulaire des droits. Consultez le fichier `LICENSE` à la racine du dépôt.
+
+
+## Identifiants techniques et compatibilité
+
+Le nom commercial est **CEDJSCAN**. La commande recommandée est `cedjscan` ; l'ancienne commande `secuscan` reste disponible comme alias de compatibilité. Le namespace Python `secuscan` et le dossier d'historique `~/.secuscan` sont conservés dans cette version afin de ne pas casser les intégrations existantes ni les rapports déjà enregistrés.
