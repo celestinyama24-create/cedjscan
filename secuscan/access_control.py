@@ -356,6 +356,7 @@ def _function_access_findings(
         if arg.arg.lower() in {"id", "pk"} or arg.arg.lower().endswith(_ID_SUFFIXES)
     }
     object_names: dict[str, ast.Call] = {}
+    direct_return_sinks: dict[str, int] = {}
     findings = []
 
     # Straight-line assignments only: no inferred state across branches.
@@ -410,7 +411,6 @@ def _function_access_findings(
     # as: return db.get_or_404(Document, document_id).to_dict().
     # Synthetic names let the existing sink/guard logic handle these lookups
     # without broadening data-flow inference beyond this function.
-    direct_return_sinks: dict[str, int] = {}
     for statement in node.body:
         if isinstance(statement, ast.Return) and statement.value is not None:
             for item in ast.walk(statement.value):
