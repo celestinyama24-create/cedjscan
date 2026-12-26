@@ -3,7 +3,8 @@
 Toutes les modifications notables de CEDJSCAN sont consignées ici.
 
 ## [Unreleased]
-- Extraction en cours de l'analyse des branches `if`, de la fusion conservative des états et du contrôle du MIME client dans `control_flow_analysis.py`.
+- Extraction de l'analyse des branches `if`, de la fusion conservative des états et du contrôle du MIME client dans `control_flow_analysis.py`.
+- Validation : 687 tests réussis sur Python 3.10–3.14, couverture 95,07 % (2 833 / 2 980 instructions), corpus labellisé, scans propres et benchmark contrôle d'accès réussis.
 - Extraction de la résolution des imports, des alias et de l'identification des clients HTTP dans `import_analysis.py`.
 - Validation : 686 tests réussis sur Python 3.10–3.14, couverture 95,06 % (2 828 / 2 975 instructions), corpus labellisé, scans propres et benchmark contrôle d'accès réussis.
 - Extraction de la reconnaissance des chemins `pathlib.Path` et de la détection des chemins de fichiers contrôlés par les requêtes dans `path_analysis.py`.
