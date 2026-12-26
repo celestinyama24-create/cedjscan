@@ -1,6 +1,6 @@
 # Public project benchmark
 
-SecuScan's public-project benchmark scans pinned source snapshots from public repositories.
+CEDJSCAN's public-project benchmark scans pinned source snapshots from public repositories.
 It is an exploratory static-analysis baseline: a finding is not automatically a confirmed
 vulnerability, and an empty report is not proof that an application is secure.
 
@@ -15,7 +15,7 @@ vulnerability, and an empty report is not proof that an application is secure.
 
 The pinned FastAPI OWASP Security Lab contains paired vulnerable and fixed routes for
 IDOR, SQL injection, information disclosure, debug exposure, JWT verification, and SSRF.
-It is intentionally insecure and is scanned as source only; SecuScan does not install,
+It is intentionally insecure and is scanned as source only; CEDJSCAN does not install,
 start, or send requests to this application. Its vulnerable and secure modules provide
 useful paired static-analysis examples, but each alert still requires source-level review.
 
@@ -38,13 +38,13 @@ The pinned Flask Microblog snapshot contains a command construction in `app/cli.
 - The `translate init` command accepts `lang` as a Click command-line argument.
 - That value is concatenated into a string passed to `os.system()`.
 - Because the argument is not constrained to a safe language-code allowlist and is interpreted by a shell, this is a command-injection pattern.
-- SecuScan reports it as `CMD-001`; the public benchmark now requires this known-positive detection to remain present.
+- CEDJSCAN reports it as `CMD-001`; the public benchmark now requires this known-positive detection to remain present.
 
 This is a CLI attack surface, not evidence of a remotely exploitable web endpoint. Practical impact depends on who can invoke the command and whether an attacker can influence its arguments.
 
 The same Flask snapshot contains a redirect check that rejects a non-empty
 `urlsplit(next_page).netloc`. This blocks ordinary absolute URLs with an external host,
-but it does not validate the URL scheme. SecuScan retains `REDIR-001` for this pattern
+but it does not validate the URL scheme. CEDJSCAN retains `REDIR-001` for this pattern
 rather than treating it as a proven false positive. Scheme-specific browser behavior and
 the exact impact still require focused validation.
 
@@ -83,7 +83,7 @@ The benchmark workflow stores raw JSON reports and a rule-count summary as artif
   findings remain subject to individual review.
 
 Run it with GitHub Actions using **Reference security scan** or **Public project benchmark**.
-The workflows fail when SecuScan itself fails or a pinned expected rule is no longer detected;
+The workflows fail when CEDJSCAN itself fails or a pinned expected rule is no longer detected;
 they do not fail merely because findings are reported.
 
 
@@ -113,7 +113,7 @@ and a returned row are not enough to establish that a profile is private. The la
 does not document whether user profiles are intended to be publicly readable, so
 the scanner's candidates must remain unresolved until that policy is clarified.
 The vulnerable A02 route additionally serializes password fields from `SELECT *`;
-this is a sensitive-response exposure pattern for which SecuScan currently has no
+this is a sensitive-response exposure pattern for which CEDJSCAN currently has no
 dedicated rule. The existing MD5 alert is not a substitute for that response check.
 
 The secure SSRF counterpart validates a hostname with `socket.gethostbyname()` and then makes a separate request with `httpx.get()`. Because validation and connection resolution are separate, DNS rebinding remains a concern; the static scanner's candidate alert should not be suppressed solely because a preflight DNS check exists. Runtime validation is still required.
