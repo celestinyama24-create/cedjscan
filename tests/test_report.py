@@ -1,4 +1,4 @@
-"""Tests du format de rapport SecuScan."""
+"""Tests du format de rapport CEDJSCAN."""
 from datetime import datetime
 
 from secuscan.report import build_report
