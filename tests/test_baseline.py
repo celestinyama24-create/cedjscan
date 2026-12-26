@@ -110,4 +110,4 @@ def test_load_baseline_accepts_canonical_cedjscan_report(tmp_path):
         encoding="utf-8",
     )
 
-    assert load_baseline(path) == [finding()]
+    assert load_baseline(path)[finding_key(finding())] == 1
