@@ -20,8 +20,8 @@ from .upload_rules import _UploadRulesMixin, _flask_upload_size_limit_status
 from .taint_analysis import _TaintAnalysisMixin, _sql_expression_kind
 from .class_analysis import _ClassAnalysisMixin
 from .function_analysis import _FunctionAnalysisMixin
-from .path_analysis import _PathAnalysisMixin
 from .import_analysis import _ImportAnalysisMixin
+from .path_analysis import _PathAnalysisMixin
 from copy import deepcopy
 import re
 from dataclasses import dataclass, field
