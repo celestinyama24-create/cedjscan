@@ -5,6 +5,7 @@ import ast
 from copy import deepcopy
 
 from .rule_constants import SEV_MEDIUM
+from .taint_analysis import _sql_expression_kind
 
 
 class _FunctionAnalysisMixin:
