@@ -28,7 +28,6 @@ Dernière mise à jour : 2026-12-26
 
 ## En cours
 - Extraction de `control_flow_analysis.py` : analyse des branches `if`, fusion conservative des états et contrôle du MIME déclaré par le client ; validation CI en attente.
-- Extraction de `import_analysis.py` : résolution des imports, des alias et identification des clients HTTP ; validation CI en attente.
 - Tâche 6 : découpage progressif de `scanner.py`. La refactorisation est validée jusqu'aux modules `taint_analysis.py`, `class_analysis.py`, `function_analysis.py`, `path_analysis.py` et `import_analysis.py`, mais le découpage du moteur n'est pas terminé.
 - La précision sur applications réelles reste à mesurer avec une revue manuelle des constats ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 
