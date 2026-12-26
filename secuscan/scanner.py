@@ -1864,17 +1864,24 @@ def scan_python_file(
     except OSError:
         del result.findings[finding_start:]
         result.add(
-            str(path), 0, "SCAN-IO-001", SEV_INFO,
-            "Fichier Python inaccessible ; son contenu n'a pas pu être analysé.",
-            "Vérifier les droits de lecture et relancer l'analyse.",
+            str(path), 0, "PARSE-001", SEV_INFO,
+            "Fichier inaccessible ou impossible à analyser ; son contenu n'a pas pu être contrôlé.",
+            "Vérifier les droits de lecture, l'encodage et la structure du fichier, puis relancer l'analyse.",
         )
 
 
 def scan_template_file(path: Path, result: ScanResult) -> None:
     """Détecte quelques motifs XSS simples dans les templates HTML."""
+    finding_start = len(result.findings)
     try:
         content = path.read_text(encoding="utf-8-sig", errors="replace")
-    except OSError:
+    except (OSError, UnicodeError, RecursionError, MemoryError):
+        del result.findings[finding_start:]
+        result.add(
+            str(path), 0, "PARSE-001", SEV_INFO,
+            "Template inaccessible ou impossible à analyser ; son contenu n'a pas été contrôlé.",
+            "Vérifier les droits de lecture, l'encodage et la structure du fichier.",
+        )
         return
     unsafe_template_patterns = (
         re.compile(r"\{\{.*\|\s*safe\b", re.IGNORECASE),
@@ -1921,9 +1928,16 @@ def _config_secret_value(raw_value: str) -> str | None:
 
 def scan_config_file(path: Path, result: ScanResult) -> None:
     """Recherche les secrets évidents dans .env, YAML et JSON sans exécuter le contenu."""
+    finding_start = len(result.findings)
     try:
         content = path.read_text(encoding="utf-8", errors="replace")
-    except OSError:
+    except (OSError, UnicodeError, RecursionError, MemoryError):
+        del result.findings[finding_start:]
+        result.add(
+            str(path), 0, "PARSE-001", SEV_INFO,
+            "Fichier de configuration inaccessible ou impossible à analyser ; son contenu n'a pas été contrôlé.",
+            "Vérifier les droits de lecture, l'encodage et la structure du fichier.",
+        )
         return
     is_env = path.name.startswith(".env") or path.suffix.lower() == ".env"
     is_json = path.suffix.lower() == ".json"
