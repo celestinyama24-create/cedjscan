@@ -57,19 +57,15 @@ La version courante prend en charge Python **3.10 à 3.14**. Python 3.9 n'est pl
 
 ## Installation
 
-Installation de base :
+Pour installer une version distribuée (wheel), suivez le guide complet : [`docs/installation.md`](docs/installation.md). Il couvre Windows, macOS, Linux, les options complémentaires, la vérification et la désinstallation.
+
+Pour contribuer depuis une copie du dépôt, l'installation éditable reste disponible :
 
 ```bash
-pip install -e .
+python -m pip install -e ".[pdf,web,test]"
 ```
 
-Options complémentaires :
-
-```bash
-pip install -e ".[security]"  # audit des dépendances
-pip install -e ".[pdf]"       # export PDF
-pip install -e ".[web]"       # tableau de bord local
-```
+Les commandes `pip install -e .` ci-dessus sont destinées au développement depuis les sources, pas à la remise d'un paquet à un utilisateur final.
 
 ## Langue de l'interface et des rapports
 
@@ -249,6 +245,12 @@ pytest
 Le workflow GitHub Actions **Reference security scan** analyse automatiquement après les changements du moteur, ou sur demande, deux instantanés épinglés : le projet Django volontairement vulnérable [PyGoat](https://github.com/vulnerable-apps/pygoat) et l'application Flask d'entraînement [Flask WebGoat](https://github.com/ShiftLeftSecurity/flask-webgoat).
 
 Le workflow télécharge uniquement les sources, n'installe pas les dépendances des projets cibles et n'exécute aucune application. Il conserve deux rapports JSON comme artefacts GitHub pendant 30 jours. Ces benchmarks permettent de suivre les constats au fil des évolutions ; ils ne constituent ni une certification ni une preuve d'absence de faux négatifs.
+
+## Préparation d'une livraison
+
+- Guide d'installation des distributions : [`docs/installation.md`](docs/installation.md).
+- Contrôles préalables à une livraison : [`docs/release-checklist.md`](docs/release-checklist.md).
+- Les tags `v*` déclenchent le workflow de construction et de vérification des artefacts ; celui-ci ne publie pas automatiquement sur PyPI et ne crée pas de release publique.
 
 ## Licence
 
