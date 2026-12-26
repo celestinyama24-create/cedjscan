@@ -88,3 +88,25 @@ def test_does_not_flag_lax_or_strict_cookie_samesite(tmp_path):
 def test_does_not_flag_non_sensitive_cookie(tmp_path):
     source = 'response.set_cookie("theme", "dark")\n'
     assert not [f for f in _findings(tmp_path, source) if f.rule == "COOKIE-001"]
+
+
+def test_detects_django_httpresponse_session_cookie_without_flags(tmp_path):
+    source = (
+        "from django.http import HttpResponse\n"
+        "def view(request):\n"
+        "    response = HttpResponse('ok')\n"
+        "    response.set_cookie('sessionid', request.GET.get('token'))\n"
+        "    return response\n"
+    )
+    assert any(f.rule == "COOKIE-001" for f in _findings(tmp_path, source))
+
+
+def test_does_not_flag_django_httpresponse_session_cookie_with_flags(tmp_path):
+    source = (
+        "from django.http import HttpResponse\n"
+        "def view(request):\n"
+        "    response = HttpResponse('ok')\n"
+        "    response.set_cookie('sessionid', 'value', secure=True, httponly=True, samesite='Lax')\n"
+        "    return response\n"
+    )
+    assert not [f for f in _findings(tmp_path, source) if f.rule == "COOKIE-001"]
