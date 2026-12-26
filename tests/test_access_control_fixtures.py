@@ -433,3 +433,19 @@ def test_raw_sql_owner_filter_bound_to_authenticated_principal_is_not_reported(t
     )
     result = scan_directory(source)
     assert not [finding for finding in result.findings if finding.rule == "IDOR-001"]
+
+
+def test_raw_sql_idor_is_still_reported_after_not_found_guard(tmp_path):
+    source = tmp_path / "app.py"
+    source.write_text(
+        "def read_note(note_id):\n"
+        "    row = conn.execute(\n"
+        "        'SELECT id, owner_id, body FROM notes WHERE id = ?', (note_id,)\n"
+        "    ).fetchone()\n"
+        "    if row is None:\n"
+        "        raise LookupError()\n"
+        "    return dict(row)\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(source)
+    assert [finding for finding in result.findings if finding.rule == "IDOR-001"]
