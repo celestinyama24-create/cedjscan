@@ -21,6 +21,8 @@ The rule is deliberately conservative:
 - Tracks common route parameters ending in `_id` or `_pk`, and selected direct
   request-input expressions.
 - Recognizes owner filters only when their value is explicitly tied to the current principal (`request.user`, `self.request.user`, `current_user`, or their `id` / `pk`); arbitrary owner parameters or other user objects do not count as authorization. Explicit `is_public=True` scopes remain recognized.
+- Allows a simple terminating `if row is None: raise ...` not-found check without
+  treating it as authorization.
 - Recognizes narrow dominating denial guards: `if not permission_check(object): return/raise/abort(...)`
   and `if row["owner_id"] != current_user.id: raise ...`. The guard must occur
   after the lookup and before the detected sensitive sink. A client-controlled
