@@ -20,7 +20,7 @@ Dernière mise à jour : 2026-12-26
 - Sur le même lot : corpus synthétique 13 TP / 0 FP / 0 FN ; scan des applications propres réussi ; benchmark contrôle d'accès réussi ; test de performance Flask 83 fichiers réussi.
 
 ## En cours
-- Tâche 6 : découpage progressif de `scanner.py`. La refactorisation est validée jusqu'à l'extraction de `taint_analysis.py), mais le découpage du moteur n'est pas terminé.
+- Tâche 6 : découpage progressif de `scanner.py`. La refactorisation est validée jusqu'à l'extraction de `taint_analysis.py`, mais le découpage du moteur n'est pas terminé.
 - La précision sur applications réelles reste à mesurer avec une revue manuelle des constats ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 
 ## Reste à faire
