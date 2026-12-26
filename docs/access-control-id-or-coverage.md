@@ -2,7 +2,7 @@
 
 ## Current status
 
-SecuScan provides an **experimental, narrow candidate rule** named `IDOR-001`.
+CEDJSCAN provides an **experimental, narrow candidate rule** named `IDOR-001`.
 It does not prove exploitability and is not general IDOR coverage. Findings mean
 that a request-controlled identifier appears to select an unscoped object that is
 returned or modified without a recognized object-level authorization guard.
@@ -96,7 +96,7 @@ Before treating access-control coverage as production-ready:
 ## Audit conclusion
 
 `IDOR-001` is an experimental candidate detector with limited straight-line and
-simple dominating-guard support. SecuScan must not be described as providing
+simple dominating-guard support. CEDJSCAN must not be described as providing
 complete IDOR or broken-access-control protection.
 
 
