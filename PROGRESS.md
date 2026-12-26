@@ -34,7 +34,6 @@ Dernière mise à jour : 2026-12-26
 
 ## En cours
 - La précision sur applications réelles reste à mesurer avec une revue manuelle des constats ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
-- La précision sur applications réelles reste à mesurer avec une revue manuelle des constats ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 
 ## Reste à faire
 - Étendre les mesures de précision sur des applications réelles avec revue manuelle des constats.
