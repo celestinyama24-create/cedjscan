@@ -18,7 +18,7 @@ The rule is deliberately conservative:
   scope checks.
 - Tracks common route parameters ending in `_id` or `_pk`, and selected direct
   request-input expressions.
-- Recognizes owner/tenant query keywords and explicit `is_public=True` scopes.
+- Recognizes owner filters only when their value is explicitly tied to the current principal (`request.user`, `self.request.user`, `current_user`, or their `id` / `pk`); arbitrary owner parameters or other user objects do not count as authorization. Explicit `is_public=True` scopes remain recognized.
 - Recognizes a narrow dominating denial guard:
   `if not permission_check(object): return/raise/abort(...)`.
   The guard must occur after the lookup and before the detected sensitive sink.
@@ -88,3 +88,13 @@ Before treating access-control coverage as production-ready:
 `IDOR-001` is an experimental candidate detector with limited straight-line and
 simple dominating-guard support. SecuScan must not be described as providing
 complete IDOR or broken-access-control protection.
+
+
+### Owner-scope confidence boundary
+
+A query keyword such as `owner_id` is not sufficient by itself to establish
+authorization. The value must be a recognized current-principal expression.
+For example, `owner_id=attacker_supplied_owner_id` and
+`owner=other_user` remain IDOR candidates; `owner_id=current_user.id`
+and `owner=request.user` are treated as scoped. Aliases and custom principal
+providers are not inferred and may remain unresolved.

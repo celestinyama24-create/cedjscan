@@ -257,3 +257,42 @@ def test_direct_return_of_explicitly_public_orm_lookup_is_not_reported(tmp_path)
     )
     result = scan_directory(source)
     assert not [finding for finding in result.findings if finding.rule == "IDOR-001"]
+
+
+
+def test_untrusted_owner_parameter_does_not_suppress_idor_candidate(tmp_path):
+    source = tmp_path / "app.py"
+    source.write_text(
+        "def read_document(document_id, owner_id):\n"
+        "    return Document.objects.filter(owner_id=owner_id).get(pk=document_id)\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(source)
+    assert [finding for finding in result.findings if finding.rule == "IDOR-001"]
+
+
+def test_other_user_object_does_not_count_as_current_owner_scope(tmp_path):
+    source = tmp_path / "app.py"
+    source.write_text(
+        "def read_document(document_id, other_user):\n"
+        "    return Document.objects.filter(owner=other_user).get(pk=document_id)\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(source)
+    assert [finding for finding in result.findings if finding.rule == "IDOR-001"]
+
+
+def test_authenticated_principal_owner_scopes_remain_suppressed(tmp_path):
+    cases = (
+        "def read_document(document_id):\n"
+        "    return Document.objects.filter(owner=request.user).get(pk=document_id)\n",
+        "def read_document(document_id):\n"
+        "    return Document.objects.filter(owner_id=current_user.id).get(pk=document_id)\n",
+        "def read_document(document_id):\n"
+        "    return Document.objects.filter(owner_id=self.request.user.pk).get(pk=document_id)\n",
+    )
+    for source_text in cases:
+        source = tmp_path / "app.py"
+        source.write_text(source_text, encoding="utf-8")
+        result = scan_directory(source)
+        assert not [finding for finding in result.findings if finding.rule == "IDOR-001"]
