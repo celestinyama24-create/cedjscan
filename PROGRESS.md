@@ -33,14 +33,18 @@ Dernière mise à jour : 2026-12-26
 - Sur ce lot : corpus synthétique 13 TP / 0 FP / 0 FN ; scan des applications propres et benchmark contrôle d'accès réussis ; test Flask 83 fichiers réussi.
 
 ## En cours
+- Préparation de la distribution : guide d'installation utilisateur, checklist de livraison et workflow de construction vérifiée des artefacts (déclenchement manuel ou tag) ; validation CI de cette branche et premier test déclenché par tag restent à faire.
 - La précision sur applications réelles reste à mesurer avec une revue manuelle des constats ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 
 ## Reste à faire
+- Valider la branche de préparation : tests, couverture ≥95 %, scans propres, benchmark et contrôle du workflow de release.
+- Tester le workflow de release avec un tag de préversion contrôlé, sans publication publique.
 - Étendre les mesures de précision sur des applications réelles avec revue manuelle des constats.
-- Finaliser la documentation utilisateur, les scénarios d'installation et la préparation des distributions.
-- Préparer la commercialisation après stabilisation du moteur, de la documentation, du packaging et des rapports.
+- Établir les conditions écrites de licence commerciale, de support, de mises à jour et de responsabilité avant toute remise à un client.
+- Préparer une première livraison client après validation technique, documentaire et contractuelle.
 
 ## SUITE
-1. Mesurer les faux positifs et les limites de couverture sur des applications réelles avec revue manuelle des constats.
-2. Finaliser la documentation utilisateur, les scénarios d'installation et la préparation des distributions.
-3. Préparer la commercialisation après stabilisation du moteur, de la documentation, du packaging et des rapports.
+1. Valider cette branche par la matrice complète Python 3.10–3.14, la couverture ≥95 %, l'auto-analyse, le corpus labellisé et les benchmarks.
+2. Tester le workflow de release sur un tag de préversion contrôlé sans publication publique.
+3. Continuer la revue manuelle de projets réels et consigner les limites observées.
+4. Préparer les conditions contractuelles de distribution commerciale avant toute remise à un client.

@@ -3,6 +3,9 @@
 Toutes les modifications notables de CEDJSCAN sont consignées ici.
 
 ## [Unreleased]
+- Ajout d'un guide d'installation utilisateur pour les distributions wheel, avec procédures Windows/macOS/Linux, extras, vérification, confidentialité et désinstallation.
+- Ajout d'une checklist de préparation commerciale et d'un workflow lançable manuellement ou sur tags `v*` qui construit wheel/sdist, vérifie les métadonnées, teste l'installation isolée et génère SHA-256 sans publier automatiquement.
+- Clarification du README : l'installation éditable est réservée au développement ; les utilisateurs finaux suivent le guide de distribution.
 - PR #214 fusionnée : extraction du pipeline fichier/projet dans `scan_pipeline.py`, wrappers de compatibilité conservés dans `scanner.py` ; test ciblé de résolution des méthodes et de propagation du taint par arguments nommés.
 - Validation finale PR #214 : 693 tests réussis sur Python 3.10, 3.11, 3.12, 3.13 et 3.14 ; couverture 95,08 % (2 860 / 3 008 instructions) sur chaque version ; corpus labellisé, scans propres et benchmark contrôle d'accès réussis.
 - Le test ciblé de résolution du propriétaire de méthode et de propagation du taint par arguments nommés des constructeurs passe dans toute la matrice CI.

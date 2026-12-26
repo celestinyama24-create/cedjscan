@@ -1,0 +1,70 @@
+name: Release artifacts
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-verify:
+    name: Build and verify release distributions
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Verify tag matches package version
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          VERSION="$(python -c 'import re; from pathlib import Path; text=Path("pyproject.toml").read_text(); print(re.search(r"(?m)^version\s*=\s*[\"\x27]([^\"\x27]+)", text).group(1))')"
+          test "$TAG" = "$VERSION" || {
+            echo "Tag $TAG does not match package version $VERSION"
+            exit 1
+          }
+      - name: Build wheel and source distribution
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install build twine
+          python -m build --sdist --wheel
+          python -m twine check dist/*
+      - name: Verify wheel installation in a clean environment
+        shell: bash
+        run: |
+          python -m venv .release-venv
+          . .release-venv/bin/activate
+          python -m pip install --upgrade pip
+          python -m pip install --no-deps dist/*.whl
+          cedjscan --version
+          secuscan --version
+          cedjscan --help
+          secuscan --help
+          cedjscan examples/clean_app.py --json --no-history --fail-on info > /tmp/cedjscan-release-report.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path("/tmp/cedjscan-release-report.json").read_text(encoding="utf-8"))
+          findings = report.get("findings", [])
+          if findings:
+              raise SystemExit(f"Release smoke test found {len(findings)} finding(s) in clean example")
+          print("Installed wheel smoke test: PASS (0 findings)")
+          PY
+      - name: Generate SHA-256 checksums
+        run: |
+          sha256sum dist/* > dist/SHA256SUMS.txt
+          cat dist/SHA256SUMS.txt
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: cedjscan-${{ github.sha }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 90
