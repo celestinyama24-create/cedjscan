@@ -10,3 +10,5 @@ Les cas vulnérables couvrent l'injection SQL, le XSS réfléchi, la SSRF, l'inj
 Les cas propres couvrent les requêtes SQL paramétrées, les URL constantes, les réponses explicitement en texte brut, les redirections validées, les cookies sécurisés, les contrôles de propriété et les secrets chargés obligatoirement depuis l'environnement sans valeur littérale de secours.
 
 Ce corpus ne constitue pas encore un benchmark indépendant représentatif de la production. Les étiquettes décrivent les exemples synthétiques, pas une validation humaine de projets tiers. Les métriques agrégées seront ajoutées dans une étape distincte.
+
+Les cas IDOR incluent également des requêtes ORM conservées dans des variables locales, avec variantes non protégées et filtres de propriétaire authentifié.
