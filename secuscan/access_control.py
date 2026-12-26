@@ -93,7 +93,7 @@ def _is_owner_scoped(call: ast.Call) -> bool:
         sql = item.args[0].value
         parameters = item.args[1].elts
         for match in re.finditer(
-            r"\\b(?:owner|owner_id|user|user_id|created_by|account_id|tenant_id)\\s*=\\s*\\?",
+            r"\b(?:owner|owner_id|user|user_id|created_by|account_id|tenant_id)\s*=\s*\?",
             sql,
             re.IGNORECASE,
         ):
@@ -138,7 +138,7 @@ def _raw_sql_row_lookup(node: ast.Call) -> bool:
     sql = query.value
     return bool(
         re.search(r"\bselect\b[\s\S]*\bfrom\b[\s\S]*\bwhere\b", sql, re.IGNORECASE)
-        and re.search(r"\b(?:id|pk|[a-z_]+_id)\s*=\s*\\?", sql, re.IGNORECASE)
+        and re.search(r"\b(?:id|pk|[a-z_]+_id)\s*=\s*\?", sql, re.IGNORECASE)
     )
 
 
