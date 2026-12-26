@@ -10,9 +10,10 @@ returned or modified without a recognized object-level authorization guard.
 The rule is deliberately conservative:
 
 - Recognizes common Django ORM lookup expressions, `get_object_or_404`, and
-  Flask-SQLAlchemy's `db.get_or_404()` / `db.first_or_404()` helpers when an
-  explicit route/function parameter named `id` / `pk` or ending in `_id` /
-  `_pk` reaches the lookup.
+  Flask-SQLAlchemy's `db.get_or_404()` / `db.first_or_404()` helpers and
+  SQLAlchemy `.query(...).filter(...).first()` chains (including FastAPI-style
+  route functions) when an explicit route/function parameter named `id` / `pk`
+  or ending in `_id` / `_pk` reaches the lookup.
 - Detects supported ORM lookups embedded directly in a top-level `return`
   expression, including chained serialization calls, while retaining owner/public
   scope checks.
@@ -33,7 +34,9 @@ requirements.
 
 ## Known limitations
 
-Nested functions, lambdas, and classes do not provide authorization guards or control-flow evidence for their enclosing function.\n\nThis is a function-local AST heuristic. It does not comprehensively model:
+Nested functions, lambdas, and classes do not provide authorization guards or control-flow evidence for their enclosing function.
+
+This is a function-local AST heuristic. It does not comprehensively model:
 
 - Multi-function or interprocedural data flow.
 - Custom ORM managers, repository layers, aliases, or policy engines.
@@ -52,7 +55,7 @@ potential object-level authorization gap, not a confirmed vulnerability.
 
 ## Validation corpus
 
-The controlled Flask and Django fixtures cover:
+The controlled Flask, Django, and FastAPI fixtures cover:
 
 | Case | Expected result |
 |---|---|
@@ -65,8 +68,8 @@ The controlled Flask and Django fixtures cover:
 | Guard after the sensitive operation | Candidate remains |
 | Branch structures outside the supported guard shape | Skipped conservatively |
 
-The CI benchmark asserts positive findings on the two vulnerable fixture files
-and no IDOR findings on the two safe fixture files. This validates only those
+The CI benchmark asserts positive findings on each framework's vulnerable fixture
+and no IDOR findings on the safe and guarded fixtures. This validates only those
 controlled patterns; it does not establish general detection accuracy.
 
 ## Next validation requirements

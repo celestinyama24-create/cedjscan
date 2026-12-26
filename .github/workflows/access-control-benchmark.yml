@@ -36,7 +36,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p artifacts
-          for target in examples/access_control/flask/vulnerable.py examples/access_control/flask/safe.py examples/access_control/flask/guarded.py examples/access_control/django/vulnerable.py examples/access_control/django/safe.py examples/access_control/django/guarded.py; do
+          for target in examples/access_control/flask/vulnerable.py examples/access_control/flask/safe.py examples/access_control/flask/guarded.py examples/access_control/django/vulnerable.py examples/access_control/django/safe.py examples/access_control/django/guarded.py examples/access_control/fastapi/vulnerable.py examples/access_control/fastapi/safe.py examples/access_control/fastapi/guarded.py; do
             name="$(echo "$target" | tr '/' '_')"
             set +e
             secuscan "$target" --json --no-history --fail-on info > "artifacts/$name.json"
@@ -53,8 +53,8 @@ jobs:
           from pathlib import Path
 
           reports = sorted(Path("artifacts").glob("*.json"))
-          if len(reports) != 6:
-              raise SystemExit(f"Expected 6 reports, found {len(reports)}")
+          if len(reports) != 9:
+              raise SystemExit(f"Expected 9 reports, found {len(reports)}")
           lines = [
               "## SecuScan — access-control benchmark",
               "",
