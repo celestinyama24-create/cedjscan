@@ -186,6 +186,24 @@ def _function_access_findings(
             elif statement.value is not None and _contains_request_input(statement.value, tainted_names):
                 tainted_names.add(statement.target.id)
 
+    # Also inspect ORM lookups embedded directly in a return expression, such
+    # as: return db.get_or_404(Document, document_id).to_dict().
+    # Synthetic names let the existing sink/guard logic handle these lookups
+    # without broadening data-flow inference beyond this function.
+    direct_return_sinks: dict[str, int] = {}
+    for statement in node.body:
+        if isinstance(statement, ast.Return) and statement.value is not None:
+            for item in ast.walk(statement.value):
+                if (
+                    isinstance(item, ast.Call)
+                    and _lookup_call(item)
+                    and _contains_request_input(item, tainted_names)
+                    and not _is_owner_scoped(item)
+                ):
+                    synthetic_name = f"__direct_return_{item.lineno}_{item.col_offset}"
+                    object_names[synthetic_name] = item
+                    direct_return_sinks[synthetic_name] = statement.lineno
+
     if not object_names:
         return []
 
@@ -195,8 +213,8 @@ def _function_access_findings(
         if isinstance(item, ast.If) and _is_dominating_authorization_guard(item)
     ]
     for object_name, lookup in object_names.items():
-        exposed = False
-        sink_line = None
+        exposed = object_name in direct_return_sinks
+        sink_line = direct_return_sinks.get(object_name)
         for statement in node.body:
             for item in ast.walk(statement):
                 if isinstance(item, ast.Return) and item.value is not None and any(
