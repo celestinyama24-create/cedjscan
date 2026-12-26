@@ -452,17 +452,6 @@ class _Visitor(_SettingsRulesMixin, _UploadRulesMixin, _CallRulesMixin, ast.Node
                 self._check_django_cookie_setting(key, value, node)
         self.generic_visit(node)
 
-    @staticmethod
-    def _security_sensitive_target(target: ast.AST) -> bool:
-        name = target.id if isinstance(target, ast.Name) else (
-            target.attr if isinstance(target, ast.Attribute) else ""
-        )
-        return bool(re.search(
-            r"(?:secret|token|password|passwd|session|csrf|api[_-]?key|private[_-]?key|signing[_-]?key|nonce)",
-            name,
-            re.IGNORECASE,
-        ))
-
     def visit_Assign(self, node: ast.Assign) -> None:  # noqa: N802
         value_container_items = self._container_sql_items(node.value)
         kind = None if isinstance(node.value, (ast.Dict, ast.List, ast.Tuple)) or value_container_items else self._dynamic_sql_kind(node.value)
@@ -593,7 +582,16 @@ class _Visitor(_SettingsRulesMixin, _UploadRulesMixin, _CallRulesMixin, ast.Node
                 canonical = self._canonical_instance(receiver_name)
                 if canonical in self.instance_classes:
                     path_attrs = self.instance_path_attrs.setdefault(canonical, set())
-                    sql_attrs = self.instance_sqet, node.value, node)
+                    sql_attrs = self.instance_sql_attrs.setdefault(canonical, {})
+                    if is_untrusted_path:
+                        path_attrs.add(target.attr)
+                    else:
+                        path_attrs.discard(target.attr)
+                    if kind:
+                        sql_attrs[target.attr] = kind
+                    else:
+                        sql_attrs.pop(target.attr, None)
+            self._check_secret_assignment(target, node.value, node)
             self._check_debug_assignment(target, node.value, node)
             self._check_django_security_setting(target, node.value, node)
             self._check_django_cookie_setting(target, node.value, node)
@@ -1106,58 +1104,6 @@ class _Visitor(_SettingsRulesMixin, _UploadRulesMixin, _CallRulesMixin, ast.Node
                         )
         self.generic_visit(node)
 
-    def _is_uploaded_files_collection(self, node: ast.AST) -> bool:
-        """Repère request.files, y compris lorsqu'une variable en conserve l'alias."""
-        for item in ast.walk(node):
-            if isinstance(item, ast.Name) and item.id in self.uploaded_files_collection_names:
-                return True
-            if (
-                isinstance(item, ast.Attribute)
-                and item.attr in {"files", "FILES"}
-                and isinstance(item.value, ast.Name)
-                and item.value.id == "request"
-            ):
-                return True
-        return False
-
-    def _contains_uploaded_file(self, node: ast.AST) -> bool:
-        """Repère un objet fichier provenant de request.files ou d'un alias local."""
-        for item in ast.walk(node):
-            if isinstance(item, ast.Name):
-                if item.id in self.upload_file_names or item.id in self.uploaded_files_collection_names:
-                    return True
-            if (
-                isinstance(item, ast.Attribute)
-                and item.attr in {"files", "FILES"}
-                and isinstance(item.value, ast.Name)
-                and item.value.id == "request"
-            ):
-                return True
-        return False
-
-    def _is_secure_filename_call(self, node: ast.Call) -> bool:
-        if isinstance(node.func, ast.Name):
-            imported = self.imported_names.get(node.func.id, "")
-            return node.func.id == "secure_filename" or imported.endswith(".secure_filename")
-        return isinstance(node.func, ast.Attribute) and node.func.attr == "secure_filename"
-
-    def _contains_unsafe_upload_filename(self, node: ast.AST) -> bool:
-        """Repère filename issu d'un upload, sauf s'il est passé par secure_filename()."""
-        def visit(item: ast.AST) -> bool:
-            if isinstance(item, ast.Call) and self._is_secure_filename_call(item):
-                return False
-            if isinstance(item, ast.Name) and item.id in self.unsafe_upload_filename_names:
-                return True
-            if (
-                isinstance(item, ast.Attribute)
-                and item.attr == "filename"
-                and self._contains_uploaded_file(item.value)
-            ):
-                return True
-            return any(visit(child) for child in ast.iter_child_nodes(item))
-
-        return visit(node)
-
     def _is_pathlib_constructor(self, node: ast.AST) -> bool:
         if not isinstance(node, ast.Call):
             return False
@@ -1269,7 +1215,49 @@ class _Visitor(_SettingsRulesMixin, _UploadRulesMixin, _CallRulesMixin, ast.Node
             if isinstance(item, ast.Attribute) and item.attr in self.untrusted_self_attrs and isinstance(item.value, ast.Name) and item.value.id in {"self", "cls"}:
                 return True
             if isinstance(item, ast.Attribute) and isinstance(item.value, ast.Name):
-              .function_return_summaries.get(node.func.id, []):
+                canonical = self._canonical_instance(item.value.id)
+                if item.attr in self.instance_path_attrs.get(canonical, set()):
+                    return True
+            if isinstance(item, ast.Attribute) and item.attr in request_fields and isinstance(item.value, ast.Name):
+                request_name = item.value.id
+                imported_request = self.imported_names.get(request_name)
+                if request_name == "request" or imported_request == "flask.request":
+                    return True
+            if isinstance(item, ast.Call) and isinstance(item.func, ast.Name):
+                target = item.func.id
+                if target in seen:
+                    continue
+                for summary in self.function_return_summaries.get(target, []):
+                    if not summary["path_tainted"]:
+                        continue
+                    index = summary["index"]
+                    if index is None:
+                        return True
+                    argument = item.args[index] if index < len(item.args) else None
+                    if argument is None:
+                        argument = next((kw.value for kw in item.keywords if kw.arg == summary["name"]), None)
+                    if argument is not None and self._contains_request_path(argument, seen | {target}):
+                        return True
+        return False
+
+    def _container_sql_items(self, node: ast.AST) -> dict[str | int, str]:
+        """Extrait les éléments SQL dynamiques d'un dict ou d'une séquence littérale."""
+        items: dict[str | int, str] = {}
+        if isinstance(node, ast.Dict):
+            for key, value in zip(node.keys, node.values):
+                if isinstance(key, ast.Constant) and isinstance(key.value, (str, int)):
+                    kind = self._dynamic_sql_kind(value)
+                    if kind:
+                        items[key.value] = kind
+        elif isinstance(node, (ast.List, ast.Tuple)):
+            for index, value in enumerate(node.elts):
+                kind = self._dynamic_sql_kind(value)
+                if kind:
+                    items[index] = kind
+        elif isinstance(node, ast.Name):
+            items = self.dynamic_sql_container_items.get(node.id, {}).copy()
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            for summary in self.function_return_summaries.get(node.func.id, []):
                 returned_items = summary.get("container_items", {})
                 if summary.get("container_passthrough"):
                     index = summary.get("index")
@@ -1633,78 +1621,6 @@ def scan_python_file(
             "Fichier inaccessible ou impossible à analyser ; son contenu n'a pas pu être contrôlé.",
             "Vérifier les droits de lecture, l'encodage et la structure du fichier, puis relancer l'analyse.",
         )
-
-
-def _flask_upload_size_limit_status(path: Path) -> tuple[bool, bool, int | None]:
-    """Retourne si le fichier contient un upload Flask et une limite applicative."""
-    try:
-        tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"), filename=str(path))
-    except (SyntaxError, UnicodeError, OSError):
-        return False, False, None
-
-    has_upload = any(
-        isinstance(node, ast.Attribute)
-        and node.attr == "files"
-        and isinstance(node.value, ast.Name)
-        and node.value.id == "request"
-        for node in ast.walk(tree)
-    )
-    def is_disabled(value: ast.AST | None) -> bool:
-        return isinstance(value, ast.Constant) and (
-            value.value is None
-            or isinstance(value.value, bool)
-            or (isinstance(value.value, (int, float)) and value.value <= 0)
-        )
-
-    limit_declared = False
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.Assign, ast.AnnAssign)):
-            value = node.value
-            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            for target in targets:
-                is_named_setting = isinstance(target, ast.Name) and target.id == "MAX_CONTENT_LENGTH"
-                is_config_key = (
-                    isinstance(target, ast.Subscript)
-                    and isinstance(target.value, ast.Attribute)
-                    and target.value.attr == "config"
-                    and isinstance(target.slice, ast.Constant)
-                    and target.slice.value == "MAX_CONTENT_LENGTH"
-                )
-                is_attribute_setting = isinstance(target, ast.Attribute) and target.attr == "MAX_CONTENT_LENGTH"
-                if is_named_setting or is_config_key or is_attribute_setting:
-                    if not is_disabled(value):
-                        limit_declared = True
-        elif isinstance(node, ast.Call):
-            func = node.func
-            is_config_update = (
-                isinstance(func, ast.Attribute)
-                and func.attr == "update"
-                and isinstance(func.value, ast.Attribute)
-                and func.value.attr == "config"
-            )
-            if is_config_update:
-                for keyword in node.keywords:
-                    if keyword.arg == "MAX_CONTENT_LENGTH" and not is_disabled(keyword.value):
-                        limit_declared = True
-        elif isinstance(node, ast.Dict):
-            for key, value in zip(node.keys, node.values):
-                if (
-                    isinstance(key, ast.Constant)
-                    and key.value == "MAX_CONTENT_LENGTH"
-                    and not is_disabled(value)
-                ):
-                    limit_declared = True
-
-    upload_nodes = [
-        node for node in ast.walk(tree)
-        if isinstance(node, ast.Attribute)
-        and node.attr == "files"
-        and isinstance(node.value, ast.Name)
-        and node.value.id == "request"
-    ]
-    first_line = min((getattr(node, "lineno", 1) for node in upload_nodes), default=1)
-    return has_upload, limit_declared, first_line if has_upload else None
-
 
 
 def scan_directory(root: Path) -> ScanResult:
