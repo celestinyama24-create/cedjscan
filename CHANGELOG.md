@@ -3,6 +3,7 @@
 Toutes les modifications notables de CEDJSCAN sont consignées ici.
 
 ## [Unreleased]
+- IDOR-001 : suivi conservateur des alias de requêtes ORM sur plusieurs affectations locales (`filter_by`/`filter` puis `first`/`get`) ; ajout de deux cas vulnérables et deux cas sûrs au corpus et de tests appariés. Validation CI en attente.
 - SEC-001 : détection ciblée des valeurs littérales de secours dans `os.getenv(..., "...")`, `os.environ.get(..., "...")` et les expressions `... or "..."` pour les variables de secret ; ajout de deux cas vulnérables et deux cas sûrs au corpus labellisé et de tests dédiés. Validation CI en attente.
 - PR #218 fusionnée : revue source Flask Microblog documentée ; CI verte sur Python 3.10–3.14, distributions, scans propres et benchmark de contrôle d'accès réussis.
 - Revue source Flask Microblog (snapshot épinglé) : injection de commande CLI, redirection et accès au graphe social évalués ; piste de faux négatif sur la clé de repli `SECRET_KEY` et limite des appels ORM chaînés documentées. Aucun changement de règle.
