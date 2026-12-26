@@ -1,5 +1,6 @@
 """Tests for the extracted rule-family modules."""
 from cedjscan import (
+    class_analysis,
     config_rules,
     scanner,
     settings_rules,
@@ -24,3 +25,7 @@ def test_scanner_composes_settings_and_upload_rule_mixins():
 def test_scanner_composes_taint_analysis_mixin_and_reexports_expression_helper():
     assert issubclass(scanner._Visitor, taint_analysis._TaintAnalysisMixin)
     assert scanner._sql_expression_kind is taint_analysis._sql_expression_kind
+
+
+def test_scanner_composes_class_analysis_mixin():
+    assert issubclass(scanner._Visitor, class_analysis._ClassAnalysisMixin)
