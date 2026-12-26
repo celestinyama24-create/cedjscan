@@ -1,4 +1,4 @@
-"""Construction de rapports de sécurité structurés pour SecuScan."""
+"""Construction de rapports de sécurité structurés pour CEDJSCAN."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
