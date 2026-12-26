@@ -72,7 +72,13 @@ A detailed source review and classification is recorded in
 - A false positive is recorded only after the reported code path is shown to be safe.
 - A missed vulnerability can only be assessed against an independently established expected
   result; absence of findings alone does not establish coverage.
-- The benchmark workflow stores raw JSON reports and a rule-count summary as artifacts.
+- The public-project workflow also enforces file-specific known-positive regressions in the
+pinned FastAPI lab: the hard-coded secret, MD5 password digest, SQL injection, disabled JWT
+signature verification, request-body SSRF, and raw-SQL IDOR in the intentionally vulnerable
+note route. These are source-pattern regression guards, not a statement that the entire
+application has been assessed or that every other alert is confirmed.
+
+The benchmark workflow stores raw JSON reports and a rule-count summary as artifacts.
 - The Flask Microblog `CMD-001` check is a known-positive regression guard; the other
   findings remain subject to individual review.
 
