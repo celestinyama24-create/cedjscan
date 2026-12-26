@@ -92,7 +92,7 @@ def scan_directory(root: Path, visitor_cls: type[ast.NodeVisitor]) -> ScanResult
             )
         except (SyntaxError, UnicodeError, OSError, RecursionError, MemoryError):
             continue
-        summary_visitor = _Visitor(str(python_path), ScanResult())
+        summary_visitor = visitor_cls(str(python_path), ScanResult())
         try:
             summary_visitor.visit(tree)
         except (RecursionError, MemoryError):
