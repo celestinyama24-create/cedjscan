@@ -14,11 +14,13 @@ Dernière mise à jour : 2026-12-26
 - Corpus labellisé : 5 cas IDOR vulnérables / 6 sûrs ; 2 vulnérables / 2 sûrs pour REDIR-001 et COOKIE-001.
 - Test de performance : analyse de 83 fichiers Flask en moins de 10 secondes.
 - Tâche 5 : paquet et dossier canoniques `cedjscan/`, commande `cedjscan`, compatibilité `secuscan` conservée ; migration sûre des rapports et historiques.
-- Extraction des familles configuration, templates, paramètres/secrets, téléversements, analyse de taint, classes/instances, gestion des portées de fonctions et orchestration des résumés de module, analyse des chemins de fichiers et résolution des imports/clients HTTP, analyse du flux de contrôle et suivi des affectations dans des modules dédiés.
+- Extraction des familles configuration, templates, paramètres/secrets, téléversements, analyse de taint, classes/instances, gestion des portées et résumés de fonctions/modules, analyse des chemins de fichiers et résolution des imports/clients HTTP, analyse du flux de contrôle et suivi des affectations dans des modules dédiés.
 - Validation de l'extraction `path_analysis.py` (PR #198) : 685 tests réussis sur Python 3.10 à 3.14 ; couverture 95,05 % (2 824 / 2 971 instructions), seuil de 95 % respecté.
 - Validation de l'extraction `import_analysis.py` (PR #201) : 686 tests réussis sur Python 3.10 à 3.14 ; couverture 95,06 % (2 828 / 2 975 instructions), seuil de 95 % respecté.
 - Validation de l'extraction `control_flow_analysis.py` (PR #204) : 687 tests réussis sur Python 3.10 à 3.14 ; couverture 95,07 % (2 833 / 2 980 instructions), seuil de 95 % respecté.
 - Validation de l'extraction `assignment_analysis.py` (PR #207) : 688 tests réussis sur Python 3.10 à 3.14 ; couverture 95,08 % (2 840 / 2 987 instructions), seuil de 95 % respecté.
+- Validation de l'extension de `function_analysis.py` (PR #209) : 688 tests réussis sur Python 3.10 à 3.14 ; couverture 95,05 % (2 840 / 2 988 instructions), seuil de 95 % respecté.
+- Sur ce lot : corpus labellisé, scans des applications propres et fixtures de contrôle d'accès réussis ; les résumés inter-fonctions et Pydantic sont conservés.
 - Sur ce lot : corpus labellisé, scans des applications propres et fixtures de contrôle d'accès réussis ; aucun changement volontaire des règles.
 - Sur ce lot : corpus labellisé, scans des applications propres et fixtures de contrôle d'accès réussis ; logique de fusion des branches conservée.
 - Sur ce lot : corpus labellisé, scans des applications propres et fixtures de contrôle d'accès réussis ; aucun changement volontaire des règles SSRF.
@@ -31,7 +33,7 @@ Dernière mise à jour : 2026-12-26
 
 ## En cours
 - Extension de `function_analysis.py` avec l'orchestration des imports, la détection des modèles Pydantic et les résumés de paramètres/retours ; validation CI en attente.
-- Tâche 6 : découpage progressif de `scanner.py`. La refactorisation est validée jusqu'aux modules `taint_analysis.py`, `class_analysis.py`, `function_analysis.py`, `path_analysis.py`, `import_analysis.py`, `control_flow_analysis.py` et `assignment_analysis.py`, mais le découpage du moteur n'est pas terminé.
+- Tâche 6 : découpage progressif de `scanner.py`. La refactorisation est validée jusqu'aux modules `taint_analysis.py`, `class_analysis.py`, `function_analysis.py`, `path_analysis.py`, `import_analysis.py`, `control_flow_analysis.py` et `assignment_analysis.py`, avec l'orchestration des résumés de module dans `function_analysis.py`, mais le découpage du moteur n'est pas terminé.
 - La précision sur applications réelles reste à mesurer avec une revue manuelle des constats ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 
 ## Reste à faire
