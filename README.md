@@ -48,7 +48,7 @@ Les pages de détail conservent la langue du rapport enregistré par défaut, ma
 | `EVAL-001/002` | Haute | `eval()` / `exec()` |
 | `DEP-001` | Haute | Dépendance Python avec vulnérabilité connue (via pip-audit) |
 
-Les diagnostics `PARSE-001` et `SCAN-IO-001` sont informatifs : ils signalent respectivement un fichier Python impossible à analyser (syntaxe/encodage) et un fichier inaccessible. Ils ne représentent pas une vulnérabilité confirmée, mais indiquent qu'une partie du code n'a pas été couverte.
+Le diagnostic `PARSE-001` est informatif : il signale un fichier Python, template ou configuration illisible, mal formé ou impossible à analyser (syntaxe, encodage ou limites de ressources). Il ne représente pas une vulnérabilité confirmée, mais indique qu'une partie du code n'a pas été couverte. Le scan continue sur les autres fichiers.
 
 ## Compatibilité et distribution
 
