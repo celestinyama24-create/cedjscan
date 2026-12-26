@@ -3,6 +3,8 @@
 Dernière mise à jour : 2026-12-26
 
 ## Fait
+- PR #215 fusionnée : guide d'installation des wheels pour Windows/macOS/Linux, checklist de livraison et workflow de construction des distributions (wheel + sdist), contrôle Twine, installation isolée, smoke tests des commandes historiques/canoniques et génération SHA-256. Aucun changement des règles de détection ni de la licence.
+- Validation PR #215 : 693 tests réussis sur Python 3.10 à 3.14, couverture 95,08 % (2 860 / 3 008 instructions) sur chaque version ; construction wheel/sdist réussie, corpus labellisé, scans propres et benchmark contrôle d'accès réussis.
 - Inventaire et audit initial du moteur, des tests, de la CI et du packaging.
 - Nom public du projet unifié en CEDJSCAN ; dépôt GitHub `celestinyama24-create/cedjscan`.
 - PR #183 : règle expérimentale DATA-001 intégrée.
@@ -33,18 +35,17 @@ Dernière mise à jour : 2026-12-26
 - Sur ce lot : corpus synthétique 13 TP / 0 FP / 0 FN ; scan des applications propres et benchmark contrôle d'accès réussis ; test Flask 83 fichiers réussi.
 
 ## En cours
-- Préparation de la distribution : guide d'installation utilisateur, checklist de livraison et workflow de construction vérifiée des artefacts (déclenchement manuel ou tag) ; validation CI de cette branche et premier test déclenché par tag restent à faire.
+- Le workflow de release peut être lancé manuellement ou sur tag `v*` ; la validation manuelle du workflow lui-même (installation réelle du wheel dans un environnement propre et génération des artefacts) reste à déclencher depuis GitHub Actions.
 - La précision sur applications réelles reste à mesurer avec une revue manuelle des constats ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 
 ## Reste à faire
-- Valider la branche de préparation : tests, couverture ≥95 %, scans propres, benchmark et contrôle du workflow de release.
 - Tester le workflow de release avec un tag de préversion contrôlé, sans publication publique.
 - Étendre les mesures de précision sur des applications réelles avec revue manuelle des constats.
 - Établir les conditions écrites de licence commerciale, de support, de mises à jour et de responsabilité avant toute remise à un client.
 - Préparer une première livraison client après validation technique, documentaire et contractuelle.
 
 ## SUITE
-1. Valider cette branche par la matrice complète Python 3.10–3.14, la couverture ≥95 %, l'auto-analyse, le corpus labellisé et les benchmarks.
+1. Déclencher manuellement `Release artifacts` depuis GitHub Actions sur la branche principale et vérifier le wheel installé, le sdist et les empreintes SHA-256.
 2. Tester le workflow de release sur un tag de préversion contrôlé sans publication publique.
 3. Continuer la revue manuelle de projets réels et consigner les limites observées.
 4. Préparer les conditions contractuelles de distribution commerciale avant toute remise à un client.
