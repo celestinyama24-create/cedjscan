@@ -224,7 +224,7 @@ RULE_TEXT_EN: dict[str, tuple[str, str]] = {
     "CFG-001": ("Debug mode is explicitly enabled and may expose sensitive information in production.", "Disable DEBUG in production and verify the effective deployment configuration."),
     "EVAL-001": ("eval() may execute arbitrary code.", "Remove eval(); use ast.literal_eval() for simple literal data."),
     "EVAL-002": ("exec() may execute arbitrary code.", "Remove exec() and use a constrained, explicit alternative."),
-    "PARSE-001": ("The file could not be analyzed because of a syntax or encoding error.", "Correct the syntax or encoding issue and run the scan again."),
+    "PARSE-001": ("The file could not be analyzed because it is unreadable, malformed, or exceeded syntax, encoding, or resource limits.", "Check file permissions, encoding, and source structure, then run the scan again."),
     "SCAN-IO-001": ("The Python file could not be read and was not analyzed.", "Check file permissions and run the scan again."),
     "DEP-001": ("A dependency has a known security vulnerability.", "Upgrade to a fixed version when available and verify compatibility before deployment."),
 }
