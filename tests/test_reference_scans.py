@@ -14,8 +14,8 @@ def _assert_no_findings(result, label: str) -> None:
     ]
 
 
-def test_secuscan_scans_its_own_package_without_security_findings():
-    package = Path(__file__).parents[1] / "secuscan"
+def test_cedjscan_scans_its_own_package_without_security_findings():
+    package = Path(__file__).parents[1] / "cedjscan"
     _assert_no_findings(scan_directory(package), "CEDJSCAN package")
 
 
