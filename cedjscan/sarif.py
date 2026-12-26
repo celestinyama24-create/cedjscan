@@ -17,7 +17,7 @@ SEVERITY_TO_LEVEL = {
     "info": "note",
 }
 
-INFORMATION_URI = "https://github.com/celestinyama24-create/secuscan"
+INFORMATION_URI = "https://github.com/celestinyama24-create/cedjscan"
 
 
 def build_sarif(payload: Dict[str, Any]) -> Dict[str, Any]:
