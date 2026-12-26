@@ -242,7 +242,9 @@ def test_cli_version_option(capsys):
         assert exc.code == 0
     else:
         raise AssertionError("--version should exit through argparse")
-    assert __version__ in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert output.startswith("cedjscan ")
+    assert __version__ in output
 
 
 def test_cli_rejects_port_outside_valid_range(tmp_path):
