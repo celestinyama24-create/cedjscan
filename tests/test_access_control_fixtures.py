@@ -342,3 +342,18 @@ def test_nested_permission_guard_does_not_protect_outer_idor_candidate(tmp_path)
     )
     result = scan_directory(source)
     assert [finding for finding in result.findings if finding.rule == "IDOR-001"]
+
+
+
+def test_nested_function_body_is_not_counted_as_outer_object_sink(tmp_path):
+    source = tmp_path / "app.py"
+    source.write_text(
+        "def view(document_id):\n"
+        "    document = Document.objects.get(pk=document_id)\n"
+        "    def helper():\n"
+        "        return document\n"
+        "    return 'ok'\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(source)
+    assert not [finding for finding in result.findings if finding.rule == "IDOR-001"]
