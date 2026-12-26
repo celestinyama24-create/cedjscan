@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,6 +20,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Verify tag matches package version
+        if: github.event_name == 'push'
         shell: bash
         run: |
           TAG="${GITHUB_REF_NAME#v}"
@@ -62,7 +64,7 @@ jobs:
       - name: Upload release artifacts
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: cedjscan-${{ github.ref_name }}
+          name: cedjscan-${{ github.sha }}
           path: dist/*
           if-no-files-found: error
           retention-days: 90
