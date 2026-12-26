@@ -1,4 +1,4 @@
-"""Export SARIF 2.1.0 des résultats SecuScan.
+"""Export SARIF 2.1.0 des résultats CEDJSCAN.
 
 Le format SARIF permet d'afficher les constats directement dans
 l'onglet Security de GitHub (Code Scanning) et dans les pull requests.
@@ -21,7 +21,7 @@ INFORMATION_URI = "https://github.com/celestinyama24-create/secuscan"
 
 
 def build_sarif(payload: Dict[str, Any]) -> Dict[str, Any]:
-    """Construit un document SARIF 2.1.0 à partir d'un rapport JSON SecuScan."""
+    """Construit un document SARIF 2.1.0 à partir d'un rapport JSON CEDJSCAN."""
     findings = payload.get("findings", [])
 
     rules: Dict[str, Dict[str, Any]] = {}
@@ -60,7 +60,7 @@ def build_sarif(payload: Dict[str, Any]) -> Dict[str, Any]:
         "runs": [{
             "tool": {
                 "driver": {
-                    "name": "SecuScan",
+                    "name": "CEDJSCAN",
                     "version": payload.get("version", ""),
                     "informationUri": INFORMATION_URI,
                     "rules": list(rules.values()),
