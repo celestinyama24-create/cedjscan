@@ -1,6 +1,6 @@
-# Format du rapport JSON SecuScan
+# Format du rapport JSON CEDJSCAN
 
-SecuScan produit un rapport JSON versionné. La version actuelle du contrat est
+CEDJSCAN produit un rapport JSON versionné. La version actuelle du contrat est
 **1.2** et son schéma formel est disponible dans
 [`schemas/report-1.2.schema.json`](../schemas/report-1.2.schema.json).
 
