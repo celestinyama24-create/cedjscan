@@ -1,4 +1,4 @@
-"""Local, read-only SecuScan dashboard with English/French interface."""
+"""Local, read-only CEDJSCAN dashboard with English/French interface."""
 from __future__ import annotations
 
 import csv
@@ -19,7 +19,7 @@ DASHBOARD_TEMPLATE = """
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ title }} · SecuScan</title>
+  <title>{{ title }} · CEDJSCAN</title>
   <style nonce="{{ csp_nonce }}">
     :root {
       color-scheme: dark;
@@ -133,7 +133,7 @@ DASHBOARD_TEMPLATE = """
     <div class="brand-lockup">
       <span class="brand-mark" aria-hidden="true">S</span>
       <div>
-        <h1>SecuScan</h1>
+        <h1>CEDJSCAN</h1>
         <p class="muted">{{ labels['web.subtitle'] }}</p>
       </div>
     </div>
