@@ -151,8 +151,25 @@ def _is_dominating_authorization_guard(item: ast.If) -> bool:
     )
 
 
+def _function_scope_nodes(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[ast.AST]:
+    """Return nodes belonging to this function, excluding nested scopes."""
+    nodes: list[ast.AST] = []
+
+    class ScopeVisitor(ast.NodeVisitor):
+        def visit(self, item: ast.AST):
+            if item is not node and isinstance(
+                item, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
+            ):
+                return
+            nodes.append(item)
+            super().visit(item)
+
+    ScopeVisitor().visit(node)
+    return nodes
+
+
 def _function_has_unsupported_control_flow(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
-    for item in ast.walk(node):
+    for item in _function_scope_nodes(node):
         if isinstance(item, ast.If):
             if not _is_dominating_authorization_guard(item):
                 return True
@@ -164,12 +181,13 @@ def _function_has_unsupported_control_flow(node: ast.FunctionDef | ast.AsyncFunc
 def _function_has_authorization_call(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
     # A standalone/custom authorization call is treated as unresolved and suppresses
     # a confident finding. Validated dominating guards are handled explicitly above.
+    scope_nodes = _function_scope_nodes(node)
     guarded_calls = {
         id(item.test.operand)
-        for item in ast.walk(node)
+        for item in scope_nodes
         if isinstance(item, ast.If) and _is_dominating_authorization_guard(item)
     }
-    for item in ast.walk(node):
+    for item in scope_nodes:
         if _authorization_call(item) and id(item) not in guarded_calls:
             return True
     return False
@@ -241,42 +259,42 @@ def _function_access_findings(
         return []
 
     # Any use in a returned expression or object mutation is a relevant sink.
+    scope_nodes = _function_scope_nodes(node)
     guards = [
-        item for item in ast.walk(node)
+        item for item in scope_nodes
         if isinstance(item, ast.If) and _is_dominating_authorization_guard(item)
     ]
     for object_name, lookup in object_names.items():
         exposed = object_name in direct_return_sinks
         sink_line = direct_return_sinks.get(object_name)
-        for statement in node.body:
-            for item in ast.walk(statement):
-                if isinstance(item, ast.Return) and item.value is not None and any(
-                    isinstance(child, ast.Name) and child.id == object_name
-                    for child in ast.walk(item.value)
+        for item in scope_nodes:
+            if isinstance(item, ast.Return) and item.value is not None and any(
+                isinstance(child, ast.Name) and child.id == object_name
+                for child in ast.walk(item.value)
+            ):
+                exposed = True
+                sink_line = min(sink_line or item.lineno, item.lineno)
+            elif isinstance(item, ast.Call) and isinstance(item.func, ast.Attribute):
+                if item.func.attr in _MUTATION_METHODS and isinstance(item.func.value, ast.Name) and item.func.value.id == object_name:
+                    exposed = True
+                    sink_line = min(sink_line or item.lineno, item.lineno)
+            elif isinstance(item, ast.Assign):
+                if any(
+                    isinstance(target, ast.Attribute)
+                    and isinstance(target.value, ast.Name)
+                    and target.value.id == object_name
+                    for target in item.targets
                 ):
                     exposed = True
                     sink_line = min(sink_line or item.lineno, item.lineno)
-                elif isinstance(item, ast.Call) and isinstance(item.func, ast.Attribute):
-                    if item.func.attr in _MUTATION_METHODS and isinstance(item.func.value, ast.Name) and item.func.value.id == object_name:
-                        exposed = True
-                        sink_line = min(sink_line or item.lineno, item.lineno)
-                elif isinstance(item, ast.Assign):
-                    if any(
-                        isinstance(target, ast.Attribute)
-                        and isinstance(target.value, ast.Name)
-                        and target.value.id == object_name
-                        for target in item.targets
-                    ):
-                        exposed = True
-                        sink_line = min(sink_line or item.lineno, item.lineno)
-                elif isinstance(item, ast.AnnAssign):
-                    if (
-                        isinstance(item.target, ast.Attribute)
-                        and isinstance(item.target.value, ast.Name)
-                        and item.target.value.id == object_name
-                    ):
-                        exposed = True
-                        sink_line = min(sink_line or item.lineno, item.lineno)
+            elif isinstance(item, ast.AnnAssign):
+                if (
+                    isinstance(item.target, ast.Attribute)
+                    and isinstance(item.target.value, ast.Name)
+                    and item.target.value.id == object_name
+                ):
+                    exposed = True
+                    sink_line = min(sink_line or item.lineno, item.lineno)
         protected = sink_line is not None and any(
             lookup.lineno < guard.lineno < sink_line for guard in guards
         )

@@ -33,7 +33,7 @@ requirements.
 
 ## Known limitations
 
-This is a function-local AST heuristic. It does not comprehensively model:
+Nested functions, lambdas, and classes do not provide authorization guards or control-flow evidence for their enclosing function.\n\nThis is a function-local AST heuristic. It does not comprehensively model:
 
 - Multi-function or interprocedural data flow.
 - Custom ORM managers, repository layers, aliases, or policy engines.
