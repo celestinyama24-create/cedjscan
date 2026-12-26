@@ -5,30 +5,33 @@ Dernière mise à jour : 2026-12-26
 ## Fait
 - Inventaire et audit initial du moteur, des tests, de la CI et du packaging.
 - Nom public du projet unifié en CEDJSCAN ; dépôt GitHub `celestinyama24-create/cedjscan`.
-- CI validée sur Python 3.10 à 3.14.
 - PR #183 : règle expérimentale DATA-001 intégrée.
-- PR #184 : correction du marquage DATA-001 après réaffectation ; tests de régression verts sur les huit contrôles GitHub.
-- Tâche 1 : le moteur attrape déjà `RecursionError` et `MemoryError` par fichier, retire les constats partiels et émet `PARSE-001`. Un test de continuité existe pour `RecursionError`.
+- PR #184 : correction du marquage DATA-001 après réaffectation ; huit contrôles GitHub réussis.
+- Tâche 1 : isolation par fichier pour `RecursionError`, `MemoryError`, erreurs de lecture et fichiers mal formés ; suppression des constats partiels et émission de `PARSE-001`. Tests dédiés pour les deux exceptions, les fichiers illisibles et un fichier Python de 30 000 éléments.
+- Tâche 2 : REDIR-001 reconnaît `url_has_allowed_host_and_scheme` et les comparaisons de hostname/netloc avec une allowlist explicite ; le contrôle du seul netloc reste signalé.
+- Tâche 3 : comportement COOKIE-001 confirmé sur `HttpResponse.set_cookie()` Django, avec tests et fixtures vulnérables/sûres.
+- Tâche 4 : IDOR-001 détecte les suppressions ORM `filter_by(...).delete()` et les récupérations `get_or_404` ; filtres propriétaires cumulés et routes explicitement publiques non signalés.
+- Corpus labellisé : 5 cas IDOR vulnérables / 6 sûrs ; 2 vulnérables / 2 sûrs pour REDIR-001 et COOKIE-001.
+- Test de performance ajouté pour 83 fichiers Python en moins de 10 secondes.
+- CI du lot PR #185 : 670 tests réussis sur Python 3.10 à 3.14 ; corpus labellisé = 13 TP, 0 FP, 0 FN ; benchmark contrôle d'accès (40 tests), scan propre et benchmark de projets publics réussis.
+- Fichiers de pilotage `REGLES.md`, `PROGRESS.md` et `CHANGELOG.md` ajoutés.
 
 ## En cours
-- Tâche 1 : ajouter un test de continuité spécifique à `MemoryError` et vérifier les chemins secondaires du scan.
-- Tâche 2 : REDIR-001, validation positive explicite d'hôte / `url_has_allowed_host_and_scheme`.
-- Tâche 3 : COOKIE-001, cas explicite `HttpResponse.set_cookie` Django.
-- Tâche 4 : IDOR-001, suppression ORM via `filter_by(...).delete()`, filtres propriétaire cumulés, routes explicitement publiques et corpus 5 vulnérables / 6 sûrs.
-- Ajouter le test de performance Flask (83 fichiers, moins de 10 secondes).
-- Créer / maintenir CHANGELOG.
+- Tâche 5 : migration douce du namespace et du dossier Python vers `cedjscan`, avec compatibilité `secuscan`.
+- Tâche 6 : extraction supplémentaire de familles de règles hors de `scanner.py`.
+- Mesure de la couverture globale et progression vers le seuil de 95 %.
 
 ## Reste à faire
-- Exécuter après le lot : pytest complet, auto-analyse CEDJSCAN, benchmark corpus et benchmark Flask 83 fichiers ; corriger tout échec.
-- Tâche 5 : migration douce du namespace et du dossier Python vers `cedjscan`, tout en conservant les imports et commandes `secuscan` compatibles.
-- Tâche 6 : poursuivre l'extraction de familles de règles hors de `scanner.py` sans modifier leur comportement.
-- Mesurer la couverture et atteindre au moins 95 %.
-- Vérifier une auto-analyse propre et mettre à jour le changelog avant de déclarer le lot terminé.
+- Terminer la migration du paquet et du dossier sans casser les imports ni la commande historique.
+- Extraire une famille supplémentaire de règles de `scanner.py`, puis vérifier l'absence de régression.
+- Ajouter/activer la mesure de couverture et atteindre au moins 95 %.
+- Refaire après chaque lot : pytest complet, auto-analyse, benchmark corpus, benchmark Flask 83 fichiers et scans de référence.
+- Déclarer le projet terminé uniquement avec tests verts, couverture ≥ 95 %, auto-analyse propre et changelog à jour.
 
 ## SUITE
-1. Terminer les modifications REDIR-001, COOKIE-001 et IDOR-001.
-2. Compléter les cas labellisés vulnérables et sûrs et leurs tests.
-3. Ajouter le test Flask 83 fichiers < 10 s.
-4. Lancer pytest, auto-analyse et benchmark ; corriger les échecs.
-5. Préparer la migration douce du namespace `secuscan` vers `cedjscan`.
-6. Extraire une famille supplémentaire de règles de `scanner.py`.
+1. Créer le namespace et le dossier `cedjscan` comme implémentation canonique.
+2. Transformer progressivement `secuscan` en couche de compatibilité (imports et commande).
+3. Mettre à jour le packaging, les points d'entrée et les tests de migration.
+4. Extraire une famille de règles de `scanner.py` vers un module dédié sans changer les résultats.
+5. Activer la couverture dans la CI, mesurer le pourcentage et combler les lacunes jusqu'à ≥ 95 %.
+6. Lancer pytest, auto-analyse, corpus, scan Flask 83 fichiers et benchmarks publics ; corriger tout échec.
