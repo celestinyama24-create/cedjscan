@@ -19,7 +19,7 @@ Dernière mise à jour : 2026-12-26
 - Fichiers de pilotage `REGLES.md`, `PROGRESS.md` et `CHANGELOG.md` ajoutés.
 
 ## En cours
-- Tâche 6 : extraction de familles de règles hors de `scanner.py`. Les règles de configuration et de templates sont désormais isolées dans `config_rules.py` et `template_rules.py` ; la validation de non-régression de cette extraction est en cours.
+- Tâche 6 : extraction de familles de règles hors de `scanner.py`. Les règles de configuration, templates, paramètres/secrets et téléversements sont désormais isolées dans `config_rules.py`, `template_rules.py`, `settings_rules.py` et `upload_rules.py` ; la validation de non-régression est en cours.
 - Mesure de la couverture globale et progression vers le seuil de 95 %.
 
 ## Reste à faire
@@ -29,7 +29,7 @@ Dernière mise à jour : 2026-12-26
 - Déclarer le projet terminé uniquement avec tests verts, couverture ≥ 95 %, auto-analyse propre et changelog à jour.
 
 ## SUITE
-1. Valider la nouvelle séparation `config_rules.py` / `template_rules.py` sur Python 3.10–3.14.
+1. Valider les modules `config_rules.py`, `template_rules.py`, `settings_rules.py` et `upload_rules.py` sur Python 3.10–3.14.
 2. Corriger tout échec de tests, d'auto-analyse ou de benchmark avant la suite.
 3. Extraire une autre famille cohérente de `scanner.py` vers un module dédié.
 4. Activer `pytest-cov` dans la CI, mesurer la couverture et combler les lacunes jusqu'à ≥ 95 %.
