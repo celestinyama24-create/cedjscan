@@ -70,7 +70,7 @@ def test_cli_json_output_is_valid(tmp_path, capsys):
     output = json.loads(capsys.readouterr().out)
 
     assert exit_code == 1
-    assert output["tool"] == "secuscan"
+    assert output["tool"] == "cedjscan"
     assert output["findings"][0]["rule"] == "SEC-001"
     assert output["findings"][0]["severity"] == "critique"
 
