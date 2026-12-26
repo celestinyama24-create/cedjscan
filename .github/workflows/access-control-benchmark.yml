@@ -53,8 +53,8 @@ jobs:
           from pathlib import Path
 
           reports = sorted(Path("artifacts").glob("*.json"))
-          if len(reports) != 6:
-              raise SystemExit(f"Expected 6 reports, found {len(reports)}")
+          if len(reports) != 9:
+              raise SystemExit(f"Expected 9 reports, found {len(reports)}")
           lines = [
               "## SecuScan — access-control benchmark",
               "",
