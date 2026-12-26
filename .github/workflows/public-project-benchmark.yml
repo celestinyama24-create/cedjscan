@@ -105,6 +105,31 @@ jobs:
               absent = required_rules - set(parsed[project])
               if absent:
                   missing.extend(f"{project}: {rule}" for rule in sorted(absent))
+
+          # Pin known-positive FastAPI patterns to their exact source files so
+          # another alert of the same rule elsewhere cannot mask a regression.
+          fastapi_findings = json.loads(
+              Path("artifacts/fastapi-owasp-lab.json").read_text(encoding="utf-8")
+          ).get("findings", [])
+          expected_fastapi = {
+              ("SEC-001", "/app/security.py"),
+              ("CRYPTO-001", "/app/db.py"),
+              ("SQLI-001", "/app/vulns/a03_injection/vulnerable.py"),
+              ("JWT-001", "/app/vulns/a07_auth/vulnerable.py"),
+              ("SSRF-001", "/app/vulns/a10_ssrf/vulnerable.py"),
+              ("IDOR-001", "/app/vulns/a01_access_control/vulnerable.py"),
+          }
+          observed_fastapi = {
+              (item.get("rule"), item.get("file", "").replace("\\\\", "/"))
+              for item in fastapi_findings
+          }
+          for rule, suffix in sorted(expected_fastapi):
+              if not any(
+                  observed_rule == rule and path.endswith(suffix)
+                  for observed_rule, path in observed_fastapi
+              ):
+                  missing.append(f"fastapi-owasp-lab: {rule} in {suffix}")
+
           if missing:
               raise SystemExit("Expected known-positive detection(s) missing: " + ", ".join(missing))
 
