@@ -77,6 +77,30 @@ def _is_authenticated_principal(value: ast.AST) -> bool:
 
 
 def _is_owner_scoped(call: ast.Call) -> bool:
+    # Also recognize a positional SQLite-style owner predicate when its matching
+    # placeholder is bound to the current authenticated principal.
+    for item in ast.walk(call):
+        if not (
+            isinstance(item, ast.Call)
+            and isinstance(item.func, ast.Attribute)
+            and item.func.attr == "execute"
+            and len(item.args) >= 2
+            and isinstance(item.args[0], ast.Constant)
+            and isinstance(item.args[0].value, str)
+            and isinstance(item.args[1], (ast.Tuple, ast.List))
+        ):
+            continue
+        sql = item.args[0].value
+        parameters = item.args[1].elts
+        for match in re.finditer(
+            r"\\b(?:owner|owner_id|user|user_id|created_by|account_id|tenant_id)\\s*=\\s*\\?",
+            sql,
+            re.IGNORECASE,
+        ):
+            parameter_index = sql[:match.start()].count("?")
+            if parameter_index < len(parameters) and _is_authenticated_principal(parameters[parameter_index]):
+                return True
+
     for item in ast.walk(call):
         if not isinstance(item, ast.Call):
             continue
@@ -113,8 +137,8 @@ def _raw_sql_row_lookup(node: ast.Call) -> bool:
         return False
     sql = query.value
     return bool(
-        re.search(r"\\bselect\\b[\\s\\S]*\\bfrom\\b[\\s\\S]*\\bwhere\\b", sql, re.IGNORECASE)
-        and re.search(r"\\b(?:id|pk|[a-z_]+_id)\\s*=\\s*\\?", sql, re.IGNORECASE)
+        re.search(r"\bselect\b[\s\S]*\bfrom\b[\s\S]*\bwhere\b", sql, re.IGNORECASE)
+        and re.search(r"\b(?:id|pk|[a-z_]+_id)\s*=\s*\\?", sql, re.IGNORECASE)
     )
 
 
@@ -362,7 +386,10 @@ def _function_access_findings(
         protected = sink_line is not None and any(
             lookup.lineno < guard.lineno < sink_line
             and (
-                _owner_field_object_name(guard.test.left) in {None, object_name}
+                (
+                    _owner_field_object_name(guard.test.left)
+                    or _owner_field_object_name(guard.test.comparators[0])
+                ) in {None, object_name}
                 if isinstance(guard.test, ast.Compare)
                 else True
             )
