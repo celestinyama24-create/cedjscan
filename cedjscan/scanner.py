@@ -58,7 +58,7 @@ SQL_SINKS = {
     "execute", "executemany", "executescript", "exec_driver_sql",
     "raw", "extra", "query_db", "execute_query", "run_query",
 }
-class _Visitor(_SettingsRulesMixin, _UploadRulesMixin, _FunctionAnalysisMixin, _PathAnalysisMixin, _ClassAnalysisMixin, _TaintAnalysisMixin, _CallRulesMixin, ast.NodeVisitor):
+class _Visitor(_SettingsRulesMixin, _UploadRulesMixin, _ImportAnalysisMixin, _FunctionAnalysisMixin, _PathAnalysisMixin, _ClassAnalysisMixin, _TaintAnalysisMixin, _CallRulesMixin, ast.NodeVisitor):
     def __init__(self, filename: str, result: ScanResult, external_function_taint_summaries: dict[tuple[str, str], list[dict[str, object]]] | None = None) -> None:
         self.external_function_taint_summaries = external_function_taint_summaries or {}
         self.filename = filename
