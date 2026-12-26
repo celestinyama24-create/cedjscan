@@ -13,5 +13,5 @@ Toutes les modifications notables de CEDJSCAN sont consignées ici.
 - Les nouveaux rapports utilisent `"tool": "cedjscan"` ; le schéma accepte aussi l'identifiant historique `secuscan`.
 - Les historiques sont stockés sous `~/.cedjscan/history` ; un ancien dossier `~/.secuscan/history` est automatiquement réutilisé s'il est présent et qu'aucun dossier canonique n'existe.
 - Extraction des règles de configuration, de templates, de paramètres/secrets et de téléversements dans `config_rules.py`, `template_rules.py`, `settings_rules.py` et `upload_rules.py`, afin de réduire la responsabilité de `scanner.py`.
-- Ajout de `pytest-cov` à la CI pour mesurer la couverture réelle du paquet canonique `cedjscan` et guider les tests manquants.
+- Ajout de `pytest-cov` à la CI ; première mesure de couverture à 95,05 % et seuil minimal de 95 % activé pour le paquet canonique `cedjscan`.
 - Validation de la migration de paquet : 676 tests réussis sur Python 3.10–3.14 ; corpus synthétique 13 TP / 0 FP / 0 FN ; benchmarks d'accès, d'applications propres et de projets publics réussis.
