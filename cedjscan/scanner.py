@@ -6,7 +6,6 @@ from .call_rules import _CallRulesMixin
 from .access_control import scan_access_control
 from .data_exposure import scan_sensitive_response_exposure
 from .rule_constants import (
-    SECRET_NAMES,
     SEV_CRITICAL,
     SEV_HIGH,
     SEV_INFO,
@@ -16,6 +15,8 @@ from .rule_constants import (
 )
 from .config_rules import _has_database_url_credentials, scan_config_file
 from .template_rules import scan_template_file
+from .settings_rules import _SettingsRulesMixin
+from .upload_rules import _UploadRulesMixin, _flask_upload_size_limit_status
 from copy import deepcopy
 import re
 from dataclasses import dataclass, field
@@ -70,7 +71,7 @@ def _sql_expression_kind(node: ast.AST) -> Optional[str]:
     return None
 
 
-class _Visitor(_CallRulesMixin, ast.NodeVisitor):
+class _Visitor(_SettingsRulesMixin, _UploadRulesMixin, _CallRulesMixin, ast.NodeVisitor):
     def __init__(self, filename: str, result: ScanResult, external_function_taint_summaries: dict[tuple[str, str], list[dict[str, object]]] | None = None) -> None:
         self.external_function_taint_summaries = external_function_taint_summaries or {}
         self.filename = filename
@@ -433,181 +434,6 @@ class _Visitor(_CallRulesMixin, ast.NodeVisitor):
     def _flag(self, node: ast.AST, rule: str, severity: str, message: str, fix: str) -> None:
         self.result.add(self.filename, getattr(node, "lineno", 0), rule, severity, message, fix)
 
-    def _check_secret_assignment(self, target: ast.AST, value: ast.AST, node: ast.AST) -> None:
-        name = target.id if isinstance(target, ast.Name) else (
-            target.attr if isinstance(target, ast.Attribute) else (
-                target.slice.value if isinstance(target, ast.Subscript)
-                and isinstance(target.slice, ast.Constant)
-                and isinstance(target.slice.value, str) else None
-            )
-        )
-        if name and SECRET_NAMES.fullmatch(name) and isinstance(value, ast.Constant):
-            secret_value = value.value
-            if isinstance(secret_value, str) and len(secret_value) >= 4 and not re.match(r"https?://", secret_value):
-                self._flag(
-                    node, "SEC-001", SEV_CRITICAL,
-                    f"Secret codé en dur dans « {name} ».",
-                    "Déplacer le secret dans une variable d'environnement (os.environ / python-dotenv).",
-                )
-
-    def _check_django_security_setting(
-        self, target: ast.AST, value: ast.AST, node: ast.AST
-    ) -> None:
-        """Flag explicitly unsafe Django deployment settings."""
-        name = None
-        if isinstance(target, ast.Name):
-            name = target.id
-        elif isinstance(target, ast.Attribute):
-            name = target.attr
-        elif isinstance(target, ast.Constant) and isinstance(target.value, str):
-            name = target.value
-        elif (
-            isinstance(target, ast.Subscript)
-            and isinstance(target.slice, ast.Constant)
-            and isinstance(target.slice.value, str)
-        ):
-            name = target.slice.value
-        if name in {
-            "SECURE_SSL_REDIRECT",
-            "SECURE_CONTENT_TYPE_NOSNIFF",
-        } and isinstance(value, ast.Constant) and value.value is False:
-            self._flag(
-                node, "CFG-002", SEV_MEDIUM,
-                f"Le paramètre Django {name} est explicitement désactivé.",
-                "Activer ce paramètre en production afin de renforcer le transport HTTPS et les en-têtes de sécurité.",
-            )
-        elif name == "SECURE_HSTS_SECONDS":
-            hsts_value = None
-            if isinstance(value, ast.Constant):
-                hsts_value = value.value
-            elif (
-                isinstance(value, ast.UnaryOp)
-                and isinstance(value.op, ast.USub)
-                and isinstance(value.operand, ast.Constant)
-                and isinstance(value.operand.value, int)
-                and not isinstance(value.operand.value, bool)
-            ):
-                hsts_value = -value.operand.value
-            if (
-                isinstance(hsts_value, int)
-                and not isinstance(hsts_value, bool)
-                and hsts_value <= 0
-            ):
-                self._flag(
-                    node, "CFG-002", SEV_MEDIUM,
-                    "SECURE_HSTS_SECONDS est nul ou négatif : le navigateur ne reçoit pas de politique HSTS effective.",
-                    "Configurer une durée HSTS positive après avoir confirmé que tout le site fonctionne en HTTPS.",
-                )
-        elif name == "ALLOWED_HOSTS" and isinstance(value, (ast.List, ast.Tuple, ast.Set)):
-            if any(
-                isinstance(item, ast.Constant) and item.value == "*"
-                for item in value.elts
-            ):
-                self._flag(
-                    node, "CFG-002", SEV_MEDIUM,
-                    "ALLOWED_HOSTS autorise tous les hôtes avec le joker « * ».",
-                    "Définir explicitement les noms d'hôte attendus dans ALLOWED_HOSTS.",
-                )
-        elif (
-            name == "SECURE_REFERRER_POLICY"
-            and isinstance(value, ast.Constant)
-            and isinstance(value.value, str)
-            and value.value.strip().lower() == "unsafe-url"
-        ):
-            self._flag(
-                node, "CFG-003", SEV_MEDIUM,
-                "SECURE_REFERRER_POLICY utilise « unsafe-url » et peut transmettre l'URL complète à des sites tiers.",
-                "Préférer une politique limitant les informations du référent, par exemple strict-origin-when-cross-origin ou no-referrer.",
-            )
-        elif (
-            name == "SECURE_CROSS_ORIGIN_OPENER_POLICY"
-            and isinstance(value, ast.Constant)
-            and isinstance(value.value, str)
-            and value.value.strip().lower() == "unsafe-none"
-        ):
-            self._flag(
-                node, "CFG-003", SEV_MEDIUM,
-                "SECURE_CROSS_ORIGIN_OPENER_POLICY utilise « unsafe-none » et désactive l'isolation des contextes de navigation.",
-                "Conserver same-origin lorsque l'application le permet, ou choisir une politique COOP adaptée après vérification des flux inter-fenêtres.",
-            )
-
-    def _check_django_cookie_setting(
-        self, target: ast.AST, value: ast.AST, node: ast.AST
-    ) -> None:
-        """Detect Django session/CSRF cookies explicitly sent without Secure."""
-        name = None
-        if isinstance(target, ast.Name):
-            name = target.id
-        elif isinstance(target, ast.Attribute):
-            name = target.attr
-        elif isinstance(target, ast.Constant) and isinstance(target.value, str):
-            name = target.value
-        elif (
-            isinstance(target, ast.Subscript)
-            and isinstance(target.slice, ast.Constant)
-            and isinstance(target.slice.value, str)
-        ):
-            name = target.slice.value
-        if (
-            name == "SESSION_COOKIE_HTTPONLY"
-            and isinstance(value, ast.Constant)
-            and value.value is False
-        ):
-            self._flag(
-                node, "COOKIE-004", SEV_MEDIUM,
-                "Le cookie de session Django est explicitement configuré sans l'attribut HttpOnly.",
-                "Activer SESSION_COOKIE_HTTPONLY en production pour empêcher l'accès direct au cookie de session depuis JavaScript.",
-            )
-        if (
-            name in {"SESSION_COOKIE_SECURE", "CSRF_COOKIE_SECURE"}
-            and isinstance(value, ast.Constant)
-            and value.value is False
-        ):
-            cookie_type = "session" if name == "SESSION_COOKIE_SECURE" else "CSRF"
-            self._flag(
-                node, "COOKIE-003", SEV_MEDIUM,
-                f"Le cookie Django {cookie_type} est explicitement configuré sans l'attribut Secure.",
-                "Activer " + name + " en production et servir l'application exclusivement en HTTPS.",
-            )
-
-    def _check_debug_assignment(self, target: ast.AST, value: ast.AST, node: ast.AST) -> None:
-        """Repère les paramètres DEBUG explicitement activés dans le code."""
-        if not isinstance(value, ast.Constant) or value.value is not True:
-            return
-        name = None
-        if isinstance(target, ast.Name):
-            name = target.id
-        elif isinstance(target, ast.Attribute):
-            name = target.attr
-        elif isinstance(target, ast.Constant) and isinstance(target.value, str):
-            name = target.value
-        elif (
-            isinstance(target, ast.Subscript)
-            and isinstance(target.slice, ast.Constant)
-            and isinstance(target.slice.value, str)
-        ):
-            name = target.slice.value
-        if name == "DEBUG":
-            self._flag(
-                node, "CFG-001", SEV_MEDIUM,
-                "Le paramètre DEBUG est explicitement activé ; cela peut exposer des informations sensibles si cette configuration est utilisée en production.",
-                "Désactiver DEBUG dans les paramètres de production et vérifier que la configuration de déploiement remplace bien les valeurs de développement.",
-            )
-
-    def _check_secret_mapping_entry(self, key: ast.AST, value: ast.AST, node: ast.AST) -> None:
-        if not isinstance(key, ast.Constant) or not isinstance(key.value, str):
-            return
-        name = key.value
-        if not SECRET_NAMES.fullmatch(name) or not isinstance(value, ast.Constant):
-            return
-        secret_value = value.value
-        if isinstance(secret_value, str) and len(secret_value) >= 4 and not re.match(r"https?://", secret_value):
-            self._flag(
-                node, "SEC-001", SEV_CRITICAL,
-                f"Secret codé en dur dans la clé de dictionnaire « {name} ».",
-                "Déplacer le secret dans une variable d'environnement (os.environ / python-dotenv).",
-            )
-
     def visit_Constant(self, node: ast.Constant) -> None:  # noqa: N802
         if isinstance(node.value, str) and _has_database_url_credentials(node.value):
             self._flag(
@@ -767,16 +593,7 @@ class _Visitor(_CallRulesMixin, ast.NodeVisitor):
                 canonical = self._canonical_instance(receiver_name)
                 if canonical in self.instance_classes:
                     path_attrs = self.instance_path_attrs.setdefault(canonical, set())
-                    sql_attrs = self.instance_sql_attrs.setdefault(canonical, {})
-                    if is_untrusted_path:
-                        path_attrs.add(target.attr)
-                    else:
-                        path_attrs.discard(target.attr)
-                    if kind:
-                        sql_attrs[target.attr] = kind
-                    else:
-                        sql_attrs.pop(target.attr, None)
-            self._check_secret_assignment(target, node.value, node)
+                    sql_attrs = self.instance_sqet, node.value, node)
             self._check_debug_assignment(target, node.value, node)
             self._check_django_security_setting(target, node.value, node)
             self._check_django_cookie_setting(target, node.value, node)
@@ -1452,49 +1269,7 @@ class _Visitor(_CallRulesMixin, ast.NodeVisitor):
             if isinstance(item, ast.Attribute) and item.attr in self.untrusted_self_attrs and isinstance(item.value, ast.Name) and item.value.id in {"self", "cls"}:
                 return True
             if isinstance(item, ast.Attribute) and isinstance(item.value, ast.Name):
-                canonical = self._canonical_instance(item.value.id)
-                if item.attr in self.instance_path_attrs.get(canonical, set()):
-                    return True
-            if isinstance(item, ast.Attribute) and item.attr in request_fields and isinstance(item.value, ast.Name):
-                request_name = item.value.id
-                imported_request = self.imported_names.get(request_name)
-                if request_name == "request" or imported_request == "flask.request":
-                    return True
-            if isinstance(item, ast.Call) and isinstance(item.func, ast.Name):
-                target = item.func.id
-                if target in seen:
-                    continue
-                for summary in self.function_return_summaries.get(target, []):
-                    if not summary["path_tainted"]:
-                        continue
-                    index = summary["index"]
-                    if index is None:
-                        return True
-                    argument = item.args[index] if index < len(item.args) else None
-                    if argument is None:
-                        argument = next((kw.value for kw in item.keywords if kw.arg == summary["name"]), None)
-                    if argument is not None and self._contains_request_path(argument, seen | {target}):
-                        return True
-        return False
-
-    def _container_sql_items(self, node: ast.AST) -> dict[str | int, str]:
-        """Extrait les éléments SQL dynamiques d'un dict ou d'une séquence littérale."""
-        items: dict[str | int, str] = {}
-        if isinstance(node, ast.Dict):
-            for key, value in zip(node.keys, node.values):
-                if isinstance(key, ast.Constant) and isinstance(key.value, (str, int)):
-                    kind = self._dynamic_sql_kind(value)
-                    if kind:
-                        items[key.value] = kind
-        elif isinstance(node, (ast.List, ast.Tuple)):
-            for index, value in enumerate(node.elts):
-                kind = self._dynamic_sql_kind(value)
-                if kind:
-                    items[index] = kind
-        elif isinstance(node, ast.Name):
-            items = self.dynamic_sql_container_items.get(node.id, {}).copy()
-        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-            for summary in self.function_return_summaries.get(node.func.id, []):
+              .function_return_summaries.get(node.func.id, []):
                 returned_items = summary.get("container_items", {})
                 if summary.get("container_passthrough"):
                     index = summary.get("index")
