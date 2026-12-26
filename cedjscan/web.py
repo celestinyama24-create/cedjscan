@@ -263,12 +263,12 @@ DASHBOARD_TEMPLATE = """
     const toggle = document.getElementById("theme-toggle");
     if (!toggle) return;
     let saved = null;
-    try { saved = localStorage.getItem("secuscan-theme"); } catch (_) {}
+    try { saved = localStorage.getItem("cedjscan-theme") || localStorage.getItem("secuscan-theme"); } catch (_) {}
     if (saved === "light" || saved === "dark") root.dataset.theme = saved;
     toggle.addEventListener("click", function () {
       const next = root.dataset.theme === "light" ? "dark" : "light";
       root.dataset.theme = next;
-      try { localStorage.setItem("secuscan-theme", next); } catch (_) {}
+      try { localStorage.setItem("cedjscan-theme", next); } catch (_) {}
     });
   }());
 </script>
@@ -490,7 +490,7 @@ def create_app(history_dir: Optional[Path] = None, language: str = "en") -> Flas
                 "id", "generated_at", "target", "risk_level", "total_findings"
             ))
         response = Response("\ufeff" + output.getvalue(), content_type="text/csv; charset=utf-8")
-        response.headers["Content-Disposition"] = 'attachment; filename="secuscan-history.csv"'
+        response.headers["Content-Disposition"] = 'attachment; filename="cedjscan-history.csv"'
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 
