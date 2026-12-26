@@ -3,6 +3,8 @@
 Toutes les modifications notables de CEDJSCAN sont consignées ici.
 
 ## [Unreleased]
+- SEC-001 : détection ciblée des valeurs littérales de secours dans `os.getenv(..., "...")`, `os.environ.get(..., "...")` et les expressions `... or "..."` pour les variables de secret ; ajout de deux cas vulnérables et deux cas sûrs au corpus labellisé et de tests dédiés. Validation CI en attente.
+- PR #218 fusionnée : revue source Flask Microblog documentée ; CI verte sur Python 3.10–3.14, distributions, scans propres et benchmark de contrôle d'accès réussis.
 - Revue source Flask Microblog (snapshot épinglé) : injection de commande CLI, redirection et accès au graphe social évalués ; piste de faux négatif sur la clé de repli `SECRET_KEY` et limite des appels ORM chaînés documentées. Aucun changement de règle.
 - Revue source des quatre autres constats FastAPI : clé JWT de laboratoire codée en dur, digest MD5, injection SQL par interpolation et désactivation de la vérification JWT ; limites des correctifs associés documentées. Les dix constats du rapport ont été examinés sans modifier les règles.
 - PR #216 : revue manuelle des six candidats IDOR/SSRF FastAPI documentée ; validation CI verte (693 tests, 95,08 % de couverture, scans propres sans constat, corpus de contrôle d'accès 13 TP / 0 FP / 0 FN / 13 TN). Aucun changement des règles.
