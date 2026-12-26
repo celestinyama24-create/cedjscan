@@ -13,25 +13,24 @@ Dernière mise à jour : 2026-12-26
 - Tâche 4 : IDOR-001 détecte les suppressions ORM `filter_by(...).delete()` et les récupérations `get_or_404` ; filtres propriétaires cumulés et routes explicitement publiques non signalés.
 - Corpus labellisé : 5 cas IDOR vulnérables / 6 sûrs ; 2 vulnérables / 2 sûrs pour REDIR-001 et COOKIE-001.
 - Test de performance ajouté pour 83 fichiers Python en moins de 10 secondes.
-- CI du lot PR #185 : 670 tests réussis sur Python 3.10 à 3.14 ; corpus labellisé = 13 TP, 0 FP, 0 FN ; benchmark contrôle d'accès (40 tests), scan propre et benchmark de projets publics réussis.
+- Validation des tâches 1–4 : 670 tests réussis sur Python 3.10 à 3.14 ; corpus labellisé = 13 TP, 0 FP, 0 FN ; benchmark contrôle d'accès (40 tests), scan propre et benchmark de projets publics réussis.
+- Tâche 5 : paquet et dossier canoniques `cedjscan/`, commande `cedjscan`, namespace et commande `secuscan` conservés en compatibilité ; historique migré avec réutilisation sûre de l'ancien dossier ; rapports historiques et nouveaux rapports acceptés.
+- Validation de la migration : 676 tests réussis sur Python 3.10 à 3.14 ; corpus 13 TP / 0 FP / 0 FN ; auto-scan propre, benchmark contrôle d'accès et benchmark public réussis.
 - Fichiers de pilotage `REGLES.md`, `PROGRESS.md` et `CHANGELOG.md` ajoutés.
 
 ## En cours
-- Tâche 5 : implémentation canonique copiée dans `cedjscan/` ; wrappers de compatibilité `secuscan`, nouvelle commande, nouveau dossier d'historique avec réutilisation de l'ancien, et prise en charge des anciens rapports.
-- Tâche 6 : extraction supplémentaire de familles de règles hors de `scanner.py`.
+- Tâche 6 : extraction de familles de règles hors de `scanner.py`. Les règles de configuration et de templates sont désormais isolées dans `config_rules.py` et `template_rules.py` ; la validation de non-régression de cette extraction est en cours.
 - Mesure de la couverture globale et progression vers le seuil de 95 %.
 
 ## Reste à faire
-- Terminer la migration du paquet et du dossier sans casser les imports ni la commande historique.
-- Extraire une famille supplémentaire de règles de `scanner.py`, puis vérifier l'absence de régression.
-- Ajouter/activer la mesure de couverture et atteindre au moins 95 %.
-- Refaire après chaque lot : pytest complet, auto-analyse, benchmark corpus, benchmark Flask 83 fichiers et scans de référence.
+- Valider l'extraction de configuration et templates par pytest, auto-analyse, corpus et benchmarks.
+- Continuer le découpage de `scanner.py` par famille sans modifier les résultats.
+- Ajouter/activer la mesure de couverture dans la CI et atteindre au moins 95 %.
 - Déclarer le projet terminé uniquement avec tests verts, couverture ≥ 95 %, auto-analyse propre et changelog à jour.
 
 ## SUITE
-1. Valider la migration du namespace et du dossier avec la matrice CI Python 3.10–3.14.
-2. Vérifier les imports historiques `secuscan.*`, l'ancien exécutable et les rapports / historiques hérités.
-3. Fusionner la migration seulement si les tests, l'auto-analyse et les benchmarks restent verts.
-4. Extraire une famille de règles de `scanner.py` vers un module dédié sans changer les résultats.
-5. Activer la couverture dans la CI, mesurer le pourcentage et combler les lacunes jusqu'à ≥ 95 %.
-6. Lancer pytest, auto-analyse, corpus, scan Flask 83 fichiers et benchmarks publics ; corriger tout échec.
+1. Valider la nouvelle séparation `config_rules.py` / `template_rules.py` sur Python 3.10–3.14.
+2. Corriger tout échec de tests, d'auto-analyse ou de benchmark avant la suite.
+3. Extraire une autre famille cohérente de `scanner.py` vers un module dédié.
+4. Activer `pytest-cov` dans la CI, mesurer la couverture et combler les lacunes jusqu'à ≥ 95 %.
+5. Lancer pytest, auto-analyse, corpus, scan Flask 83 fichiers et benchmarks publics.
