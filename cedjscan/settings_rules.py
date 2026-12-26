@@ -8,6 +8,58 @@ from .rule_constants import SECRET_NAMES, SEV_CRITICAL, SEV_MEDIUM
 
 
 class _SettingsRulesMixin:
+    @staticmethod
+    def _usable_secret_literal(value: ast.AST) -> bool:
+        if not isinstance(value, ast.Constant) or not isinstance(value.value, str):
+            return False
+        secret = value.value.strip()
+        if len(secret) < 4 or re.match(r"https?://", secret, re.IGNORECASE):
+            return False
+        if re.fullmatch(
+            r"(?:your[_ -].*|change[_ -]?me|replace[_ -].*|placeholder|example|<.*>|\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_]*)",
+            secret,
+            re.IGNORECASE,
+        ):
+            return False
+        return True
+
+    @classmethod
+    def _secret_fallback_value(cls, value: ast.AST) -> ast.Constant | None:
+        """Return only a literal fallback in common environment-secret idioms."""
+        if isinstance(value, ast.BoolOp) and isinstance(value.op, ast.Or):
+            # The right-most operand is the effective fallback in
+            # SECRET = os.getenv("SECRET") or "literal".
+            candidate = value.values[-1] if value.values else None
+            return candidate if cls._usable_secret_literal(candidate) else None
+
+        if not isinstance(value, ast.Call):
+            return None
+
+        func = value.func
+        is_environment_lookup = (
+            isinstance(func, ast.Attribute)
+            and func.attr == "get"
+            and isinstance(func.value, ast.Attribute)
+            and func.value.attr == "environ"
+            and isinstance(func.value.value, ast.Name)
+            and func.value.value.id == "os"
+        ) or (
+            isinstance(func, ast.Attribute)
+            and func.attr == "getenv"
+            and isinstance(func.value, ast.Name)
+            and func.value.id == "os"
+        )
+        if not is_environment_lookup:
+            return None
+
+        fallback = value.args[1] if len(value.args) >= 2 else None
+        if fallback is None:
+            fallback = next(
+                (keyword.value for keyword in value.keywords if keyword.arg in {"default", "fallback"}),
+                None,
+            )
+        return fallback if cls._usable_secret_literal(fallback) else None
+
     def _check_secret_assignment(self, target: ast.AST, value: ast.AST, node: ast.AST) -> None:
         name = target.id if isinstance(target, ast.Name) else (
             target.attr if isinstance(target, ast.Attribute) else (
@@ -16,14 +68,16 @@ class _SettingsRulesMixin:
                 and isinstance(target.slice.value, str) else None
             )
         )
-        if name and SECRET_NAMES.fullmatch(name) and isinstance(value, ast.Constant):
-            secret_value = value.value
-            if isinstance(secret_value, str) and len(secret_value) >= 4 and not re.match(r"https?://", secret_value):
-                self._flag(
-                    node, "SEC-001", SEV_CRITICAL,
-                    f"Secret codé en dur dans « {name} ».",
-                    "Déplacer le secret dans une variable d'environnement (os.environ / python-dotenv).",
-                )
+        if not name or not SECRET_NAMES.fullmatch(name):
+            return
+
+        secret_value = value if self._usable_secret_literal(value) else self._secret_fallback_value(value)
+        if secret_value is not None:
+            self._flag(
+                node, "SEC-001", SEV_CRITICAL,
+                f"Secret codé en dur ou valeur de secours codée en dur dans « {name} ».",
+                "Retirer la valeur littérale de secours et exiger une variable d'environnement ou un gestionnaire de secrets configuré au déploiement.",
+            )
 
     def _check_django_security_setting(
         self, target: ast.AST, value: ast.AST, node: ast.AST
@@ -193,4 +247,3 @@ class _SettingsRulesMixin:
             name,
             re.IGNORECASE,
         ))
-
