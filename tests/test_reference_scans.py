@@ -64,4 +64,24 @@ def test_unreadable_python_file_is_reported_without_crashing(tmp_path, monkeypat
 
     monkeypatch.setattr(Path, "read_text", guarded_read_text)
     result = scan_directory(tmp_path)
-    assert "SCAN-IO-001" in _rules(result)
+    assert "PARSE-001" in _rules(result)
+
+
+def test_unreadable_template_and_config_emit_parse_findings(tmp_path, monkeypatch):
+    template = tmp_path / "page.html"
+    config = tmp_path / ".env"
+    template.write_text("<p>hello</p>\n", encoding="utf-8")
+    config.write_text("API_KEY=placeholder\n", encoding="utf-8")
+    original_read_text = Path.read_text
+
+    def guarded_read_text(self, *args, **kwargs):
+        if self in {template, config}:
+            raise PermissionError("permission denied")
+        return original_read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", guarded_read_text)
+    result = scan_directory(tmp_path)
+
+    parse_files = {finding.file for finding in result.findings if finding.rule == "PARSE-001"}
+    assert str(template) in parse_files
+    assert str(config) in parse_files
