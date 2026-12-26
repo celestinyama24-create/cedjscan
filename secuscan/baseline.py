@@ -70,7 +70,7 @@ def _validated_finding_key(finding: Any) -> FindingKey:
 
 
 def load_baseline(path: str | Path) -> Counter:
-    """Load a SecuScan JSON report and preserve duplicate finding occurrences."""
+    """Load a CEDJSCAN JSON report and preserve duplicate finding occurrences."""
     data = json.loads(_read_baseline_text(Path(path)))
     if (
         not isinstance(data, dict)
@@ -78,14 +78,14 @@ def load_baseline(path: str | Path) -> Counter:
         or not isinstance(data.get("findings"), list)
     ):
         raise ValueError(
-            "Le fichier de ligne de base doit être un rapport JSON SecuScan "
+            "Le fichier de ligne de base doit être un rapport JSON CEDJSCAN "
             "valide contenant une liste « findings »."
         )
     try:
         return Counter(_validated_finding_key(item) for item in data["findings"])
     except ValueError as exc:
         raise ValueError(
-            "Le fichier de ligne de base n'est pas un rapport JSON SecuScan valide : constat incomplet ou invalide."
+            "Le fichier de ligne de base n'est pas un rapport JSON CEDJSCAN valide : constat incomplet ou invalide."
         ) from exc
 
 
