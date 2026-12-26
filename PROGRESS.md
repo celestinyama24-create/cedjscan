@@ -20,7 +20,7 @@ Dernière mise à jour : 2026-12-26
 
 ## En cours
 - Tâche 6 : extraction de familles de règles hors de `scanner.py`. Les règles de configuration, templates, paramètres/secrets et téléversements sont désormais isolées dans `config_rules.py`, `template_rules.py`, `settings_rules.py` et `upload_rules.py` ; la validation de non-régression est en cours.
-- Couverture mesurée à 95,05 % sur Python 3.14 (2 804 lignes couvertes sur 2 950 instructions) ; seuil CI `fail_under = 95` activé, validation de toute la matrice en cours.
+- Couverture mesurée à 95,05 % (2 804 instructions couvertes sur 2 950) sur chacune des versions Python 3.10, 3.11, 3.12, 3.13 et 3.14 ; seuil CI `fail_under = 95` validé.
 
 ## Reste à faire
 - Valider l'extraction de configuration et templates par pytest, auto-analyse, corpus et benchmarks.
