@@ -3,7 +3,8 @@
 Toutes les modifications notables de CEDJSCAN sont consignées ici.
 
 ## [Unreleased]
-- Extraction en cours du calcul de MRO, de l'analyse des classes et de la propagation du contexte des instances dans `class_analysis.py`, afin de réduire la responsabilité de `scanner.py`.
+- Extraction du calcul de MRO, de l'analyse des classes et de la propagation du contexte des instances dans `class_analysis.py`, afin de réduire la responsabilité de `scanner.py`.
+- Validation de cette extraction : 683 tests réussis sur Python 3.10–3.14, couverture 95,03 % (2 813 / 2 960 instructions), corpus synthétique 13 TP / 0 FP / 0 FN, scan des applications propres et benchmark contrôle d'accès réussis.
 - Extraction des helpers de propagation de taint des entrées de requête et du SQL dynamique dans `taint_analysis.py`, avec conservation des méthodes et de l'helper historique via le visiteur.
 - Validation de cette extraction : 682 tests réussis sur Python 3.10–3.14, couverture 95,03 % (2 808 / 2 955 instructions), corpus synthétique 13 TP / 0 FP / 0 FN, scan des applications propres et benchmark contrôle d'accès réussis.
 - Le moteur isole les erreurs de lecture, de syntaxe et de ressources par fichier et émet `PARSE-001` sans interrompre l'analyse du reste du projet.
