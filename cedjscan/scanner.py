@@ -21,6 +21,7 @@ from .taint_analysis import _TaintAnalysisMixin, _sql_expression_kind
 from .class_analysis import _ClassAnalysisMixin
 from .function_analysis import _FunctionAnalysisMixin
 from .path_analysis import _PathAnalysisMixin
+from .import_analysis import _ImportAnalysisMixin
 from copy import deepcopy
 import re
 from dataclasses import dataclass, field
@@ -57,7 +58,7 @@ SQL_SINKS = {
     "execute", "executemany", "executescript", "exec_driver_sql",
     "raw", "extra", "query_db", "execute_query", "run_query",
 }
-class _Visitor(_SettingsRulesMixin, _UploadRulesMixin, _FunctionAnalysisMixin, _PathAnalysisMixin, _ClassAnalysisMixin, _TaintAnalysisMixin, _CallRulesMixin, ast.NodeVisitor):
+class _Visitor(_SettingsRulesMixin, _UploadRulesMixin, _ImportAnalysisMixin, _FunctionAnalysisMixin, _PathAnalysisMixin, _ClassAnalysisMixin, _TaintAnalysisMixin, _CallRulesMixin, ast.NodeVisitor):
     def __init__(self, filename: str, result: ScanResult, external_function_taint_summaries: dict[tuple[str, str], list[dict[str, object]]] | None = None) -> None:
         self.external_function_taint_summaries = external_function_taint_summaries or {}
         self.filename = filename
@@ -367,55 +368,6 @@ class _Visitor(_SettingsRulesMixin, _UploadRulesMixin, _FunctionAnalysisMixin, _
             self.visit(statement)
         for name in tracked:
             self.tar_archive_names.discard(name)
-
-    def visit_Import(self, node: ast.Import) -> None:  # noqa: N802
-        for alias in node.names:
-            self.module_aliases[alias.asname or alias.name.split(".")[0]] = alias.name
-        self.generic_visit(node)
-
-    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:  # noqa: N802
-        module = node.module or ""
-        for alias in node.names:
-            self.imported_names[alias.asname or alias.name] = f"{module}.{alias.name}".strip(".")
-        self.generic_visit(node)
-
-    def _call_target(self, func: ast.AST) -> tuple[str | None, str | None]:
-        if isinstance(func, ast.Name):
-            imported = self.imported_names.get(func.id)
-            if imported:
-                module, _, member = imported.rpartition(".")
-                return module, member
-            return None, func.id
-        if isinstance(func, ast.Attribute):
-            dotted = ast.unparse(func.value)
-            parts = dotted.split(".")
-            root = parts[0]
-            if root in self.imported_names:
-                module = self.imported_names[root]
-                if len(parts) > 1:
-                    module += "." + ".".join(parts[1:])
-                return module, func.attr
-            mapped_root = self.module_aliases.get(root, root)
-            module = mapped_root if mapped_root == dotted else mapped_root + (
-                "." + ".".join(parts[1:]) if len(parts) > 1 else ""
-            )
-            return module, func.attr
-        return None, None
-
-    def _http_client_type(self, expression: ast.AST) -> str | None:
-        """Retourne le type d'un client HTTP créé via une API reconnue."""
-        if not isinstance(expression, ast.Call):
-            return None
-        module, method = self._call_target(expression.func)
-        supported = {
-            ("requests", "Session"),
-            ("httpx", "Client"), ("httpx", "AsyncClient"),
-            ("aiohttp", "ClientSession"),
-            ("urllib3", "PoolManager"),
-        }
-        if (module, method) in supported:
-            return f"{module}.{method}"
-        return None
 
     def _flag(self, node: ast.AST, rule: str, severity: str, message: str, fix: str) -> None:
         self.result.add(self.filename, getattr(node, "lineno", 0), rule, severity, message, fix)

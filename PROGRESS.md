@@ -14,7 +14,7 @@ Dernière mise à jour : 2026-12-26
 - Corpus labellisé : 5 cas IDOR vulnérables / 6 sûrs ; 2 vulnérables / 2 sûrs pour REDIR-001 et COOKIE-001.
 - Test de performance : analyse de 83 fichiers Flask en moins de 10 secondes.
 - Tâche 5 : paquet et dossier canoniques `cedjscan/`, commande `cedjscan`, compatibilité `secuscan` conservée ; migration sûre des rapports et historiques.
-- Extraction des familles configuration, templates, paramètres/secrets, téléversements, analyse de taint, classes/instances, gestion des portées de fonctions et analyse des chemins de fichiers dans des modules dédiés.
+- Extraction des familles configuration, templates, paramètres/secrets, téléversements, analyse de taint, classes/instances, gestion des portées de fonctions analyse des chemins de fichiers et résolution des imports/clients HTTP dans des modules dédiés.
 - Validation de l'extraction `path_analysis.py` (PR #198) : 685 tests réussis sur Python 3.10 à 3.14 ; couverture 95,05 % (2 824 / 2 971 instructions), seuil de 95 % respecté.
 - Sur ce lot : scans des applications propres et fixtures de contrôle d'accès réussis ; aucun changement volontaire de la règle PATH-001.
 - Couverture CI configurée avec `pytest-cov` et seuil bloquant de 95 %.
@@ -25,6 +25,7 @@ Dernière mise à jour : 2026-12-26
 - Sur ce lot : corpus synthétique 13 TP / 0 FP / 0 FN ; scan des applications propres et benchmark contrôle d'accès réussis ; test Flask 83 fichiers réussi.
 
 ## En cours
+- Extraction de `import_analysis.py` : résolution des imports, des alias et identification des clients HTTP ; validation CI en attente.
 - Tâche 6 : découpage progressif de `scanner.py`. La refactorisation est validée jusqu'aux modules `taint_analysis.py`, `class_analysis.py`, `function_analysis.py` et `path_analysis.py`, mais le découpage du moteur n'est pas terminé.
 - La précision sur applications réelles reste à mesurer avec une revue manuelle des constats ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 
@@ -35,7 +36,7 @@ Dernière mise à jour : 2026-12-26
 - Préparer la commercialisation après stabilisation du moteur, de la documentation, du packaging et des rapports.
 
 ## SUITE
-1. Choisir une autre famille cohérente de `scanner.py` à extraire sans modifier les règles.
-2. Ajouter les tests de délégation/composition nécessaires.
-3. Après le lot : pytest et couverture ≥95 % sur Python 3.10–3.14, auto-analyse, corpus labellisé, scan Flask 83 fichiers et benchmarks existants.
+1. Valider l'extraction de `import_analysis.py` sur Python 3.10–3.14, couverture ≥95 %, auto-analyse, corpus labellisé et benchmarks.
+2. Corriger tout échec avant de poursuivre.
+3. Choisir la prochaine famille cohérente à extraire.
 4. Revoir les constats sur des projets réels pour mesurer les faux positifs et les limites de couverture.

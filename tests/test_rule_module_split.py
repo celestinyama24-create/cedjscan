@@ -3,6 +3,7 @@ from cedjscan import (
     class_analysis,
     config_rules,
     function_analysis,
+    import_analysis,
     path_analysis,
     scanner,
     settings_rules,
@@ -39,3 +40,7 @@ def test_scanner_composes_function_analysis_mixin():
 
 def test_scanner_composes_path_analysis_mixin():
     assert issubclass(scanner._Visitor, path_analysis._PathAnalysisMixin)
+
+
+def test_scanner_composes_import_analysis_mixin():
+    assert issubclass(scanner._Visitor, import_analysis._ImportAnalysisMixin)
