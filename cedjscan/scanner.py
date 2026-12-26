@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ast
 from .call_rules import _CallRulesMixin
+from .result_models import Finding, ScanResult
 from .access_control import scan_access_control
 from .data_exposure import scan_sensitive_response_exposure
 from .rule_constants import (
@@ -26,34 +27,7 @@ from .control_flow_analysis import _ControlFlowAnalysisMixin
 from .assignment_analysis import _AssignmentAnalysisMixin
 from copy import deepcopy
 import re
-from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
-
-
-@dataclass
-class Finding:
-    file: str
-    line: int
-    rule: str
-    severity: str
-    message: str
-    fix: str
-
-
-@dataclass
-class ScanResult:
-    findings: list = field(default_factory=list)
-
-    def add(self, file: str, line: int, rule: str, severity: str, message: str, fix: str) -> None:
-        self.findings.append(Finding(file, line, rule, severity, message, fix))
-
-    @property
-    def counts_by_severity(self) -> dict:
-        counts: dict = {}
-        for finding in self.findings:
-            counts[finding.severity] = counts.get(finding.severity, 0) + 1
-        return counts
 
 
 SQL_SINKS = {
