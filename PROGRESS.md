@@ -19,10 +19,11 @@ Dernière mise à jour : 2026-12-26
 - Validation du lot `taint_analysis.py` (PR #191) : 682 tests réussis sur Python 3.10, 3.11, 3.12, 3.13 et 3.14 ; couverture 95,03 % (2 808 / 2 955 instructions), seuil de 95 % respecté.
 - Sur le même lot : corpus synthétique 13 TP / 0 FP / 0 FN ; scan des applications propres réussi ; benchmark contrôle d'accès réussi ; test de performance Flask 83 fichiers réussi.
 - Validation de l'extraction `class_analysis.py` (PR #193) : 683 tests réussis sur Python 3.10 à 3.14 ; couverture 95,03 % (2 813 / 2 960 instructions), seuil de 95 % respecté.
+- Validation de l'extraction `function_analysis.py` (PR #195) : 684 tests réussis sur Python 3.10 à 3.14 ; couverture 95,04 % (2 819 / 2 966 instructions), seuil de 95 % respecté.
+- Sur ce lot : corpus synthétique 13 TP / 0 FP / 0 FN ; scan des applications propres et benchmark contrôle d'accès réussis ; test Flask 83 fichiers réussi.
 - Sur ce lot : corpus synthétique, scan des applications propres et benchmark contrôle d'accès réussis ; aucune modification volontaire des règles de détection.
 
 ## En cours
-- L'extraction de `function_analysis.py` (isolation des portées de fonctions et contexte des gestionnaires de routes) est en cours et doit être validée avant fusion.
 - Tâche 6 : découpage progressif de `scanner.py`. La refactorisation est validée jusqu'aux modules `taint_analysis.py` et `class_analysis.py`, mais le découpage du moteur n'est pas terminé.
 - La précision sur applications réelles reste à mesurer avec une revue manuelle des constats ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 
@@ -33,6 +34,7 @@ Dernière mise à jour : 2026-12-26
 - Préparer la commercialisation après stabilisation du moteur, de la documentation, du packaging et des rapports.
 
 ## SUITE
-1. Valider l'extraction de `function_analysis.py` : pytest et couverture ≥95 % sur Python 3.10–3.14, auto-analyse, corpus labellisé, scan Flask 83 fichiers et benchmarks existants.
-2. Corriger tout échec avant de poursuivre.
-3. Revoir les constats sur des projets réels pour mesurer les faux positifs et les limites de couverture.
+1. Choisir une autre famille cohérente de `scanner.py` à extraire sans modifier les règles.
+2. Ajouter les tests de délégation/composition nécessaires.
+3. Après le lot : pytest et couverture ≥95 % sur Python 3.10–3.14, auto-analyse, corpus labellisé, scan Flask 83 fichiers et benchmarks existants.
+4. Revoir les constats sur des projets réels pour mesurer les faux positifs et les limites de couverture.
