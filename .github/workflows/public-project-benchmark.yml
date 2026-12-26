@@ -41,6 +41,7 @@ jobs:
           }
           fetch_repo miguelgrinberg/microblog a975ef64864354867c88e0ed3a17ba7d17dca752 microblog
           fetch_repo CircleCI-Public/circleci-demo-python-django 2bbf84b270e6de0888ea7f551a749b938f6194ba django-demo
+          fetch_repo gabryelvs/owasp-security-lab 20cbeab3e0f80bec66f11f843350bc77369a482b fastapi-security-lab
       - name: Scan application source directories
         shell: bash
         run: |
@@ -63,6 +64,7 @@ jobs:
           scan_target flask-microblog external/microblog/app
           scan_target django-catalog artifacts/source/django-catalog
           scan_target django-locallibrary artifacts/source/django-locallibrary
+          scan_target fastapi-owasp-lab external/fastapi-security-lab/app
       - name: Summarize benchmark findings and enforce known-positive detection
         run: |
           python - <<'PY'
@@ -75,6 +77,7 @@ jobs:
               ("Flask — miguelgrinberg/microblog", "flask-microblog"),
               ("Django — CircleCI catalog", "django-catalog"),
               ("Django — CircleCI locallibrary", "django-locallibrary"),
+              ("FastAPI — gabryelvs/owasp-security-lab", "fastapi-owasp-lab"),
           ]
           lines = [
               "## Public project benchmark",

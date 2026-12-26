@@ -10,6 +10,14 @@ vulnerability, and an empty report is not proof that an application is secure.
 |---|---|---|---|
 | Flask | [miguelgrinberg/microblog](https://github.com/miguelgrinberg/microblog) | `a975ef64864354867c88e0ed3a17ba7d17dca752` | `app/` |
 | Django | [CircleCI-Public/circleci-demo-python-django](https://github.com/CircleCI-Public/circleci-demo-python-django) | `2bbf84b270e6de0888ea7f551a749b938f6194ba` | `catalog/`, `locallibrary/` |
+| FastAPI | [gabryelvs/owasp-security-lab](https://github.com/gabryelvs/owasp-security-lab) | `20cbeab3e0f80bec66f11f843350bc77369a482b` | `app/` |
+
+
+The pinned FastAPI OWASP Security Lab contains paired vulnerable and fixed routes for
+IDOR, SQL injection, information disclosure, debug exposure, JWT verification, and SSRF.
+It is intentionally insecure and is scanned as source only; SecuScan does not install,
+start, or send requests to this application. Its vulnerable and secure modules provide
+useful paired static-analysis examples, but each alert still requires source-level review.
 
 The benchmark deliberately scans application source directories rather than migrations,
 tests, vendored files, or dependency packages. The exact commits are pinned so subsequent
