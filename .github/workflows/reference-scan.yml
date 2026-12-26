@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
-      - name: Check out SecuScan
+      - name: Check out CEDJSCAN
         uses: actions/checkout@v7.0.1
 
       - name: Set up Python
@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install SecuScan only
+      - name: Install CEDJSCAN only
         run: |
           python -m pip install --upgrade pip
           python -m pip install .
@@ -48,7 +48,7 @@ jobs:
           scan_status=$?
           set -e
           if [ "$scan_status" -gt 1 ]; then
-            echo "SecuScan failed with exit code $scan_status"
+            echo "CEDJSCAN failed with exit code $scan_status"
             exit "$scan_status"
           fi
           python - <<'PY'
@@ -68,7 +68,7 @@ jobs:
               raise SystemExit(f"PyGoat benchmark missed expected rules: {sorted(missing_rules)}")
           summary = report["summary"]
           lines = [
-              "## SecuScan — PyGoat reference scan",
+              "## CEDJSCAN — PyGoat reference scan",
               "",
               f"- Reference commit: `80c7370f068483a9d9472cfa30a9f474922888e8`",
               f"- Total findings: **{summary['total_findings']}**",
@@ -96,7 +96,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
-      - name: Check out SecuScan
+      - name: Check out CEDJSCAN
         uses: actions/checkout@v7.0.1
 
       - name: Set up Python
@@ -104,7 +104,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install SecuScan only
+      - name: Install CEDJSCAN only
         run: |
           python -m pip install --upgrade pip
           python -m pip install .
@@ -125,7 +125,7 @@ jobs:
           scan_status=$?
           set -e
           if [ "$scan_status" -gt 1 ]; then
-            echo "SecuScan failed with exit code $scan_status"
+            echo "CEDJSCAN failed with exit code $scan_status"
             exit "$scan_status"
           fi
           python - <<'PY'
@@ -144,7 +144,7 @@ jobs:
               raise SystemExit(f"Flask WebGoat benchmark missed expected rules: {sorted(missing_rules)}")
           summary = report["summary"]
           lines = [
-              "## SecuScan — Flask WebGoat reference scan",
+              "## CEDJSCAN — Flask WebGoat reference scan",
               "",
               "- Reference commit: `c481018c39e76e5758fabc27efabadc34a0d4dd6`",
               f"- Total findings: **{summary['total_findings']}**",
