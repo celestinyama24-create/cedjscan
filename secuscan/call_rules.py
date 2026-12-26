@@ -382,6 +382,7 @@ class _CallRulesMixin:
                 destination is not None
                 and not local_route_builder
                 and self._contains_request_path(destination)
+                and not self._has_safe_redirect_validation(destination)
             ):
                 self._flag(
                     node, "REDIR-001", SEV_MEDIUM,
@@ -389,6 +390,92 @@ class _CallRulesMixin:
                     "Pour une redirection relative, vérifier que scheme et netloc sont tous deux vides après parsing ; sinon, n'accepter que http/https et des hôtes explicitement autorisés avant la redirection.",
                 )
 
+
+    def _has_safe_redirect_validation(self, destination: ast.AST) -> bool:
+        """Recognize explicit, rejecting allowlist checks for a redirect destination.
+
+        This deliberately accepts only guards that stop or replace the destination
+        when validation fails. A netloc-nonempty check alone is not an allowlist.
+        """
+        function = getattr(self, "_active_function", None)
+        if function is None:
+            return False
+
+        def refers_to_destination(expression: ast.AST) -> bool:
+            if isinstance(destination, ast.Name):
+                return any(
+                    isinstance(item, ast.Name) and item.id == destination.id
+                    for item in ast.walk(expression)
+                )
+            target = ast.dump(destination, include_attributes=False)
+            return any(
+                ast.dump(item, include_attributes=False) == target
+                for item in ast.walk(expression)
+            )
+
+        def branch_rejects(statements: list[ast.stmt], destination_name: str | None) -> bool:
+            for statement in statements:
+                if isinstance(statement, (ast.Return, ast.Raise)):
+                    return True
+                if isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Call):
+                    if isinstance(statement.value.func, ast.Name) and statement.value.func.id in {"abort", "deny", "forbidden"}:
+                        return True
+                if destination_name and isinstance(statement, ast.Assign):
+                    if any(isinstance(target, ast.Name) and target.id == destination_name for target in statement.targets):
+                        return True
+            return False
+
+        destination_name = destination.id if isinstance(destination, ast.Name) else None
+        for statement in function.body:
+            if not isinstance(statement, ast.If):
+                continue
+            test_calls = [item for item in ast.walk(statement.test) if isinstance(item, ast.Call)]
+            for call in test_calls:
+                module, name = self._call_target(call.func)
+                safe_helper = (
+                    name == "url_has_allowed_host_and_scheme"
+                    and module in {"django.utils.http", None}
+                )
+                if safe_helper and refers_to_destination(call):
+                    # The helper must be used as a rejecting guard, not merely called.
+                    negated = (
+                        isinstance(statement.test, ast.UnaryOp)
+                        and isinstance(statement.test.op, ast.Not)
+                    )
+                    if negated and branch_rejects(statement.body, destination_name):
+                        return True
+
+            for comparison in (
+                item for item in ast.walk(statement.test) if isinstance(item, ast.Compare)
+            ):
+                if not refers_to_destination(comparison):
+                    continue
+                host_expression = None
+                for side in [comparison.left, *comparison.comparators]:
+                    if isinstance(side, ast.Attribute) and side.attr in {"hostname", "netloc"}:
+                        host_expression = side
+                        break
+                if host_expression is None:
+                    continue
+                other_sides = [
+                    side for side in [comparison.left, *comparison.comparators]
+                    if side is not host_expression
+                ]
+                has_allowlist = any(
+                    isinstance(side, ast.Name)
+                    and any(token in side.id.lower() for token in ("allowed", "trusted", "host"))
+                    or isinstance(side, ast.Call)
+                    and isinstance(side.func, ast.Attribute)
+                    and side.func.attr == "get_host"
+                    for side in other_sides
+                )
+                rejects = any(isinstance(op, (ast.NotIn, ast.NotEq)) for op in comparison.ops)
+                if (
+                    has_allowlist and rejects
+                    and branch_rejects(statement.body, destination_name)
+                ):
+                    return True
+        return False
 
     def _check_call_xml_cookie_command(self, node: ast.Call, func: ast.AST, module: str | None, method: str | None) -> None:
         # XXE : activation explicite des entités générales ou paramétriques SAX.
