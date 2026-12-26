@@ -1,4 +1,4 @@
-"""Tests du tableau de bord web local SecuScan."""
+"""Tests du tableau de bord web local CEDJSCAN."""
 import csv
 import io
 
