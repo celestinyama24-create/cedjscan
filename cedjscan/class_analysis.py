@@ -5,6 +5,7 @@ import ast
 
 from .taint_analysis import _sql_expression_kind
 
+
 class _ClassAnalysisMixin:
     def _compute_class_mro(self, class_name: str, bases: list[str]) -> list[str]:
         """Calcule une MRO C3 pour respecter l'ordre de résolution Python."""
