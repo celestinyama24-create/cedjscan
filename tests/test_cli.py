@@ -290,7 +290,8 @@ def test_cli_web_mode_reports_missing_optional_dependency(monkeypatch, capsys):
     original_import = builtins.__import__
 
     def blocked_import(name, *args, **kwargs):
-        if name == "secuscan.web":
+        level = kwargs.get("level", args[3] if len(args) > 3 else 0)
+        if name == "web" and level == 1:
             raise ImportError("simulated missing Flask")
         return original_import(name, *args, **kwargs)
 
