@@ -115,3 +115,29 @@ def test_does_not_flag_constant_fastapi_redirect_response(tmp_path):
         "RedirectResponse('/dashboard')\n"
     )
     assert "REDIR-001" not in _rules(tmp_path, source)
+
+
+def test_does_not_flag_django_redirect_with_allowed_host_helper(tmp_path):
+    source = (
+        "from django.shortcuts import redirect\n"
+        "from django.utils.http import url_has_allowed_host_and_scheme\n"
+        "def login(request):\n"
+        "    next_url = request.GET.get('next')\n"
+        "    if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):\n"
+        "        return redirect('home')\n"
+        "    return redirect(next_url)\n"
+    )
+    assert "REDIR-001" not in _rules(tmp_path, source)
+
+
+def test_does_not_flag_redirect_with_explicit_hostname_allowlist(tmp_path):
+    source = (
+        "from flask import request, redirect\n"
+        "from urllib.parse import urlsplit\n"
+        "def login():\n"
+        "    next_url = request.args.get('next')\n"
+        "    if urlsplit(next_url).hostname not in ALLOWED_HOSTS:\n"
+        "        return redirect('/home')\n"
+        "    return redirect(next_url)\n"
+    )
+    assert "REDIR-001" not in _rules(tmp_path, source)
