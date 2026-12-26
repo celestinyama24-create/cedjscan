@@ -1,5 +1,6 @@
 """Tests for the extracted rule-family modules."""
 from cedjscan import (
+    assignment_analysis,
     class_analysis,
     control_flow_analysis,
     config_rules,
@@ -49,3 +50,7 @@ def test_scanner_composes_import_analysis_mixin():
 
 def test_scanner_composes_control_flow_analysis_mixin():
     assert issubclass(scanner._Visitor, control_flow_analysis._ControlFlowAnalysisMixin)
+
+
+def test_scanner_composes_assignment_analysis_mixin():
+    assert issubclass(scanner._Visitor, assignment_analysis._AssignmentAnalysisMixin)
