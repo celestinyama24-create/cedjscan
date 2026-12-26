@@ -1,4 +1,4 @@
-"""Interface en ligne de commande de SecuScan."""
+"""Interface en ligne de commande de CEDJSCAN."""
 from __future__ import annotations
 
 import argparse
@@ -70,7 +70,7 @@ def _print_history(history_dir: Path, language: str = "en") -> None:
 
 def _main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="secuscan",
+        prog="cedjscan",
         description="Analyseur statique de sécurité pour applications web Python (Django / Flask).",
     )
     parser.add_argument("path", nargs="?", help="Fichier ou répertoire à analyser")
@@ -141,7 +141,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
             run_web_server(args.history_dir, port=args.port)
         except ImportError:
             print(
-                'Tableau de bord indisponible. Installez SecuScan avec : pip install -e ".[web]"',
+                'Tableau de bord indisponible. Installez CEDJSCAN avec : pip install -e ".[web]"',
                 file=sys.stderr,
             )
             return EXIT_ERROR
@@ -289,7 +289,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
             pdf_path = export_pdf(payload, args.pdf)
         except ImportError:
             print(
-                'Export PDF indisponible. Installez SecuScan avec : pip install -e ".[pdf]"',
+                'Export PDF indisponible. Installez CEDJSCAN avec : pip install -e ".[pdf]"',
                 file=sys.stderr,
             )
             return EXIT_ERROR

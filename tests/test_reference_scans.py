@@ -16,7 +16,7 @@ def _assert_no_findings(result, label: str) -> None:
 
 def test_secuscan_scans_its_own_package_without_security_findings():
     package = Path(__file__).parents[1] / "secuscan"
-    _assert_no_findings(scan_directory(package), "SecuScan package")
+    _assert_no_findings(scan_directory(package), "CEDJSCAN package")
 
 
 def test_clean_flask_example_has_no_security_findings():

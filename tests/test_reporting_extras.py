@@ -25,7 +25,7 @@ def test_sarif_structure():
     sarif = build_sarif(payload)
     assert sarif["version"] == "2.1.0"
     run = sarif["runs"][0]
-    assert run["tool"]["driver"]["name"] == "SecuScan"
+    assert run["tool"]["driver"]["name"] == "CEDJSCAN"
     assert {rule["id"] for rule in run["tool"]["driver"]["rules"]} == {"SQLI-002", "TLS-001"}
     levels = {r["ruleId"]: r["level"] for r in run["results"]}
     assert levels["SQLI-002"] == "error"
@@ -129,7 +129,7 @@ def test_baseline_rejects_non_secuscan_report(tmp_path: Path):
         encoding="utf-8",
     )
     import pytest
-    with pytest.raises(ValueError, match="rapport JSON SecuScan"):
+    with pytest.raises(ValueError, match="rapport JSON CEDJSCAN"):
         load_baseline(baseline_file)
 
 
@@ -141,7 +141,7 @@ def test_baseline_rejects_malformed_findings_entries(tmp_path: Path):
         encoding="utf-8",
     )
     import pytest
-    with pytest.raises(ValueError, match="rapport JSON SecuScan"):
+    with pytest.raises(ValueError, match="rapport JSON CEDJSCAN"):
         load_baseline(baseline_file)
 
 def test_sarif_rule_indexes_match_deduplicated_driver_rules():

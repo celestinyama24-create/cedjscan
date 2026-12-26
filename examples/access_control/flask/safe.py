@@ -1,4 +1,4 @@
-"""Intentionally safe Flask-style examples for the SecuScan benchmark."""
+"""Intentionally safe Flask-style examples for the CEDJSCAN benchmark."""
 from flask import jsonify, request
 from flask_login import current_user, login_required
 

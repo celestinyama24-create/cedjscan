@@ -1,4 +1,4 @@
-"""Moteur d'analyse statique SecuScan basé sur l'AST Python."""
+"""Moteur d'analyse statique CEDJSCAN basé sur l'AST Python."""
 from __future__ import annotations
 
 import ast

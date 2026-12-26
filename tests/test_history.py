@@ -151,7 +151,7 @@ def test_load_history_rejects_malformed_report_structure(tmp_path, summary, find
     }
     (tmp_path / "malformed.json").write_text(json.dumps(report), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="rapport SecuScan valide"):
+    with pytest.raises(ValueError, match="rapport CEDJSCAN valide"):
         load_history("malformed", tmp_path)
 
 
@@ -172,7 +172,7 @@ def test_load_history_rejects_malformed_finding_fields(tmp_path, finding):
         json.dumps(report), encoding="utf-8"
     )
 
-    with pytest.raises(ValueError, match="rapport SecuScan valide"):
+    with pytest.raises(ValueError, match="rapport CEDJSCAN valide"):
         load_history("malformed-finding", tmp_path)
 
 
@@ -201,7 +201,7 @@ def test_load_history_rejects_summary_total_that_does_not_match_findings(tmp_pat
     report["summary"]["total_findings"] = 1
     (tmp_path / "inconsistent-total.json").write_text(json.dumps(report), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="rapport SecuScan valide"):
+    with pytest.raises(ValueError, match="rapport CEDJSCAN valide"):
         load_history("inconsistent-total", tmp_path)
 
 
@@ -210,7 +210,7 @@ def test_load_history_rejects_severity_counts_that_do_not_match_findings(tmp_pat
     report["summary"]["by_severity"]["critique"] = 0
     (tmp_path / "inconsistent-severity.json").write_text(json.dumps(report), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="rapport SecuScan valide"):
+    with pytest.raises(ValueError, match="rapport CEDJSCAN valide"):
         load_history("inconsistent-severity", tmp_path)
 
 
@@ -219,7 +219,7 @@ def test_load_history_rejects_risk_level_that_does_not_match_findings(tmp_path):
     report["summary"]["risk_level"] = "haute"
     (tmp_path / "inconsistent-risk.json").write_text(json.dumps(report), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="rapport SecuScan valide"):
+    with pytest.raises(ValueError, match="rapport CEDJSCAN valide"):
         load_history("inconsistent-risk", tmp_path)
 
 
@@ -228,7 +228,7 @@ def test_load_history_rejects_zero_line_numbers(tmp_path):
     report["findings"][0]["line"] = 0
     (tmp_path / "zero-line.json").write_text(json.dumps(report), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="rapport SecuScan valide"):
+    with pytest.raises(ValueError, match="rapport CEDJSCAN valide"):
         load_history("zero-line", tmp_path)
 
 def test_load_history_rejects_non_string_severity_without_crashing(tmp_path):
@@ -236,5 +236,5 @@ def test_load_history_rejects_non_string_severity_without_crashing(tmp_path):
     report["findings"][0]["severity"] = ["critique"]
     (tmp_path / "bad-severity.json").write_text(json.dumps(report), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="rapport SecuScan valide"):
+    with pytest.raises(ValueError, match="rapport CEDJSCAN valide"):
         load_history("bad-severity", tmp_path)

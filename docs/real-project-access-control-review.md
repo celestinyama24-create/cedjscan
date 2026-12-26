@@ -27,7 +27,7 @@ automatically an IDOR either: the intended visibility policy matters.
 | `GET /messages` | Queries through `current_user.messages_received` | The relationship scopes the query to the current user; this is a positive owner-scoped pattern. |
 | `POST /follow/<username>` and `/unfollow/<username>` | Requires login, rejects following/unfollowing oneself, and changes the current user's relationship | The mutation is performed through `current_user`; the selected target is not the object being modified. |
 
-## What this says about SecuScan
+## What this says about CEDJSCAN
 
 The pinned public-project benchmark previously reported command-injection and
 redirect-validation candidates in this project, but no `IDOR-001` candidate.

@@ -1,4 +1,4 @@
-"""Tests for SecuScan language catalog and localized findings."""
+"""Tests for CEDJSCAN language catalog and localized findings."""
 
 from secuscan.i18n import normalize_language, translate
 from secuscan.report import build_report
@@ -19,8 +19,8 @@ def test_unknown_language_falls_back_to_english():
 
 
 def test_french_and_english_catalogs_are_distinct():
-    assert translate("report.title", "fr") == "SecuScan — Rapport de sécurité"
-    assert translate("report.title", "en") == "SecuScan — Security Report"
+    assert translate("report.title", "fr") == "CEDJSCAN — Rapport de sécurité"
+    assert translate("report.title", "en") == "CEDJSCAN — Security Report"
 
 
 def test_formatting_and_missing_key_fallback():

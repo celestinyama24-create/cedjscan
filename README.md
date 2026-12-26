@@ -1,4 +1,4 @@
-# SecuScan
+# CEDJSCAN
 
 Analyseur statique de sécurité (SAST) pour les applications web **Python / Django / Flask**.
 Il lit votre code source sans l'exécuter et signale les failles courantes, avec sévérité, ligne et correctif recommandé.
@@ -14,7 +14,7 @@ Le tableau de bord local est disponible en anglais par défaut, en français, en
 
 Les pages de détail conservent la langue du rapport enregistré par défaut, mais le paramètre `?lang=en`, `?lang=fr`, `?lang=es` ou `?lang=de` permet de la remplacer. L'historique est paginé par 20 analyses par page ; la recherche par cible et le filtre de risque s'appliquent à tout l'historique et restent conservés lors du changement de page. Une visualisation présente aussi le nombre de constats des 10 dernières analyses, de la plus ancienne à la plus récente ; elle montre une évolution des volumes, pas un score de sécurité. Le tableau de bord reste en lecture seule et écoute uniquement sur `127.0.0.1`.
 
-## Ce que SecuScan détecte
+## Ce que CEDJSCAN détecte
 
 | Règle | Sévérité | Faille |
 |---|---|---|
@@ -72,13 +72,13 @@ pip install -e ".[web]"       # tableau de bord local
 
 ## Langue de l'interface et des rapports
 
-SecuScan prend en charge l'anglais (`en`), français (`fr`), espagnol (`es`) et allemand (`de`). L'anglais est la langue par défaut. Choisissez la langue pour une analyse :
+CEDJSCAN prend en charge l'anglais (`en`), français (`fr`), espagnol (`es`) et allemand (`de`). L'anglais est la langue par défaut. Choisissez la langue pour une analyse :
 
 ```bash
-secuscan ./mon-projet --language en
-secuscan ./mon-projet --language fr
-secuscan ./mon-projet --language es
-secuscan ./mon-projet --language de
+cedjscan ./mon-projet --language en
+cedjscan ./mon-projet --language fr
+cedjscan ./mon-projet --language es
+cedjscan ./mon-projet --language de
 ```
 
 L'option courte `--lang` est également disponible. La variable d'environnement `SECU_SCAN_LANG` permet de définir la langue par défaut pour la session. Les codes de langue régionaux comme `fr_FR`, `fr-CA`, `es_ES` et `de-DE` sont normalisés.
@@ -89,10 +89,10 @@ Les identifiants de règles (par exemple `SQLI-001`) et les valeurs de gravité 
 Les commandes d'historique respectent aussi `--language` / `--lang` :
 
 ```bash
-secuscan --history --language en
-secuscan --history --language fr
-secuscan --history --language es
-secuscan --history --language de
+cedjscan --history --language en
+cedjscan --history --language fr
+cedjscan --history --language es
+cedjscan --history --language de
 ```
 
 Les messages de sauvegarde et les erreurs de consultation de l'historique suivent la même langue.
@@ -129,24 +129,24 @@ production ; les besoins du développement local peuvent différer.
 
 ```bash
 # Analyser le code source
-secuscan ./mon-projet
+cedjscan ./mon-projet
 
 # Analyser le code et les dépendances déclarées
-secuscan ./mon-projet --dependencies
+cedjscan ./mon-projet --dependencies
 
 # Générer les rapports JSON et PDF
-secuscan ./mon-projet --json --pdf rapport.pdf
+cedjscan ./mon-projet --json --pdf rapport.pdf
 
 # Faire échouer la commande dès une faille de sévérité moyenne
-secuscan ./mon-projet --dependencies --fail-on moyenne
+cedjscan ./mon-projet --dependencies --fail-on moyenne
 ```
 
-SecuScan recherche récursivement les fichiers `requirements*.txt` et les audite avec `pip-audit`. Il prend également en charge les fichiers de verrouillage standard PEP 751 (`pylock.*.toml`) via le mode `pip-audit --locked`.
-L'audit interroge les bases publiques de vulnérabilités et nécessite une connexion Internet. Les dépendances du projet analysé ne sont pas installées ni exécutées par SecuScan.
+CEDJSCAN recherche récursivement les fichiers `requirements*.txt` et les audite avec `pip-audit`. Il prend également en charge les fichiers de verrouillage standard PEP 751 (`pylock.*.toml`) via le mode `pip-audit --locked`.
+L'audit interroge les bases publiques de vulnérabilités et nécessite une connexion Internet. Les dépendances du projet analysé ne sont pas installées ni exécutées par CEDJSCAN.
 
 Les fichiers `poetry.lock`, `Pipfile.lock` (Pipenv) et `uv.lock` ne sont pas lus directement par `pip-audit` et ne sont donc pas annoncés comme pris en charge. Pour ces gestionnaires, exportez les dépendances vers un fichier compatible `requirements.txt` avant l'audit.
 
-La sortie JSON produit un rapport versionné contenant la cible, la date UTC de génération, le nombre total de constats, leur répartition par sévérité, le niveau de risque le plus élevé observé et le détail des constats avec leurs correctifs. Le niveau de risque reprend la sévérité la plus élevée trouvée ; SecuScan ne calcule pas de score numérique arbitraire. Le contrat du rapport 1.2 est décrit dans `docs/report-format.md` et formalisé par `schemas/report-1.2.schema.json`.
+La sortie JSON produit un rapport versionné contenant la cible, la date UTC de génération, le nombre total de constats, leur répartition par sévérité, le niveau de risque le plus élevé observé et le détail des constats avec leurs correctifs. Le niveau de risque reprend la sévérité la plus élevée trouvée ; CEDJSCAN ne calcule pas de score numérique arbitraire. Le contrat du rapport 1.2 est décrit dans `docs/report-format.md` et formalisé par `schemas/report-1.2.schema.json`.
 
 Codes de sortie : `0` = aucun constat au-dessus du seuil, `1` = constats détectés, `2` = erreur d'audit.
 
@@ -157,10 +157,10 @@ Codes de sortie : `0` = aucun constat au-dessus du seuil, `1` = constats détect
 Enregistrez le rapport d'un premier scan, puis comparez les scans suivants à cette référence :
 
 ```bash
-secuscan ./mon-projet --json --no-history > baseline.json
+cedjscan ./mon-projet --json --no-history > baseline.json
 
 # Scans suivants : seuls les NOUVEAUX constats sont signalés
-secuscan ./mon-projet --baseline baseline.json
+cedjscan ./mon-projet --baseline baseline.json
 ```
 
 Avec une ligne de base :
@@ -173,7 +173,7 @@ Avec une ligne de base :
 ### Export SARIF (`--sarif`)
 
 ```bash
-secuscan ./mon-projet --sarif rapport.sarif
+cedjscan ./mon-projet --sarif rapport.sarif
 ```
 
 Le format SARIF 2.1.0 est celui de GitHub Code Scanning : il suffit de l'envoyer avec `github/codeql-action/upload-sarif` pour voir les constats dans l'onglet **Security** du dépôt et dans les pull requests.
@@ -181,7 +181,7 @@ Le format SARIF 2.1.0 est celui de GitHub Code Scanning : il suffit de l'envoyer
 ### Rapport client (`--client`, `--engagement`)
 
 ```bash
-secuscan ./mon-projet --client "ACME SARL" --engagement "AUD-2026-001" --pdf rapport-acme.pdf
+cedjscan ./mon-projet --client "ACME SARL" --engagement "AUD-2026-001" --pdf rapport-acme.pdf
 ```
 
 Les métadonnées client et référence de mission sont inscrites dans le rapport JSON (`engagement`) et conservées dans l'historique : chaque analyse enregistrée reste rattachable à une mission.
@@ -192,13 +192,13 @@ Installez l'option web puis démarrez le tableau de bord :
 
 ```bash
 pip install -e ".[web]"
-secuscan --web
+cedjscan --web
 ```
 
 Ouvrez ensuite **http://127.0.0.1:5000** dans votre navigateur. Pour choisir un autre port :
 
 ```bash
-secuscan --web --port 5050
+cedjscan --web --port 5050
 ```
 
 Le tableau de bord affiche les 20 dernières analyses de l'historique local, leur niveau de risque, le nombre de constats et le détail des vulnérabilités. Dans l'historique, utilisez la recherche pour retrouver une cible par son chemin et le filtre de risque pour isoler les analyses critiques, élevées, moyennes, faibles ou informatives ; les deux filtres peuvent être combinés et réinitialisés. Les commandes de filtrage sont disponibles en anglais, français, espagnol et allemand. Il est volontairement en lecture seule et écoute uniquement sur `127.0.0.1` : il n'expose pas le tableau de bord au réseau local ou à Internet. Il ne lance pas d'analyse depuis le navigateur.
@@ -209,16 +209,16 @@ Chaque analyse est automatiquement enregistrée au format JSON dans `~/.secuscan
 
 ```bash
 # Afficher les analyses enregistrées
-secuscan --history
+cedjscan --history
 
 # Afficher le rapport JSON d'une analyse précise
-secuscan --show-history IDENTIFIANT
+cedjscan --show-history IDENTIFIANT
 
 # Choisir un autre répertoire pour l'historique
-secuscan ./mon-projet --history-dir ./mes-rapports
+cedjscan ./mon-projet --history-dir ./mes-rapports
 
 # Désactiver l'enregistrement pour une analyse
-secuscan ./mon-projet --no-history
+cedjscan ./mon-projet --no-history
 ```
 
 L'identifiant de chaque analyse est affiché après le scan. L'historique conserve le rapport structuré, la cible, la date, le niveau de risque et les constats. Les fichiers JSON peuvent être archivés ou exploités par d'autres outils.
@@ -251,4 +251,9 @@ Le workflow télécharge uniquement les sources, n'installe pas les dépendances
 
 ## Licence
 
-SecuScan est un logiciel propriétaire. **Tous droits réservés.** Aucune autorisation de copier, modifier, redistribuer ou exploiter le logiciel, notamment à des fins commerciales, n'est accordée sans autorisation écrite préalable du titulaire des droits. Consultez le fichier `LICENSE` à la racine du dépôt.
+CEDJSCAN est un logiciel propriétaire. **Tous droits réservés.** Aucune autorisation de copier, modifier, redistribuer ou exploiter le logiciel, notamment à des fins commerciales, n'est accordée sans autorisation écrite préalable du titulaire des droits. Consultez le fichier `LICENSE` à la racine du dépôt.
+
+
+## Identifiants techniques et compatibilité
+
+Le nom commercial est **CEDJSCAN**. La commande recommandée est `cedjscan` ; l'ancienne commande `secuscan` reste disponible comme alias de compatibilité. Le namespace Python `secuscan` et le dossier d'historique `~/.secuscan` sont conservés dans cette version afin de ne pas casser les intégrations existantes ni les rapports déjà enregistrés.

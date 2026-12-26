@@ -1,4 +1,4 @@
-"""Tests de l'interface en ligne de commande SecuScan."""
+"""Tests de l'interface en ligne de commande CEDJSCAN."""
 
 import json
 
@@ -11,7 +11,7 @@ def test_cli_returns_zero_when_no_finding(tmp_path, capsys):
 
     assert main([str(source), "--no-history", "--language", "fr"]) == 0
     output = capsys.readouterr().out
-    assert "Aucun constat détecté par les règles actuelles de SecuScan." in output
+    assert "Aucun constat détecté par les règles actuelles de CEDJSCAN." in output
     assert "Aucune faille connue détectée" not in output
 
 
@@ -85,7 +85,7 @@ def test_cli_saves_and_lists_history(tmp_path, capsys):
 
     assert main(["--history", "--history-dir", str(history_dir), "--language", "fr"]) == 0
     listing = capsys.readouterr().out
-    assert "Historique SecuScan" in listing
+    assert "Historique CEDJSCAN" in listing
     assert "clean.py" in listing
 
 
@@ -102,7 +102,7 @@ def test_cli_history_english_output_and_empty_history(tmp_path, capsys):
     capsys.readouterr()
     assert main(["--history", "--history-dir", str(history_dir), "--language", "en"]) == 0
     listing = capsys.readouterr().out
-    assert "SecuScan history" in listing
+    assert "CEDJSCAN history" in listing
     assert "Directory:" in listing
     assert "Target:" in listing
     assert "finding(s)" in listing

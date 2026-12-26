@@ -1,4 +1,4 @@
-"""Internationalization primitives and finding translations for SecuScan."""
+"""Internationalization primitives and finding translations for CEDJSCAN."""
 from __future__ import annotations
 
 import re
@@ -9,11 +9,11 @@ SUPPORTED_LANGUAGES = ("en", "fr")
 
 CATALOGS: dict[str, dict[str, str]] = {
     "en": {
-        "cli.no_findings": "No findings detected by the current SecuScan rules.",
+        "cli.no_findings": "No findings detected by the current CEDJSCAN rules.",
         "cli.fix": "Recommended fix",
         "cli.total": "Total: {count} finding(s) — {summary}",
         "cli.history_empty": "No scans recorded in: {directory}",
-        "cli.history_title": "SecuScan history — {count} scan(s)",
+        "cli.history_title": "CEDJSCAN history — {count} scan(s)",
         "cli.finding_count": "{count} finding(s)",
         "cli.history_directory": "Directory: {directory}",
         "cli.history_target": "Target: {target}",
@@ -27,10 +27,10 @@ CATALOGS: dict[str, dict[str, str]] = {
         "cli.dependencies_no_files": "WARNING: No supported dependency files were found; dependency auditing was not performed.",
         "cli.dependencies_unavailable": "WARNING: pip-audit is not installed; dependencies were NOT audited. Install it with pip install '.[security]' and rerun with --dependencies.",
         "cli.dependencies_error": "Dependency audit error: {error}",
-        "report.title": "SecuScan — Security Report",
+        "report.title": "CEDJSCAN — Security Report",
         "report.subtitle": "Static analysis report • Generated: {date}",
         "report.target": "Target",
-        "report.version": "SecuScan version",
+        "report.version": "CEDJSCAN version",
         "report.schema_version": "Report schema version",
         "report.client": "Client",
         "report.engagement": "Engagement reference",
@@ -79,8 +79,8 @@ CATALOGS: dict[str, dict[str, str]] = {
         "web.col_report": "Report",
         "web.view": "View →",
         "web.no_scans": "No scans recorded",
-        "web.first_scan": "Run your first scan with the SecuScan command. Its report will appear here.",
-        "web.footer": "SecuScan · Reports remain on this computer.",
+        "web.first_scan": "Run your first scan with the CEDJSCAN command. Its report will appear here.",
+        "web.footer": "CEDJSCAN · Reports remain on this computer.",
         "web.language": "Language",
         "web.search": "Search target",
         "web.search_placeholder": "Enter a project path…",
@@ -103,11 +103,11 @@ CATALOGS: dict[str, dict[str, str]] = {
         "web.risk.info": "info",
     },
     "fr": {
-        "cli.no_findings": "Aucun constat détecté par les règles actuelles de SecuScan.",
+        "cli.no_findings": "Aucun constat détecté par les règles actuelles de CEDJSCAN.",
         "cli.fix": "Correctif recommandé",
         "cli.total": "Total : {count} constat(s) — {summary}",
         "cli.history_empty": "Aucune analyse enregistrée dans : {directory}",
-        "cli.history_title": "Historique SecuScan — {count} analyse(s)",
+        "cli.history_title": "Historique CEDJSCAN — {count} analyse(s)",
         "cli.finding_count": "{count} constat(s)",
         "cli.history_directory": "Répertoire : {directory}",
         "cli.history_target": "Cible : {target}",
@@ -121,10 +121,10 @@ CATALOGS: dict[str, dict[str, str]] = {
         "cli.dependencies_no_files": "AVERTISSEMENT : aucun fichier de dépendances pris en charge n'a été trouvé ; l'audit des dépendances n'a pas été effectué.",
         "cli.dependencies_unavailable": "AVERTISSEMENT : pip-audit n'est pas installé ; les dépendances n'ont PAS été auditées. Installez-le avec pip install '.[security]' puis relancez avec --dependencies.",
         "cli.dependencies_error": "Erreur d'audit des dépendances : {error}",
-        "report.title": "SecuScan — Rapport de sécurité",
+        "report.title": "CEDJSCAN — Rapport de sécurité",
         "report.subtitle": "Rapport d'analyse statique • Généré le : {date}",
         "report.target": "Cible",
-        "report.version": "Version de SecuScan",
+        "report.version": "Version de CEDJSCAN",
         "report.schema_version": "Version du format",
         "report.client": "Client",
         "report.engagement": "Référence de mission",
@@ -173,8 +173,8 @@ CATALOGS: dict[str, dict[str, str]] = {
         "web.col_report": "Rapport",
         "web.view": "Consulter →",
         "web.no_scans": "Aucune analyse enregistrée",
-        "web.first_scan": "Lancez votre première analyse avec la commande SecuScan. Son rapport apparaîtra ici.",
-        "web.footer": "SecuScan · Les rapports restent sur cet ordinateur.",
+        "web.first_scan": "Lancez votre première analyse avec la commande CEDJSCAN. Son rapport apparaîtra ici.",
+        "web.footer": "CEDJSCAN · Les rapports restent sur cet ordinateur.",
         "web.language": "Langue",
         "web.search": "Rechercher une cible",
         "web.search_placeholder": "Saisir un chemin de projet…",
