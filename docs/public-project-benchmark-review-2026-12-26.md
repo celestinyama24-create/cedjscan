@@ -30,13 +30,45 @@ The same source also has a direct chained lookup in `get_user` (`return db.get_o
 
 The two scanned Django directories produced zero findings. This is only the observed result for those source paths and pinned commit. It does not prove that the complete project, its deployment, dependencies, configuration, or unscanned code are secure.
 
+## FastAPI OWASP Security Lab — second source-level pass
+
+The benchmark pins `gabryelvs/owasp-security-lab` at commit `20cbeab3e0f80bec66f11f843350bc77369a482b`. I inspected the exact source files for all four `IDOR-001` candidates and both `SSRF-001` candidates, rather than relying only on rule names or filenames.
+
+| Candidate | Source evidence | Manual classification |
+|---|---|---|
+| `IDOR-001` A01 `vulnerable.py` | `GET /notes/{note_id}` selects a note by ID and returns it without comparing `owner_id` with the caller. | **Strong positive.** The route's object lookup is not owner-scoped and the code comment explicitly identifies the missing ownership check. |
+| `IDOR-001` A01 `secure.py` | It compares `row["owner_id"]` with `x_user_id`, but `x_user_id` is read directly from a caller-supplied `X-User-Id` header; this module shows no trusted authentication binding for that value. | **Still a positive candidate.** The apparent guard trusts an identity asserted by the caller. The filename/comment saying “secure” is not evidence of a trusted principal. |
+| `IDOR-001` A02 `vulnerable.py` | The endpoint performs `SELECT * FROM users` and serializes the entire row, including `password_plain`, `password_md5`, and `password_bcrypt`. | **Confirmed sensitive-response exposure in this deliberately vulnerable fixture; not merely an IDOR.** The current rule reports an unscoped lookup, but there is no dedicated response-field exposure rule for these returned credential fields. |
+| `IDOR-001` A02 `secure.py` | The query selects only `id`, `username`, and `is_admin`; the response serializes only those fields. No password field is selected or returned. | **Likely benign for credential exposure; IDOR policy unresolved.** The route has no visible authentication/ownership check, but the lab does not establish whether these profile fields are intended to be public. Do not count this as a proven false positive until that policy is documented. |
+| `SSRF-001` A10 `vulnerable.py` | The request-body field `req.url` is passed directly to `httpx.get()`. | **Strong positive.** User-controlled URL reaches an outbound HTTP request without a visible destination policy. |
+| `SSRF-001` A10 `secure.py` | `_is_public_http_url()` checks scheme and resolves the hostname with `socket.gethostbyname()`, but the later `httpx.get(req.url)` resolves the hostname again independently. | **Security candidate retained.** Validation and connection are not pinned to the same resolved address, leaving a DNS-rebinding / time-of-check-to-time-of-use gap. A controlled runtime test is still needed to prove exploitability in this environment. |
+
+### Revised interpretation
+
+The A01 “secure” counterpart is not a valid negative control for trusted authorization: a caller can choose the value of the header used as the supposed identity. It should remain a positive candidate, and the fixture should not be used to claim that a trusted owner guard is being suppressed incorrectly.
+
+The A02 pair exposes a separate weakness in the current benchmark's labels. The vulnerable route clearly returns credential material; the paired route returns only profile fields. The IDOR rule flags both because both use an identifier to retrieve a row without an owner scope. That is a useful conservative candidate signal, but it is not a precise classification of sensitive response exposure. The secure route is unresolved for access-control policy and is a likely false positive only if the project intends unauthenticated public profiles.
+
+For SSRF, the so-called secure route performs a DNS preflight but does not bind the checked address to the subsequent HTTP connection. Static review supports retaining the alert; runtime validation is needed before describing a demonstrated exploit.
+
+### What this review does and does not measure
+
+- The source review supports **three strong positive patterns** among these six candidates: A01 vulnerable IDOR, A02 vulnerable credential exposure, and A10 vulnerable SSRF. A01's nominally secure counterpart also remains a positive candidate because its identity header is caller-controlled.
+- The A02 secure counterpart is **policy-dependent and likely benign for the returned data**, but is not counted as a proven false positive.
+- The A10 secure counterpart remains a **plausible SSRF weakness** due to independent DNS resolution, pending runtime validation.
+- These classifications are qualitative source-review labels for one pinned educational project. They are not a statistically meaningful precision/recall estimate and must not be generalized to production applications.
+- The current IDOR rule's report on A02 vulnerable does not replace a dedicated sensitive-response rule. That rule family remains a documented coverage gap.
+
 ## Follow-up validation
 
 1. Preserve the two social-graph IDOR candidates as review items until the expected visibility policy is confirmed.
 2. Add regression coverage proving that an authentication decorator alone does not suppress an object-level authorization candidate.
 3. Expand AST coverage for direct chained ORM lookups only with paired private-resource and intentionally public-resource fixtures, to avoid increasing false positives blindly.
-4. Continue reviewing every candidate against source context; do not convert static findings into confirmed vulnerabilities without a reproducer or independent verification.
+4. Treat caller-controlled identity headers as untrusted, even when used in an apparent owner comparison.
+5. Add a separate sensitive-response exposure design only after defining paired fixtures for credential-bearing and explicitly safe projections.
+6. Runtime-test the DNS-rebinding behavior of the SSRF preflight/connection split in an isolated lab before making an exploitability claim.
+7. Continue reviewing every candidate against source context; do not convert static findings into confirmed vulnerabilities without a reproducer or independent verification.
 
 ## Conclusion
 
-The current benchmark is useful for regression and manual triage. It has one strong command-injection pattern, one redirect candidate, two likely intentional but policy-dependent social-graph candidates, and a documented direct-chained-lookup coverage gap. It does not establish a false-positive rate, a false-negative rate, or complete IDOR coverage.
+The current benchmark is useful for regression and manual triage. It has one strong command-injection pattern, one redirect candidate, two policy-dependent Flask social-graph candidates, and a documented direct-chained-lookup coverage gap. The FastAPI second pass identifies three strong positive patterns in the six reviewed IDOR/SSRF candidates, one additional positive candidate hidden behind a misleading “secure” label, one likely benign but policy-unresolved IDOR alert, and one SSRF candidate requiring runtime validation. The benchmark still does not establish a production false-positive rate, a false-negative rate, or complete IDOR/SSRF coverage.
