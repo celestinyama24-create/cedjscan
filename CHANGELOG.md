@@ -3,6 +3,7 @@
 Toutes les modifications notables de CEDJSCAN sont consignées ici.
 
 ## [Unreleased]
+- Extraction des modèles de résultats `Finding` et `ScanResult` dans `result_models.py` ; `scanner.py` conserve leur réexport pour préserver les imports historiques.
 - Extension de `function_analysis.py` : orchestration des imports, détection des modèles Pydantic et résumés des paramètres/retours des fonctions.
 - Validation : 688 tests réussis sur Python 3.10–3.14, couverture 95,05 % (2 840 / 2 988 instructions), corpus labellisé, scans propres et benchmark contrôle d'accès réussis.
 - Extraction du suivi des affectations, des alias d'objets, des états de taint et des conteneurs SQL dans `assignment_analysis.py`.
