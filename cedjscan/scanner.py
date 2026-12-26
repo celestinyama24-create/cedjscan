@@ -86,15 +86,6 @@ class _Visitor(_VisitorSupportMixin, _SettingsRulesMixin, _UploadRulesMixin, _Im
     def _flag(self, node: ast.AST, rule: str, severity: str, message: str, fix: str) -> None:
         self.result.add(self.filename, getattr(node, "lineno", 0), rule, severity, message, fix)
 
-    def visit_Call(self, node: ast.Call) -> None:  # noqa: N802
-        func = node.func
-        module, method = self._call_target(func)
-        self._analyze_instance_method(node)
-        self._check_call_crypto_archive(node, func, module, method)
-        self._check_call_data_flow_network(node, func, module, method)
-        self._check_call_xml_cookie_command(node, func, module, method)
-        self._check_call_output_deserialization(node, func, module, method)
-        self.generic_visit(node)
 
 def scan_python_file(
     path: Path,
