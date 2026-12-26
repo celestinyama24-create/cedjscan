@@ -1,4 +1,4 @@
-"""Tests du contrat versionné des rapports JSON SecuScan."""
+"""Tests du contrat versionné des rapports JSON CEDJSCAN."""
 import json
 from pathlib import Path
 
