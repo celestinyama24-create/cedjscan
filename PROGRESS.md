@@ -3,6 +3,7 @@
 Dernière mise à jour : 2026-12-27
 
 ## Fait
+- PR #222 fusionnée : correction des chemins SHA-256 dans l'archive de release. Workflow manuel `Release artifacts` validé sur `main` (run #2, commit `d70bd66cff16585fd1e63ee8d096eb06aa4d21b8`) : construction wheel/sdist, installation isolée et téléversement réussis ; archive téléchargée et `sha256sum -c SHA256SUMS.txt` confirme les deux distributions (`OK`). Aucune publication publique.
 - Extension IDOR-001 des alias ORM locaux validée par PR #221 : suivi conservateur de requêtes `filter_by`/`filter` réparties sur plusieurs variables, avec filtres propriétaires authentifiés préservés. CI verte sur Python 3.10–3.14 : 715 tests réussis, couverture 95,33 % sur Python 3.12, corpus synthétique 100 % précision/rappel sur les cas étiquetés, 46 tests de contrôle d'accès réussis et scans Flask/Django propres.
 - PR #219 fusionnée (commit `4072042aaefad5e549ad5404da93969370f9e4b2`) : SEC-001 détecte désormais les valeurs littérales de secours via `os.getenv`, `os.environ.get` et `or`. CI verte sur Python 3.10–3.14 : 705 tests réussis, couverture 95,12 % sur Python 3.12, corpus labellisé à 100 % de précision/rappel sur ses cas synthétiques, scans propres et benchmark contrôle d'accès réussi.
 - PR #218 fusionnée : revue source Flask Microblog documentée ; CI verte sur Python 3.10–3.14, construction des distributions, corpus labellisé, scans Flask/Django propres et benchmark de contrôle d'accès réussis.
@@ -29,12 +30,11 @@ Dernière mise à jour : 2026-12-27
 - Validation des extractions `path_analysis.py`, `import_analysis.py`, `control_flow_analysis.py`, `assignment_analysis.py`, `function_analysis.py`, `class_analysis.py` et `taint_analysis.py` : seuil de couverture de 95 % maintenu ; détails historiques conservés dans le changelog.
 
 ## En cours
-- Le workflow de release peut être lancé manuellement ou sur tag `v*` ; la validation manuelle du workflow lui-même (installation réelle du wheel dans un environnement propre et génération des artefacts) reste à déclencher depuis GitHub Actions.
 - La revue manuelle source de projets publics progresse, mais la précision globale sur applications réelles reste à mesurer ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 - Les candidats de redirection Flask et SSRF DNS rebinding nécessitent des tests runtime isolés avant toute conclusion d'exploitabilité.
 
 ## Reste à faire
-- Tester le workflow de release avec un tag de préversion contrôlé, sans publication publique.
+- Tester le workflow de release avec un tag de préversion contrôlé, sans publication publique ; le lancement manuel est validé, mais le parcours de déclenchement par tag reste à tester.
 - Étendre les mesures de précision sur des applications réelles avec revue manuelle des constats.
 - Établir les conditions écrites de licence commerciale, de support, de mises à jour et de responsabilité avant toute remise à un client.
 - Préparer une première livraison client après validation technique, documentaire et contractuelle.
