@@ -3,6 +3,8 @@
 Dernière mise à jour : 2026-12-27
 
 ## Fait
+- Validation runtime SSRF documentée : dans un laboratoire local isolé, le contrôle DNS a reçu `8.8.8.8`, puis HTTPX a résolu indépendamment le même hôte vers `127.0.0.1` et atteint uniquement un serveur éphémère de loopback (HTTP 200). Le décalage DNS est reproduit pour le motif exact de `gabryelvs/owasp-security-lab` ; aucune cible externe n'a été contactée.
+- Tentative de validation navigateur REDIR-001 documentée : Chromium a bloqué la navigation locale avec `net::ERR_BLOCKED_BY_ADMINISTRATOR` avant la requête ; résultat non concluant, aucune exploitabilité confirmée.
 - PR #222 fusionnée : correction des chemins SHA-256 dans l'archive de release. Workflow manuel `Release artifacts` validé sur `main` (run #2, commit `d70bd66cff16585fd1e63ee8d096eb06aa4d21b8`) : construction wheel/sdist, installation isolée et téléversement réussis ; archive téléchargée et `sha256sum -c SHA256SUMS.txt` confirme les deux distributions (`OK`). Aucune publication publique.
 - Extension IDOR-001 des alias ORM locaux validée par PR #221 : suivi conservateur de requêtes `filter_by`/`filter` réparties sur plusieurs variables, avec filtres propriétaires authentifiés préservés. CI verte sur Python 3.10–3.14 : 715 tests réussis, couverture 95,33 % sur Python 3.12, corpus synthétique 100 % précision/rappel sur les cas étiquetés, 46 tests de contrôle d'accès réussis et scans Flask/Django propres.
 - PR #219 fusionnée (commit `4072042aaefad5e549ad5404da93969370f9e4b2`) : SEC-001 détecte désormais les valeurs littérales de secours via `os.getenv`, `os.environ.get` et `or`. CI verte sur Python 3.10–3.14 : 705 tests réussis, couverture 95,12 % sur Python 3.12, corpus labellisé à 100 % de précision/rappel sur ses cas synthétiques, scans propres et benchmark contrôle d'accès réussi.
@@ -31,7 +33,7 @@ Dernière mise à jour : 2026-12-27
 
 ## En cours
 - La revue manuelle source de projets publics progresse, mais la précision globale sur applications réelles reste à mesurer ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
-- Les candidats de redirection Flask et SSRF DNS rebinding nécessitent des tests runtime isolés avant toute conclusion d'exploitabilité.
+- Le candidat REDIR-001 du Flask Microblog reste à valider dans un navigateur/runtime autorisé ; la tentative locale a été bloquée par la politique du navigateur et ne permet aucune conclusion d'exploitabilité.
 
 ## Reste à faire
 - Tester le workflow de release avec un tag de préversion contrôlé, sans publication publique ; le lancement manuel est validé, mais le parcours de déclenchement par tag reste à tester.
@@ -41,6 +43,6 @@ Dernière mise à jour : 2026-12-27
 
 ## SUITE
 1. Tester le workflow de release sur un tag de préversion contrôlé sans publication publique.
-2. Tester en environnement isolé les cas de redirection Flask et DNS rebinding SSRF avant de qualifier leur exploitabilité.
+2. Répéter le test navigateur REDIR-001 dans un environnement autorisé ; le test DNS rebinding SSRF est reproduit pour le motif de code examiné, sans prouver une attaque sur un service déployé.
 3. Continuer la revue manuelle de projets réels et consigner les limites observées.
 4. Préparer les conditions contractuelles de distribution commerciale avant toute remise à un client.
