@@ -3,6 +3,7 @@
 Dernière mise à jour : 2026-12-27
 
 ## Fait
+- Revue source Django Blog Zinnia documentée (`Fantomas42/django-blog-zinnia`, snapshot `881101a9d1d455b2fc581d6f4ae0947cdd8126c6`) : candidat SSRF fort dans `zinnia/xmlrpc/pingback.py` où l'argument XML-RPC distant `source` est transmis directement à `urlopen()` sans validation visible des schémas, IP ou redirections. La fonction Pingback est enregistrée et l'exposition dépend de l'activation XML-RPC. Les tests remplacent `urlopen` par un faux opener limité au domaine de test. Analyse statique uniquement ; aucune exploitation/runtime, aucun changement de règle.
 - Validation du déclenchement de release par tag de préversion : tag distant `v0.1.1rc1` pointant vers le commit `e5d56c9a8f3979ede774f5a58efadc237f10f814`.
 - Workflow GitHub Actions `Release artifacts` exécuté automatiquement sur l'événement push du tag (run #3, ID `52147772199`) : succès. Vérifications du tag/version, construction wheel + sdist, installation en environnement propre, génération SHA-256 et téléversement des artefacts toutes réussies.
 - Artefact `cedjscan-e5d56c9a8f3979ede774f5a58efadc237f10f814` téléversé (ID `17991561707`, 240 035 octets), disponible jusqu'au 2027-03-27. Aucune publication PyPI ni GitHub Release publique.
