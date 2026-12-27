@@ -32,17 +32,18 @@ Dernière mise à jour : 2026-12-27
 - Validation des extractions `path_analysis.py`, `import_analysis.py`, `control_flow_analysis.py`, `assignment_analysis.py`, `function_analysis.py`, `class_analysis.py` et `taint_analysis.py` : seuil de couverture de 95 % maintenu ; détails historiques conservés dans le changelog.
 
 ## En cours
+- Préparation isolée du test de déclenchement par tag : branche `test-release-v0.1.1rc1`, version du paquet réglée à `0.1.1rc1` (commit `354dea36add49780a39e9b4366db46205e09066e`). La branche n'est pas fusionnée dans `main` ; aucune publication PyPI ni release publique n'est configurée. Étape restante : créer le tag `v0.1.1rc1` sur ce commit depuis l'interface GitHub, puis vérifier l'exécution et l'archive produite.
 - La revue manuelle source de projets publics progresse, mais la précision globale sur applications réelles reste à mesurer ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 - Le candidat REDIR-001 du Flask Microblog reste à valider dans un navigateur/runtime autorisé ; la tentative locale a été bloquée par la politique du navigateur et ne permet aucune conclusion d'exploitabilité.
 
 ## Reste à faire
-- Tester le workflow de release avec un tag de préversion contrôlé, sans publication publique ; le lancement manuel est validé, mais le parcours de déclenchement par tag reste à tester.
+- Déclencher et vérifier le workflow de release en créant le tag `v0.1.1rc1` sur le commit préparé de la branche `test-release-v0.1.1rc1` ; ne pas fusionner cette branche dans `main`.
 - Étendre les mesures de précision sur des applications réelles avec revue manuelle des constats.
 - Établir les conditions écrites de licence commerciale, de support, de mises à jour et de responsabilité avant toute remise à un client.
 - Préparer une première livraison client après validation technique, documentaire et contractuelle.
 
 ## SUITE
-1. Tester le workflow de release sur un tag de préversion contrôlé sans publication publique.
+1. Depuis GitHub, créer le tag `v0.1.1rc1` sur le commit `354dea36add49780a39e9b4366db46205e09066e` de `test-release-v0.1.1rc1`, puis vérifier le workflow et les sommes SHA-256.
 2. Répéter le test navigateur REDIR-001 dans un environnement autorisé ; le test DNS rebinding SSRF est reproduit pour le motif de code examiné, sans prouver une attaque sur un service déployé.
 3. Continuer la revue manuelle de projets réels et consigner les limites observées.
 4. Préparer les conditions contractuelles de distribution commerciale avant toute remise à un client.
