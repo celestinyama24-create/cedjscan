@@ -3,6 +3,7 @@
 Toutes les modifications notables de CEDJSCAN sont consignées ici.
 
 ## [Unreleased]
+- Workflow de release validé sur `main` (run #2, commit `d70bd66`) : wheel et sdist construits, installation isolée réussie, artefacts téléversés ; vérification réelle de `SHA256SUMS.txt` réussie pour les deux distributions après correction des chemins dans le PR #222. Aucune publication publique.
 - IDOR-001 : suivi conservateur des alias de requêtes ORM sur plusieurs affectations locales (`filter_by`/`filter` puis `first`/`first_or_404`) ; deux fixtures vulnérables et deux sûres ajoutées. Validation CI sur Python 3.10–3.14 : 715 tests réussis, couverture 95,33 % sur Python 3.12, corpus synthétique à 100 % de précision/rappel sur ses cas étiquetés, 46 tests de contrôle d'accès réussis et scans Flask/Django propres.
 - SEC-001 : détection ciblée des valeurs littérales de secours dans `os.getenv(..., "...")`, `os.environ.get(..., "...")` et les expressions `... or "..."` pour les variables de secret ; ajout de deux cas vulnérables et deux cas sûrs au corpus labellisé et de tests dédiés. Validation CI en attente.
 - PR #218 fusionnée : revue source Flask Microblog documentée ; CI verte sur Python 3.10–3.14, distributions, scans propres et benchmark de contrôle d'accès réussis.
