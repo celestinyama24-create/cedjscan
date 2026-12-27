@@ -3,6 +3,7 @@
 Toutes les modifications notables de CEDJSCAN sont consignées ici.
 
 ## [Unreleased]
+- Déclenchement de préversion validé : le push du tag `v0.1.1rc1` a lancé automatiquement le workflow `Release artifacts` (run #3, ID `52147772199`) avec succès. Contrôle tag/version, wheel + sdist, installation isolée, SHA-256 et téléversement réussis. Artefact CI ID `17991561707` ; aucune publication PyPI ni GitHub Release publique.
 - Validation runtime SSRF : reproduit en laboratoire strictement local le DNS rebinding du motif `socket.gethostbyname()` puis `httpx.get()` ; le précontrôle reçoit `8.8.8.8`, la connexion HTTPX résout ensuite vers `127.0.0.1` et atteint uniquement un serveur éphémère loopback. Aucun accès externe ; conclusion limitée au motif de code testé. Tentative navigateur REDIR-001 non concluante car Chromium bloque l'accès au serveur local (`net::ERR_BLOCKED_BY_ADMINISTRATOR`). Détails : `docs/runtime-security-validation-2026-12-27.md`.
 - Workflow de release validé sur `main` (run #2, commit `d70bd66`) : wheel et sdist construits, installation isolée réussie, artefacts téléversés ; vérification réelle de `SHA256SUMS.txt` réussie pour les deux distributions après correction des chemins dans le PR #222. Aucune publication publique.
 - IDOR-001 : suivi conservateur des alias de requêtes ORM sur plusieurs affectations locales (`filter_by`/`filter` puis `first`/`first_or_404`) ; deux fixtures vulnérables et deux sûres ajoutées. Validation CI sur Python 3.10–3.14 : 715 tests réussis, couverture 95,33 % sur Python 3.12, corpus synthétique à 100 % de précision/rappel sur ses cas étiquetés, 46 tests de contrôle d'accès réussis et scans Flask/Django propres.
@@ -30,11 +31,11 @@ Toutes les modifications notables de CEDJSCAN sont consignées ici.
 - Extraction du suivi des affectations, des alias d'objets, des états de taint et des conteneurs SQL dans `assignment_analysis.py`.
 - Validation : 688 tests réussis sur Python 3.10–3.14, couverture 95,08 % (2 840 / 2 987 instructions), corpus labellisé, scans propres et benchmark contrôle d'accès réussis.
 - Extraction de l'analyse des branches `if`, de la fusion conservative des états et du contrôle du MIME client dans `control_flow_analysis.py`.
-- Validation : 687 tests réussis sur Python 3.10–3.14, couverture 95,07 % (2 833 / 2 980 instructions), corpus labellisé, scans propres et benchmark contrôle d'accès réussis.
+- Validation de cette extraction : 687 tests réussis sur Python 3.10–3.14, couverture 95,07 % (2 833 / 2 980 instructions), corpus labellisé, scans propres et benchmark contrôle d'accès réussis.
 - Extraction de la résolution des imports, des alias et de l'identification des clients HTTP dans `import_analysis.py`.
-- Validation : 686 tests réussis sur Python 3.10–3.14, couverture 95,06 % (2 828 / 2 975 instructions), corpus labellisé, scans propres et benchmark contrôle d'accès réussis.
+- Validation de cette extraction : 686 tests réussis sur Python 3.10–3.14, couverture 95,06 % (2 828 / 2 975 instructions), corpus labellisé, scans propres et benchmark contrôle d'accès réussis.
 - Extraction de la reconnaissance des chemins `pathlib.Path` et de la détection des chemins de fichiers contrôlés par les requêtes dans `path_analysis.py`.
-- Validation : 685 tests réussis sur Python 3.10–3.14, couverture 95,05 % (2 824 / 2 971 instructions) ; scans des applications propres et fixtures de contrôle d'accès réussis.
+- Validation de cette extraction : 685 tests réussis sur Python 3.10–3.14, couverture 95,05 % (2 824 / 2 971 instructions) ; scans des applications propres et fixtures de contrôle d'accès réussis.
 - Extraction de l'isolation des portées de fonctions, du contexte des gestionnaires de routes et de la détection du décorateur CSRF dans `function_analysis.py`.
 - Validation de cette extraction : 684 tests réussis sur Python 3.10–3.14, couverture 95,04 % (2 819 / 2 966 instructions), corpus synthétique 13 TP / 0 FP / 0 FN, scan des applications propres et benchmark contrôle d'accès réussis.
 - Extraction du calcul de MRO, de l'analyse des classes et de la propagation du contexte des instances dans `class_analysis.py`, afin de réduire la responsabilité de `scanner.py`.
