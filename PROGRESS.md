@@ -36,6 +36,7 @@ Dernière mise à jour : 2026-12-27
 - Validation des extractions `path_analysis.py`, `import_analysis.py`, `control_flow_analysis.py`, `assignment_analysis.py`, `function_analysis.py`, `class_analysis.py` et `taint_analysis.py` : seuil de couverture de 95 % maintenu ; détails historiques conservés dans le changelog.
 
 ## En cours
+- Candidat SSRF XML-RPC de Django Blog Zinnia à confirmer en laboratoire local : la revue source est documentée, mais aucun test runtime du projet n'a été exécuté. Vérifier aussi si CEDJSCAN le signale comme source d'entrée XML-RPC.
 - La revue manuelle source de projets publics progresse, mais la précision globale sur applications réelles reste à mesurer ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 - Le candidat REDIR-001 du Flask Microblog reste à valider dans un navigateur/runtime autorisé ; la tentative locale a été bloquée par la politique du navigateur et ne permet aucune conclusion d'exploitabilité.
 
@@ -45,6 +46,7 @@ Dernière mise à jour : 2026-12-27
 - Préparer une première livraison client après validation technique, documentaire et contractuelle.
 
 ## SUITE
-1. Répéter le test navigateur REDIR-001 dans un environnement autorisé ; le test DNS rebinding SSRF est reproduit pour le motif de code examiné, sans prouver une attaque sur un service déployé.
-2. Continuer la revue manuelle de projets réels et consigner les limites observées.
-3. Préparer les conditions contractuelles de distribution commerciale avant toute remise à un client.
+1. Confirmer en laboratoire local isolé le candidat SSRF Pingback XML-RPC de Django Blog Zinnia et mesurer si CEDJSCAN le détecte ; ne pas contacter de réseau interne réel.
+2. Répéter le test navigateur REDIR-001 dans un environnement autorisé ; le test DNS rebinding SSRF est reproduit pour le motif de code examiné, sans prouver une attaque sur un service déployé.
+3. Continuer la revue manuelle de projets réels et consigner les limites observées.
+4. Préparer les conditions contractuelles de distribution commerciale avant toute remise à un client.
