@@ -11,8 +11,8 @@ from cedjscan.scanner import scan_directory
 
 RULES = {
     "SQLI": {"SQLI-001", "SQLI-002"},
-    "CMD": {"CMD-001", "CMD-002"},
-    "XSS": {"XSS-001", "XSS-003", "XSS-010"},
+    "CMD": {"CMD-001", "CMD-002", "CMD-003"},
+    "XSS": {"XSS-001", "XSS-002", "XSS-003", "XSS-010"},
     "SSRF": {"SSRF-001"},
     "REDIR": {"REDIR-001"},
     "COOKIE": {"COOKIE-001", "COOKIE-002", "COOKIE-003", "COOKIE-004"},
@@ -32,6 +32,7 @@ RULES = {
     "UPLOAD": {"UPLOAD-001", "UPLOAD-002", "UPLOAD-003"},
     "PARSE": {"PARSE-001"},
     "DEP": {"DEP-001"},
+    "DATA": {"DATA-001"},
 }
 
 
@@ -196,21 +197,42 @@ VARIANTS = {
         ("pyyaml_old", {"requirements.txt": "PyYAML==5.3.1\n"}),
         ("jinja_old", {"requirements.txt": "Jinja2==2.10.1\n"}),
     ],
+    "DATA": [
+        ("direct_fetchone", _files("from flask import jsonify\n@app.get('/users')\ndef users():\n    cursor.execute('SELECT * FROM users')\n    row = cursor.fetchone()\n    return jsonify(row)\n")),
+        ("query_variable", _files("from flask import jsonify\n@app.get('/users')\ndef users():\n    query = 'SELECT * FROM users'\n    cursor.execute(query)\n    rows = cursor.fetchall()\n    return jsonify({'users': rows})\n")),
+        ("fetchall_list", _files("from flask import jsonify\n@app.route('/users')\ndef users():\n    cursor.execute('SELECT * FROM users')\n    records = cursor.fetchall()\n    return jsonify([records])\n")),
+        ("nested_response", _files("from flask import jsonify\n@app.get('/accounts')\ndef accounts():\n    cursor.execute('SELECT * FROM accounts')\n    account = cursor.fetchone()\n    return jsonify({'data': {'account': account}})\n")),
+        ("raw_return", _files("@app.get('/profiles')\ndef profiles():\n    cursor.execute('SELECT * FROM profiles')\n    profiles = cursor.fetchall()\n    return profiles\n")),
+    ],
 }
 
 
 def generate_variants() -> list[dict]:
-    return [
-        {
-            "family": family,
-            "variant": name,
-            "filename": f"{family.lower()}_{name}",
-            "files": files,
-            "expected_rules": sorted(RULES[family]),
-        }
-        for family, variants in VARIANTS.items()
-        for name, files in variants
-    ]
+    generated = []
+    for family, variants in VARIANTS.items():
+        for name, variant_files in variants:
+            files = variant_files.copy()
+            if family == "CMD":
+                files["cmd003.py"] = (
+                    "import asyncio, os\\n"
+                    "async def shell_commands(request):\\n"
+                    "    os.popen(request.args.get('cmd'))\\n"
+                    "    await asyncio.create_subprocess_shell(request.args.get('cmd'))\\n"
+                )
+            if family == "XSS":
+                files["xss002.py"] = (
+                    "from flask import request, render_template_string\\n"
+                    "def dynamic_template():\\n"
+                    "    return render_template_string(request.args.get('template'))\\n"
+                )
+            generated.append({
+                "family": family,
+                "variant": name,
+                "filename": f"{family.lower()}_{name}",
+                "files": files,
+                "expected_rules": sorted(RULES[family]),
+            })
+    return generated
 
 
 def _scan_variant(family: str, case_dir: Path):
