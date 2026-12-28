@@ -119,6 +119,39 @@ class _Visitor(_VisitorSupportMixin, _SettingsRulesMixin, _UploadRulesMixin, _Im
                 candidates.append(item)
         return max(candidates, key=lambda item: sum(1 for _ in ast.walk(item)), default=None)
 
+    def _store_dataflow_binding(
+        self, target: ast.AST, value: ast.AST, line: int, tainted: bool
+    ) -> None:
+        if isinstance(target, ast.Name):
+            key = target.id
+        elif isinstance(target, ast.Attribute):
+            key = ast.unparse(target)
+        else:
+            return
+        if not tainted:
+            self.dataflow_sources.pop(key, None)
+            self.dataflow_steps.pop(key, None)
+            return
+        source, steps = self._dataflow_for_assignment(value, key, line)
+        self.dataflow_sources[key] = source
+        self.dataflow_steps[key] = steps
+
+    def _extend_dataflow_binding(self, target: ast.AST, value: ast.AST, line: int) -> None:
+        key = target.id if isinstance(target, ast.Name) else ast.unparse(target)
+        if key in self.dataflow_sources and self._request_source_expression(value) is None:
+            source = self.dataflow_sources[key].copy()
+            steps = [step.copy() for step in self.dataflow_steps.get(key, [])]
+            steps.append({
+                "kind": "step",
+                "label": f"{key} += {ast.unparse(value)[:160]}",
+                "file": self.filename,
+                "line": line,
+            })
+            self.dataflow_sources[key] = source
+            self.dataflow_steps[key] = steps
+        else:
+            self._store_dataflow_binding(target, value, line, True)
+
     def _dataflow_for_assignment(
         self, value: ast.AST, target_name: str, line: int
     ) -> tuple[dict[str, str | int], list[dict[str, str | int]]]:
