@@ -33,6 +33,10 @@ def test_sarif_structure():
     first = run["results"][0]["locations"][0]["physicalLocation"]
     assert first["region"]["startLine"] == 12
     assert first["artifactLocation"]["uri"] == "app/db.py"
+    flow = run["results"][0]["codeFlows"][0]["threadFlows"][0]["locations"]
+    assert len(flow) >= 2
+    assert flow[0]["kinds"] == ["source"]
+    assert flow[-1]["kinds"] == ["sink"]
 
 
 def test_sarif_export_roundtrip(tmp_path: Path):
