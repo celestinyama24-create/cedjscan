@@ -37,7 +37,7 @@ class ScanResult:
                 "kind": "source",
                 "label": "Valeur ou configuration analysée dans le fichier.",
                 "file": file,
-                "line": line,
+                "line": max(line, 1),
             },
             {
                 "kind": "sink",
