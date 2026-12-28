@@ -13,13 +13,13 @@ Dernière mise à jour : 2026-12-28
 ### Phase 1 — mesurer honnêtement (terminée)
 - 1.1 Banc caché séparé du corpus de développement : 30 cas vulnérables et 30 cas sûrs, répartis sur sept familles. `make bench-hidden` calcule rappel, précision et fausses alertes par famille et fait échouer la CI hors seuil.
 - Résultats du banc caché : SQLI 5/5 (100 % rappel), CMD 4/5 (80 %), XSS 3/4 (75 %), SSRF 4/4, REDIR 4/4, COOKIE 4/4 et IDOR 4/4 ; zéro fausse alerte sur les 30 cas sûrs.
-- 1.2 Générateur de 110 variantes : 22 familles, 40 identifiants de règle actifs, cinq variantes par règle. Le rapport indique les variantes manquées ; il ne masque pas les règles à faible détection. Les résultats détaillés sont publiés dans le README.
-- Variantes à surveiller : SEC-001 1/5 ; SQLI-002 2/5 ; XSS-001 et XSS-003 2/5 chacun ; IDOR-001 3/5 ; UPLOAD-002 2/5 ; ARCHIVE-001 3/5 ; CRYPTO-002 3/5. Les autres résultats sont dans le tableau du README.
+- 1.2 Générateur de 115 variantes : 23 familles, 43 identifiants de règle actifs, cinq variantes par règle. La revue complète a ajouté CMD-003, XSS-002 et DATA-001 au registre initial. Le rapport indique les variantes manquées ; il ne masque pas les règles à faible détection. Les résultats détaillés sont publiés dans le README.
+- Variantes à surveiller : SEC-001 1/5 ; SQLI-002 2/5 ; XSS-001 et XSS-003 2/5 chacun ; IDOR-001 3/5 ; UPLOAD-002 2/5 ; ARCHIVE-001 3/5 ; CRYPTO-002 3/5. CMD-003, XSS-002 et DATA-001 sont chacun détectés 5/5. Les autres résultats sont dans le tableau du README.
 - 1.3 Seuils CI actifs sur le banc caché, PyGoat et VulPy ; liste de revue manuelle versionnée, toute nouvelle alerte non triée échoue. Test de porte volontairement cassée réussi.
 - Références épinglées et triées manuellement : PyGoat 56 TP / 12 FP / 1 conditionnel (82 % précision) ; Flask WebGoat 8 TP / 0 FP (100 %) ; VulPy bad 8 TP / 3 FP / 2 conditionnels (73 %) ; VulPy good 7 TP / 1 FP / 2 conditionnels (88 %). Le répertoire VulPy good n'est pas présumé propre.
 - Baselines propres : exemples Flask et Django à zéro constat ; Requests à zéro constat élevé/critique, avec un candidat informatif UPLOAD-003 lié à l'objet client `request.files`.
 - Tableau « rappel / précision par famille », variantes par identifiant de règle et résultats de revue publique générés puis publiés dans README.
-- CI finale : 732 tests réussis sur Python 3.10 à 3.14 ; couverture 95,49 % sur Python 3.12 ; ruff et mypy réussis ; auto-analyse CEDJSCAN à zéro constat ; benchmark de contrôle d'accès réussi ; analyse des 83 fichiers Flask sous le seuil de 10 secondes.
+- CI finale : 733 tests réussis sur Python 3.10 à 3.14 ; couverture 95,49 % sur Python 3.12 ; ruff et mypy réussis ; auto-analyse CEDJSCAN à zéro constat ; benchmark de contrôle d'accès réussi ; analyse des 83 fichiers Flask sous le seuil de 10 secondes.
 
 ### Travaux antérieurs conservés
 - Modularisation du moteur achevée et PR #214 fusionnée.
