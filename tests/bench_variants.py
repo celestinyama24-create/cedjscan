@@ -11,7 +11,7 @@ from cedjscan.scanner import scan_directory
 RULES = {
     "SQLI": {"SQLI-001", "SQLI-002"},
     "CMD": {"CMD-001", "CMD-002"},
-    "XSS": {"XSS-001", "XSS-003"},
+    "XSS": {"XSS-001", "XSS-002", "XSS-003"},
     "SSRF": {"SSRF-001"},
     "REDIR": {"REDIR-001"},
     "COOKIE": {"COOKIE-001"},
