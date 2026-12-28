@@ -29,12 +29,18 @@ Dernière mise à jour : 2026-12-28
 
 ## En cours
 
-### Phase 2 — gagner la confiance de l'utilisateur
-Aucun changement de Phase 2 n'est encore déclaré terminé. La phase commence après la fusion de la Phase 1.
+### Phase 2 — gagner la confiance de l'utilisateur (en cours)
+- 2.1 Chemin de données ajouté à chaque constat : source → affectations/étapes → puits. Propagation des origines dans les alias locaux et affectations augmentées ; chemin de configuration générique pour les règles statiques.
+- Sortie texte, JSON (schéma 1.3) et SARIF 2.1.0 (`codeFlows/threadFlows`) exposent le chemin. Le schéma 1.2 est conservé pour les anciens rapports.
+- Dix cas de flux testés (SSRF direct/alias, SQLi direct/variable, PATH, REDIR, XSS, IDOR, CSRF et CFG) ; tests de conservation dans texte/JSON/SARIF.
+- CI Phase 2.1 : 745 tests réussis sur Python 3.10 à 3.14 ; couverture 95,61 % sur Python 3.12 ; ruff et mypy réussis ; auto-analyse CEDJSCAN à zéro constat ; scans propres, bancs caché/référence et benchmark d'accès réussis.
+- Limite documentée : les appels interprocéduraux peuvent être résumés comme une propagation par fonction locale ; les chemins expliquent l'analyse statique et ne prouvent pas l'exploitabilité.
+
+**Phase 2.2–2.4 non commencées** : confiance/filtre, suppressions/configuration, puis corrections en aperçu.
 
 ## Reste à faire
 
-- Phase 2 : chemin de données dans texte/JSON/SARIF ; confiance et `--min-confidence` ; ignore/commentaires et `cedjscan.toml` ; corrections proposées en aperçu puis application explicite.
+- Phase 2.2 : niveau de confiance et `--min-confidence` ; Phase 2.3 : ignore/commentaires et `cedjscan.toml` ; Phase 2.4 : corrections proposées en aperçu puis application explicite.
 - Phase 3 : règles SQL Postgres/Supabase ; Android/Flutter ; secrets avec entropie et corpus 40/40 ; audit intégré des dépendances avec cache hors ligne.
 - Phase 4 : cache par empreinte ; parallélisme déterministe ; `--changed-since` ; banc CI 100 000 lignes sous 30 s et seuil de régression de 20 %.
 - Phase 5 : règles pilotées par YAML ; fuzzing 10 000 entrées ; ruff/mypy et complexité ; SECURITY.md, CONTRIBUTING.md et documentation de chaque règle.
@@ -50,7 +56,6 @@ Aucun changement de Phase 2 n'est encore déclaré terminé. La phase commence a
 
 ## SUITE
 
-1. Phase 2.1 : tracer source → étapes → puits dans les alertes texte, JSON et SARIF ; ajouter dix tests de flux.
-2. Phase 2.2 : attribuer un niveau de confiance et implémenter `--min-confidence`, sans niveau élevé pour une règle expérimentale.
-3. Phase 2.3 : implémenter les commentaires d'ignorance avec raison obligatoire et `cedjscan.toml`, en excluant les dossiers de tests par défaut.
-4. Phase 2.4 : proposer les corrections simples en aperçu diff par défaut ; n'appliquer qu'avec `--apply` et tester le code corrigé.
+1. Phase 2.2 : attribuer un niveau de confiance et implémenter `--min-confidence`, sans niveau élevé pour une règle expérimentale.
+2. Phase 2.3 : implémenter les commentaires d'ignorance avec raison obligatoire et `cedjscan.toml`, en excluant les dossiers de tests par défaut.
+3. Phase 2.4 : proposer les corrections simples en aperçu diff par défaut ; n'appliquer qu'avec `--apply` et tester le code corrigé.
