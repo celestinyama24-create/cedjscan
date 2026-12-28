@@ -1,4 +1,4 @@
-name: Phase 0 quality checks
+name: Static quality checks
 
 on:
   pull_request:
@@ -22,6 +22,6 @@ jobs:
           ruff check --select E4,E7,E9,F \
             cedjscan/call_rules.py \
             cedjscan/access_control.py \
-            tests/test_user_corpus.py
+            tests/test_user_corpus.py \\\n            tests/bench_hidden.py \\\n            tests/bench_variants.py \\\n            tests/test_bench_hidden.py \\\n            tests/test_bench_variants.py
       - name: Type-check changed analysis modules
-        run: mypy --ignore-missing-imports --follow-imports=skip --disable-error-code=attr-defined cedjscan/call_rules.py cedjscan/access_control.py
+        run: mypy --ignore-missing-imports --follow-imports=skip --disable-error-code=attr-defined cedjscan/call_rules.py cedjscan/access_control.py tests/bench_hidden.py tests/bench_variants.py
