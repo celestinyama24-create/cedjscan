@@ -9,6 +9,7 @@ from .taint_analysis import _sql_expression_kind
 
 
 class _FunctionAnalysisMixin:
+    _active_function: ast.FunctionDef | ast.AsyncFunctionDef | None
     def visit_Module(self, node: ast.Module) -> None:  # noqa: N802
         """Prépare les imports et les résumés locaux avant l'analyse du module."""
         # Les imports de premier niveau doivent être connus même si une fonction
@@ -64,7 +65,7 @@ class _FunctionAnalysisMixin:
         )
         summaries: list[dict[str, object]] = []
         for index, argument in enumerate(arguments):
-            path_probe = self.__class__(self.filename, type(self.result)())
+            path_probe = self.__class__(self.filename, type(self.result)())  # type: ignore[call-arg]
             path_probe.module_aliases = self.module_aliases.copy()
             path_probe.imported_names = self.imported_names.copy()
             path_probe.function_taint_summaries = self.function_taint_summaries.copy()
