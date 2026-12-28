@@ -47,7 +47,7 @@ def test_cli_min_confidence_filters_json_report(tmp_path, capsys):
         "from flask import request\n"
         "def run(cursor):\n"
         "    user_id = request.args.get('id')\n"
-        "    cursor.execute(f\\"SELECT * FROM users WHERE id = {user_id}\\")\n"
+        '    cursor.execute(f"SELECT * FROM users WHERE id = {user_id}")\n'
         "    Document.query.filter_by(id=user_id).delete()\n",
         encoding="utf-8",
     )
