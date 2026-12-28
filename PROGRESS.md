@@ -40,11 +40,16 @@ Dernière mise à jour : 2026-12-28
 - Filtre CLI `--min-confidence low|medium|high` (défaut `low`) ; seuil consigné dans le rapport JSON. Les schémas 1.2 et 1.3 restent disponibles.
 - CI Phase 2.2 : 750 tests réussis sur Python 3.10 à 3.14 ; couverture 95,60 % sur Python 3.12 ; ruff/mypy, auto-analyse, corpus labellisé, scans propres et benchmarks réussis.
 
-**Phase 2.3–2.4 non commencées** : suppressions/configuration, puis corrections en aperçu.
+- 2.3 Ignorances ciblées terminées : commentaire précédent ou inline `# cedjscan: ignore[RULE-001] raison`, raison obligatoire, règle reconnue et cible vérifiée ; une seule alerte correspondante est supprimée. Directive inconnue, mal formée ou obsolète refusée.
+- Configuration projet `cedjscan.toml` chargée automatiquement ou via `--config` : exclusions supplémentaires, inclusion explicite des tests, activation/désactivation de règles, seuils de confiance et de gravité. Validation stricte des clés, types et identifiants ; options CLI prioritaires.
+- Dossiers `tests`, `test` et `fixtures` exclus par défaut ; les scans ciblant explicitement un dossier de tests restent possibles. Aucun changement des règles de détection.
+- CI Phase 2.3 : 762 tests réussis sur Python 3.10 à 3.14 ; couverture 95,24 % sur Python 3.12 ; ruff et mypy réussis ; auto-analyse à zéro constat ; corpus labellisé, scans propres Flask/Django/Requests, banc caché, benchmark de contrôle d'accès et scans de référence réussis.
+
+**Phase 2.4 non commencée** : corrections simples en aperçu diff, application uniquement avec `--apply`.
 
 ## Reste à faire
 
-- Phase 2.2 : niveau de confiance et `--min-confidence` ; Phase 2.3 : ignore/commentaires et `cedjscan.toml` ; Phase 2.4 : corrections proposées en aperçu puis application explicite.
+- Phase 2.4 : proposer les corrections simples en aperçu diff par défaut ; n'appliquer qu'avec `--apply` et tester le code corrigé.
 - Phase 3 : règles SQL Postgres/Supabase ; Android/Flutter ; secrets avec entropie et corpus 40/40 ; audit intégré des dépendances avec cache hors ligne.
 - Phase 4 : cache par empreinte ; parallélisme déterministe ; `--changed-since` ; banc CI 100 000 lignes sous 30 s et seuil de régression de 20 %.
 - Phase 5 : règles pilotées par YAML ; fuzzing 10 000 entrées ; ruff/mypy et complexité ; SECURITY.md, CONTRIBUTING.md et documentation de chaque règle.
