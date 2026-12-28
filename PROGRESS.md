@@ -53,11 +53,21 @@ Dernière mise à jour : 2026-12-28
 - Les correctifs sont validés par un scan sur copie temporaire avant aperçu ou application ; les fichiers UTF-8 avec BOM sont préservés.
 - CI Phase 2.4 : 800 tests réussis sur Python 3.10 à 3.14 ; couverture 95,17 % sur Python 3.12 ; ruff/mypy réussis ; auto-analyse à zéro constat ; bancs caché/référence, accès, scans propres et garde de performance des 83 fichiers réussis.
 
-**Phase 2 terminée. Phase suivante : 3.1 — audit SQL Postgres/Supabase.**
+### Phase 3.1 — PostgreSQL / Supabase (terminée)
+- Le moteur analyse les fichiers `.sql` ensemble et résout les états RLS, politiques, grants, fonctions SECURITY DEFINER et `ALTER FUNCTION` à travers plusieurs migrations.
+- Cinq règles expérimentales, toujours plafonnées à confiance `low` : DB-001 table publique sans RLS avec grant anon/public ; DB-002 politique RLS ouverte pour anon/public ; DB-003 SECURITY DEFINER sans search_path ; DB-004 grant d'écriture large dans un contexte non protégé ; DB-005 fonction SECURITY DEFINER publique explicitement exécutable par anon/public.
+- Les règles restent conservatrices : pas d'alerte pour les tables du schéma privé, les droits réservés à authenticated/service_role ou une politique `AS RESTRICTIVE`. Les mots SQL dans les chaînes et les corps dollar-quoted ne sont pas analysés comme des instructions.
+- Corpus : 8 cas vulnérables et 8 cas sûrs ; tests inter-migrations, grants sur toutes les tables/fonctions, privilèges par défaut, signatures avec paramètres, commentaires, chaînes, politiques restrictives et garde de performance sur 83 fichiers SQL.
+- CedjVendo : scan réel par CEDJSCAN du snapshot privé épinglé `gestion-stock@20fd4514831deafd90c86964ef3fb79832eb9976` ; run GitHub Actions `52391730112` réussi. 23 migrations, 10 tables publiques (la feuille de route indiquait 8), les 10 avec RLS ; zéro constat DB-001 à DB-005. La branche de validation temporaire a été réinitialisée ; aucun fichier de `main` CedjVendo n'a été modifié.
+- CI Phase 3.1 : 822 tests réussis sur Python 3.10 à 3.14 ; couverture 95,17 % sur Python 3.12 ; ruff/mypy réussis ; auto-analyse à zéro constat ; scans propres, banc caché/référence et benchmark d'accès réussis.
+
+**Phase 2 et Phase 3.1 terminées. Phase suivante : 3.2 — configurations Android / Flutter.**
 
 ## Reste à faire
 
-- Phase 3 : règles SQL Postgres/Supabase ; Android/Flutter ; secrets avec entropie et corpus 40/40 ; audit intégré des dépendances avec cache hors ligne.
+- Phase 3.2 : règles Android/Flutter et six cas vulnérables/six sûrs.
+- Phase 3.3 : détection des secrets avec entropie, exclusions et corpus 40/40 ; examiner l'option d'historique Git.
+- Phase 3.4 : audit intégré des dépendances avec cache hors ligne.
 - Phase 4 : cache par empreinte ; parallélisme déterministe ; `--changed-since` ; banc CI 100 000 lignes sous 30 s et seuil de régression de 20 %.
 - Phase 5 : règles pilotées par YAML ; fuzzing 10 000 entrées ; ruff/mypy et complexité ; SECURITY.md, CONTRIBUTING.md et documentation de chaque règle.
 - Phase 6 : GitHub Action et hook pre-commit ; commentaires PR différentiels ; publication PyPI avec publication de confiance ; rapport client PDF de trois pages maximum.
@@ -72,6 +82,6 @@ Dernière mise à jour : 2026-12-28
 
 ## SUITE
 
-1. Phase 3.1 : analyser les migrations SQL Postgres/Supabase ; créer 8 cas vulnérables et 8 sûrs ; vérifier les migrations CedjVendo sans fausse alerte sur ses 8 tables.
-2. Phase 3.2 : analyser les configurations Android/Flutter et ajouter six cas vulnérables et six sûrs.
-3. Phase 3.3 : améliorer la détection des secrets avec entropie, exclusions et corpus 40/40 ; examiner l'option d'historique Git.
+1. Phase 3.2 : analyser les configurations Android/Flutter et ajouter six cas vulnérables et six sûrs.
+2. Phase 3.3 : améliorer la détection des secrets avec entropie, exclusions et corpus 40/40 ; examiner l'option d'historique Git.
+3. Phase 3.4 : audit intégré des dépendances avec cache hors ligne.
