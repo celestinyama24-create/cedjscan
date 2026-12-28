@@ -30,6 +30,10 @@ def test_sarif_structure():
     levels = {r["ruleId"]: r["level"] for r in run["results"]}
     assert levels["SQLI-002"] == "error"
     assert levels["TLS-001"] == "error"
+    properties = {item["ruleId"]: item["properties"] for item in run["results"]}
+    assert properties["SQLI-002"]["confidence"] == "medium"
+    assert properties["TLS-001"]["confidence"] == "high"
+    assert properties["TLS-001"]["experimental"] is False
     first = run["results"][0]["locations"][0]["physicalLocation"]
     assert first["region"]["startLine"] == 12
     assert first["artifactLocation"]["uri"] == "app/db.py"
