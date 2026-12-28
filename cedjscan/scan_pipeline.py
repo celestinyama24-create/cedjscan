@@ -48,7 +48,7 @@ def scan_python_file(
 
 
 def scan_directory(
-    root: Path, visitor_cls: type[ast.NodeVisitor], config: ScanConfig | None = None
+    root: Path, visitor_cls: type[Any], config: ScanConfig | None = None
 ) -> ScanResult:
     """Analyse un fichier unique ou récursivement un répertoire."""
     result = ScanResult()
