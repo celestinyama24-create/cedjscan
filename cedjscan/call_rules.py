@@ -9,7 +9,7 @@ from .rule_constants import SECRET_NAMES, SEV_CRITICAL, SEV_HIGH, SEV_MEDIUM, SQ
 
 
 class _CallRulesMixin:
-    def visit_Call(self, node: ast.Call) -> None:  # noqa: N802
+    def visit_Call(self, node: ast.Call) -> None:
         func = node.func
         module, method = self._call_target(func)
         self._analyze_instance_method(node)
