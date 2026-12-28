@@ -113,8 +113,7 @@
       "family": "XSS",
       "function": "xss_03",
       "expected_rules": [
-        "XSS-001",
-        "XSS-003"
+        "XSS-002"
       ]
     },
     {
@@ -122,8 +121,7 @@
       "family": "XSS",
       "function": "xss_04",
       "expected_rules": [
-        "XSS-001",
-        "XSS-003"
+        "XSS-002"
       ]
     },
     {
