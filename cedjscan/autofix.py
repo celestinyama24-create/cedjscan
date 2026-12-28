@@ -92,6 +92,8 @@ def _sqlite_cursor_names(tree: ast.AST, aliases: set[str]) -> set[str]:
         if not isinstance(node, (ast.Assign, ast.AnnAssign)):
             continue
         value = node.value
+        if value is None:
+            continue
         targets = node.targets if isinstance(node, ast.Assign) else [node.target]
         names = [target.id for target in targets if isinstance(target, ast.Name)]
         for name in names:
@@ -219,7 +221,11 @@ def _cookie_fix(call: ast.Call, offsets: list[int], source_bytes: bytes) -> list
             return []
 
     if missing:
-        close = _offset(offsets, call.end_lineno, call.end_col_offset) - 1
+        end_line = call.end_lineno
+        end_column = call.end_col_offset
+        if end_line is None or end_column is None:
+            return []
+        close = _offset(offsets, end_line, end_column) - 1
         if source_bytes[close:close + 1] != b")":
             return []
         prefix = b", " if call.args or call.keywords else b""
@@ -287,7 +293,11 @@ def _sqlite_fstring_fix(
         return []
 
     start, end = _span(joined, offsets)
-    close = _offset(offsets, call.end_lineno, call.end_col_offset) - 1
+    end_line = call.end_lineno
+    end_column = call.end_col_offset
+    if end_line is None or end_column is None:
+        return []
+    close = _offset(offsets, end_line, end_column) - 1
     if close < 0:
         return []
     return [
