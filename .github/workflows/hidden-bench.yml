@@ -33,6 +33,7 @@ jobs:
       - name: Run hidden benchmark
         run: make bench-hidden
       - name: Run source-shape variants
+        if: always()
         run: make bench-variants
       - name: Upload hidden benchmark report
         if: always()
