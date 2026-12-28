@@ -8,12 +8,12 @@ from .result_models import Finding, ScanResult  # noqa: F401 - public compatibil
 from .access_control import scan_access_control  # noqa: F401 - public compatibility re-export
 from .data_exposure import scan_sensitive_response_exposure  # noqa: F401 - public compatibility re-export
 from .rule_constants import (
-    SEV_CRITICAL,
-    SEV_HIGH,
-    SEV_INFO,
-    SEV_LOW,
-    SEV_MEDIUM,
-)  # noqa: F401 - public compatibility re-export
+    SEV_CRITICAL,  # noqa: F401 - public compatibility re-export
+    SEV_HIGH,  # noqa: F401 - public compatibility re-export
+    SEV_INFO,  # noqa: F401 - public compatibility re-export
+    SEV_LOW,  # noqa: F401 - public compatibility re-export
+    SEV_MEDIUM,  # noqa: F401 - public compatibility re-export
+)
 from .config_rules import _has_database_url_credentials, scan_config_file  # noqa: F401 - public compatibility re-export
 from .template_rules import scan_template_file  # noqa: F401 - public compatibility re-export
 from .settings_rules import _SettingsRulesMixin
