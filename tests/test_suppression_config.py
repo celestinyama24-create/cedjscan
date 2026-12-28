@@ -164,7 +164,11 @@ def test_rule_can_be_disabled_and_tests_can_be_included(tmp_path):
     tests_dir.mkdir()
     (tests_dir / "test_app.py").write_text(SSRF_SOURCE, encoding="utf-8")
     result = scan_directory(tmp_path, config=load_scan_config(tmp_path))
-    assert not [item for item in result.findings if item.rule == "SSRF-001"]
+    assert len([item for item in result.findings if item.rule == "SSRF-001"]) == 1
+    config_path = tmp_path / "cedjscan.toml"
+    config_path.write_text('[rules]\n"SSRF-001" = false\n', encoding="utf-8")
+    disabled = scan_directory(tmp_path, config=load_scan_config(tmp_path))
+    assert not [item for item in disabled.findings if item.rule == "SSRF-001"]
 
 
 def test_config_rejects_non_string_thresholds_and_unknown_keys(tmp_path):
@@ -183,6 +187,5 @@ def test_malformed_ignore_directive_is_rejected(tmp_path):
         "# cedjscan: ignore[SSRF-001]\\nvalue = 1\\n",
         encoding="utf-8",
     )
-    # La directive est syntaxiquement reconnue mais sa raison manque.
-    with pytest.raises(SuppressionError, match="raison est obligatoire"):
+    with pytest.raises(SuppressionError, match="mal formée"):
         scan_directory(target)
