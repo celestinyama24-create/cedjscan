@@ -32,7 +32,7 @@ Les pages de détail conservent la langue du rapport enregistré par défaut, ma
 | `REDIR-001` | Moyenne | Redirection dont la destination provient d'une donnée de requête ; reconnaît les allowlists d'hôtes, `url_has_allowed_host_and_scheme`, `url_for`/`reverse` et les gardes exigeant un chemin relatif (schéma et autorité absents) |
 | `XXE-001` | Haute | Activation explicite des entités externes SAX ou options dangereuses de `lxml.etree.XMLParser` |
 | `IDOR-001` | Moyenne (expérimental) | Accès ou mutation ORM via un identifiant contrôlé, notamment `filter(...).delete()`, `filter_by(...).delete()`, `get_object_or_404` et `get_or_404`, sans filtre propriétaire ni contrôle de permission reconnu ; candidat à vérifier, pas preuve d'IDOR |
-| `DATA-001` | Moyenne (candidat) | Ligne complète issue de `SELECT *` renvoyée par une route HTTP ; vérifier l'exposition de champs privés et le schéma de réponse |
+| `DATA-001` | Moyenne (expérimental) | Ligne complète issue de `SELECT *` renvoyée par une route HTTP ; vérifier l'exposition de champs privés et le schéma de réponse |
 | `CSRF-001` | Moyenne | Vue Django décorée avec `csrf_exempt` (à vérifier selon les protections alternatives) |
 | `COOKIE-001` | Moyenne | Cookie de session/authentification créé notamment par `HttpResponse`/`JsonResponse.set_cookie()` Django sans attributs `Secure` et/ou `HttpOnly` explicites ; prend en compte les options transmises par `**dict` et ignore `delete_cookie` |
 | `COOKIE-002` | Moyenne | Cookie sensible avec `SameSite=None` sans `Secure` |
