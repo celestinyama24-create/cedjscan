@@ -214,16 +214,16 @@ def generate_variants() -> list[dict]:
             files = variant_files.copy()
             if family == "CMD":
                 files["cmd003.py"] = (
-                    "import asyncio, os\\n"
-                    "async def shell_commands(request):\\n"
-                    "    os.popen(request.args.get('cmd'))\\n"
-                    "    await asyncio.create_subprocess_shell(request.args.get('cmd'))\\n"
+                    "import asyncio, os\n"
+                    "async def shell_commands(request):\n"
+                    "    os.popen(request.args.get('cmd'))\n"
+                    "    await asyncio.create_subprocess_shell(request.args.get('cmd'))\n"
                 )
             if family == "XSS":
                 files["xss002.py"] = (
-                    "from flask import request, render_template_string\\n"
-                    "def dynamic_template():\\n"
-                    "    return render_template_string(request.args.get('template'))\\n"
+                    "from flask import request, render_template_string\n"
+                    "def dynamic_template():\n"
+                    "    return render_template_string(request.args.get('template'))\n"
                 )
             generated.append({
                 "family": family,
