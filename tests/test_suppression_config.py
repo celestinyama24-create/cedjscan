@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -73,6 +74,7 @@ def test_unknown_or_stale_ignore_directive_is_rejected(tmp_path):
 
 
 def test_default_excludes_test_directories_but_explicit_tests_root_is_scanned(tmp_path):
+    assert {"tests", "test", "fixtures"} <= DEFAULT_EXCLUDED_DIRS
     (tmp_path / "app.py").write_text(SSRF_SOURCE, encoding="utf-8")
     tests_dir = tmp_path / "tests"
     tests_dir.mkdir()
@@ -122,7 +124,7 @@ def test_cli_uses_config_thresholds_and_explicit_options_override(tmp_path, caps
         "from flask import request\nimport requests\n"
         "def run(cursor):\n"
         "    user_id = request.args.get('id')\n"
-        "    cursor.execute(f\\"SELECT * FROM users WHERE id = {user_id}\\")\n"
+        '    cursor.execute(f"SELECT * FROM users WHERE id = {user_id}")\n'
         "    requests.get(request.args.get('url'))\n"
         "    Document.query.filter_by(id=user_id).delete()\n",
         encoding="utf-8",
