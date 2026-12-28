@@ -36,7 +36,11 @@ Dernière mise à jour : 2026-12-28
 - CI Phase 2.1 : 745 tests réussis sur Python 3.10 à 3.14 ; couverture 95,61 % sur Python 3.12 ; ruff et mypy réussis ; auto-analyse CEDJSCAN à zéro constat ; scans propres, bancs caché/référence et benchmark d'accès réussis.
 - Limite documentée : les appels interprocéduraux peuvent être résumés comme une propagation par fonction locale ; les chemins expliquent l'analyse statique et ne prouvent pas l'exploitabilité.
 
-**Phase 2.2–2.4 non commencées** : confiance/filtre, suppressions/configuration, puis corrections en aperçu.
+- 2.2 Confiance par constat terminée : `high`, `medium`, `low`, distincte de la sévérité. Politique centralisée ; `IDOR-001` et `DATA-001` sont expérimentales et ne peuvent jamais être `high`. Les niveaux figurent dans texte, JSON 1.4, SARIF, PDF et tableau de bord.
+- Filtre CLI `--min-confidence low|medium|high` (défaut `low`) ; seuil consigné dans le rapport JSON. Les schémas 1.2 et 1.3 restent disponibles.
+- CI Phase 2.2 : 750 tests réussis sur Python 3.10 à 3.14 ; couverture 95,60 % sur Python 3.12 ; ruff/mypy, auto-analyse, corpus labellisé, scans propres et benchmarks réussis.
+
+**Phase 2.3–2.4 non commencées** : suppressions/configuration, puis corrections en aperçu.
 
 ## Reste à faire
 
@@ -56,6 +60,5 @@ Dernière mise à jour : 2026-12-28
 
 ## SUITE
 
-1. Phase 2.2 : attribuer un niveau de confiance et implémenter `--min-confidence`, sans niveau élevé pour une règle expérimentale.
-2. Phase 2.3 : implémenter les commentaires d'ignorance avec raison obligatoire et `cedjscan.toml`, en excluant les dossiers de tests par défaut.
-3. Phase 2.4 : proposer les corrections simples en aperçu diff par défaut ; n'appliquer qu'avec `--apply` et tester le code corrigé.
+1. Phase 2.3 : implémenter les commentaires d'ignorance avec raison obligatoire et `cedjscan.toml`, en excluant les dossiers de tests par défaut.
+2. Phase 2.4 : proposer les corrections simples en aperçu diff par défaut ; n'appliquer qu'avec `--apply` et tester le code corrigé.
