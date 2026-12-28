@@ -26,9 +26,15 @@
 | DB-004 — grant d'écriture large à anon/public | Aucun candidat relevé |
 | DB-005 — fonction SECURITY DEFINER explicitement exposée à anon/public | Aucun candidat relevé |
 
-## Limite importante de validation
+## Validation automatisée de CEDJSCAN
 
-Cette revue a été réalisée en lisant les 23 migrations via l'accès GitHub autorisé. L'exécution automatique du binaire CEDJSCAN sur le dépôt privé n'a pas pu être effectuée depuis les runners du dépôt CEDJSCAN : leur jeton GitHub n'a pas accès à `gestion-stock` (réponse « Repository not found »). Le workflow inter-dépôts tenté pour ce contrôle a donc été retiré ; aucun accès ou jeton supplémentaire n'a été créé.
+Le dépôt étant privé, le runner du dépôt CEDJSCAN ne pouvait pas le cloner avec son propre jeton. Le contrôle a donc été lancé depuis un runner temporaire du dépôt privé CedjVendo : celui-ci a récupéré la branche publique `phase3-postgres-supabase` de CEDJSCAN, installé le paquet et exécuté réellement :
 
-En conséquence, **les résultats ci-dessus sont une revue manuelle et non un rapport d'exécution CEDJSCAN sur le dépôt privé**. Les tests de CEDJSCAN couvrent séparément 8 cas SQL vulnérables et 8 cas sûrs, dont les scénarios de RLS, grants et SECURITY DEFINER. Pour une preuve automatisée sur le dépôt privé, le scan devra être lancé depuis un runner ayant un accès de lecture autorisé à ce dépôt.
+```bash
+secuscan supabase/migrations --json --no-history --fail-on none
+```
+
+Résultat GitHub Actions : run `52391730112`, conclusion **success**. Le contrôle a confirmé 23 migrations, 10 tables publiques toutes protégées par RLS et **zéro constat DB-001 à DB-005**. Le workflow de validation a ensuite été retiré en réinitialisant sa branche temporaire sur le commit source ; aucun fichier de l'application n'a été modifié sur `main`.
+
+La revue manuelle et le scan réel concordent. Les 8 cas vulnérables et les 8 cas sûrs du corpus CEDJSCAN couvrent séparément les familles RLS, grants et SECURITY DEFINER.
 
