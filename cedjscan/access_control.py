@@ -144,13 +144,13 @@ def _raw_sql_row_lookup(node: ast.Call) -> bool:
 
 
 def _filter_by_delete_call(node: ast.Call) -> bool:
-    """Recognize a direct ORM filter_by(...).delete() mutation."""
+    """Recognize direct ORM filter(...).delete() and filter_by(...).delete() sinks."""
     if not (
         isinstance(node.func, ast.Attribute)
         and node.func.attr == "delete"
         and isinstance(node.func.value, ast.Call)
         and isinstance(node.func.value.func, ast.Attribute)
-        and node.func.value.func.attr == "filter_by"
+        and node.func.value.func.attr in {"filter", "filter_by"}
     ):
         return False
     query_expression = node.func.value.func.value
