@@ -29,11 +29,11 @@ Les pages de détail conservent la langue du rapport enregistré par défaut, ma
 | `PATH-001` | Haute | Traversée de répertoires (chemin de fichier contrôlé directement ou via des variables locales par une requête web) |
 | `SSRF-001` | Haute | Destination issue d'une requête transmise à `requests`/`requests.api`, `httpx`, `urllib.request`, `aiohttp`, `urllib3`, `http.client` ou `socket` (formes reconnues) |
 | `XSS-010` | Moyenne | Désactivation de l'auto-échappement Jinja (`|safe`, `{% filter safe %}`, `{% autoescape false %}` et `Environment(autoescape=False)`) dans les templates et environnements Jinja2 `.html`, `.htm`, `.jinja`, `.jinja2` et `.j2` |
-| `REDIR-001` | Moyenne | Redirection dont la destination provient d'une donnée de requête ; reconnaît les validations explicites par allowlist d'hôtes, notamment `url_has_allowed_host_and_scheme` |
+| `REDIR-001` | Moyenne | Redirection dont la destination provient d'une donnée de requête ; reconnaît les allowlists d'hôtes, `url_has_allowed_host_and_scheme`, `url_for`/`reverse` et les gardes exigeant un chemin relatif (schéma et autorité absents) |
 | `XXE-001` | Haute | Activation explicite des entités externes SAX ou options dangereuses de `lxml.etree.XMLParser` |
-| `IDOR-001` | Moyenne (expérimental) | Accès ou mutation ORM via un identifiant contrôlé sans filtre propriétaire ni contrôle de permission reconnu ; candidat à vérifier, pas preuve d'IDOR |
+| `IDOR-001` | Moyenne (expérimental) | Accès ou mutation ORM via un identifiant contrôlé, notamment `filter(...).delete()`, `filter_by(...).delete()`, `get_object_or_404` et `get_or_404`, sans filtre propriétaire ni contrôle de permission reconnu ; candidat à vérifier, pas preuve d'IDOR |
 | `CSRF-001` | Moyenne | Vue Django décorée avec `csrf_exempt` (à vérifier selon les protections alternatives) |
-| `COOKIE-001` | Moyenne | Cookie de session/authentification créé notamment par `HttpResponse.set_cookie()` Django sans attributs `Secure` et/ou `HttpOnly` explicites |
+| `COOKIE-001` | Moyenne | Cookie de session/authentification créé notamment par `HttpResponse`/`JsonResponse.set_cookie()` Django sans attributs `Secure` et/ou `HttpOnly` explicites ; prend en compte les options transmises par `**dict` et ignore `delete_cookie` |
 | `COOKIE-002` | Moyenne | Cookie sensible avec `SameSite=None` sans `Secure` |
 | `UPLOAD-001` | Haute | Enregistrement d'un téléversement avec un nom fourni par l'utilisateur sans assainissement détecté |
 | `UPLOAD-002` | Moyenne | Utilisation du type MIME déclaré par le client dans une décision de validation (à confirmer par une vérification indépendante du contenu) |

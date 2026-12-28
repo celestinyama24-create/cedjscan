@@ -77,7 +77,7 @@ def _is_authenticated_principal(value: ast.AST) -> bool:
     }
 
 
-def _is_owner_scoped(call: ast.Call) -> bool:
+def _is_owner_scoped(call: ast.AST) -> bool:
     # Also recognize a positional SQLite-style owner predicate when its matching
     # placeholder is bound to the current authenticated principal.
     for item in ast.walk(call):
@@ -144,13 +144,13 @@ def _raw_sql_row_lookup(node: ast.Call) -> bool:
 
 
 def _filter_by_delete_call(node: ast.Call) -> bool:
-    """Recognize a direct ORM filter_by(...).delete() mutation."""
+    """Recognize direct ORM filter(...).delete() and filter_by(...).delete() sinks."""
     if not (
         isinstance(node.func, ast.Attribute)
         and node.func.attr == "delete"
         and isinstance(node.func.value, ast.Call)
         and isinstance(node.func.value.func, ast.Attribute)
-        and node.func.value.func.attr == "filter_by"
+        and node.func.value.func.attr in {"filter", "filter_by"}
     ):
         return False
     query_expression = node.func.value.func.value
@@ -213,7 +213,7 @@ def _query_builder_call(node: ast.AST, query_names: dict[str, tuple[bool, bool]]
 
 
 def _lookup_call_with_query_alias(node: ast.AST, query_names: dict[str, tuple[bool, bool]]) -> bool:
-    if _lookup_call(node):
+    if isinstance(node, ast.Call) and _lookup_call(node):
         return True
     return bool(
         isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
@@ -313,7 +313,7 @@ def _is_dominating_authorization_guard(item: ast.If) -> bool:
     )
     if call_guard:
         return _terminates_guard_body(item.body) and not item.orelse
-    if not _owner_comparison_guard(item):
+    if not isinstance(test, ast.Compare) or not _owner_comparison_guard(item):
         return False
     left, right = test.left, test.comparators[0]
     return (
@@ -376,7 +376,7 @@ def _function_has_authorization_call(node: ast.FunctionDef | ast.AsyncFunctionDe
 def _function_access_findings(
     node: ast.FunctionDef | ast.AsyncFunctionDef,
     filename: str,
-) -> list[tuple[int, str, str, str, str, str]]:
+) -> list[tuple[int, str, str, str, str]]:
     if (
         _function_has_unsupported_control_flow(node)
         or _function_has_authorization_call(node)
@@ -439,21 +439,21 @@ def _function_access_findings(
                     tainted_names.add(target.id)
 
         elif isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name):
-            value = statement.value
-            if isinstance(value, ast.Call) and _query_builder_call(value, query_names):
-                query_names[statement.target.id] = _query_alias_state(value, query_names, tainted_names)
-            elif isinstance(value, ast.Attribute) and _query_manager_expression(value):
+            annotated_value = statement.value
+            if isinstance(annotated_value, ast.Call) and _query_builder_call(annotated_value, query_names):
+                query_names[statement.target.id] = _query_alias_state(annotated_value, query_names, tainted_names)
+            elif isinstance(annotated_value, ast.Attribute) and _query_manager_expression(annotated_value):
                 query_names[statement.target.id] = (False, False)
-            elif isinstance(value, ast.Call) and _lookup_call_with_query_alias(value, query_names):
-                if isinstance(value.func, ast.Attribute) and isinstance(value.func.value, ast.Name) and value.func.value.id in query_names:
-                    tainted, owner_scoped = query_names[value.func.value.id]
+            elif isinstance(annotated_value, ast.Call) and _lookup_call_with_query_alias(annotated_value, query_names):
+                if isinstance(annotated_value.func, ast.Attribute) and isinstance(annotated_value.func.value, ast.Name) and annotated_value.func.value.id in query_names:
+                    tainted, owner_scoped = query_names[annotated_value.func.value.id]
                 else:
-                    tainted, owner_scoped = _query_alias_state(value, query_names, tainted_names)
-                if tainted and not (owner_scoped or _is_owner_scoped(value)):
-                    object_names[statement.target.id] = value
-            elif value is not None and isinstance(value, ast.Name) and value.id in query_names:
-                query_names[statement.target.id] = query_names[value.id]
-            elif value is not None and _contains_request_input(value, tainted_names):
+                    tainted, owner_scoped = _query_alias_state(annotated_value, query_names, tainted_names)
+                if tainted and not (owner_scoped or _is_owner_scoped(annotated_value)):
+                    object_names[statement.target.id] = annotated_value
+            elif annotated_value is not None and isinstance(annotated_value, ast.Name) and annotated_value.id in query_names:
+                query_names[statement.target.id] = query_names[annotated_value.id]
+            elif annotated_value is not None and _contains_request_input(annotated_value, tainted_names):
                 tainted_names.add(statement.target.id)
 
     # Direct bulk mutations are sinks even when their QuerySet is not assigned:

@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-Dernière mise à jour : 2026-12-27
+Dernière mise à jour : 2026-12-28
 
 ## Fait
 - Revue source Django Blog Zinnia documentée (`Fantomas42/django-blog-zinnia`, snapshot `881101a9d1d455b2fc581d6f4ae0947cdd8126c6`) : candidat SSRF Pingback XML-RPC dans `pingback_ping(source, target)`, avec transmission directe de `source` à `urlopen()` sans validation visible. Le 2026-12-28, un test minimal confirme que `urllib.request.urlopen()` atteint un serveur éphémère lié uniquement à `127.0.0.1` (HTTP 200). Cela ne teste pas l'application Django complète. L'inspection du taint CEDJSCAN suggère un faux négatif possible pour les paramètres XML-RPC ; aucun scan de Zinnia n'a été exécuté et aucune règle n'a été modifiée.
@@ -35,18 +35,33 @@ Dernière mise à jour : 2026-12-27
 - PR #214 fusionnée après validation : 693 tests réussis sur chacune des versions Python 3.10 à 3.14 ; couverture 95,08 % (2 860 / 3 008 instructions), scans propres, corpus labellisé et benchmark de contrôle d'accès réussis.
 - Validation des extractions `path_analysis.py`, `import_analysis.py`, `control_flow_analysis.py`, `assignment_analysis.py`, `function_analysis.py`, `class_analysis.py` et `taint_analysis.py` : seuil de couverture de 95 % maintenu ; détails historiques conservés dans le changelog.
 
+## État de la feuille de route
+
+La feuille de route de référence est désormais `FEUILLE_DE_ROUTE_CEDJSCAN.md`. Les phases doivent être exécutées strictement dans l'ordre ; aucune phase suivante ne commence avant validation complète de la phase en cours.
+
+### Phase 0 — terminée
+
+- 0.1 REDIR-001 : quatre cas vulnérables détectés ; quatre cas sûrs non signalés. Les gardes qui rejettent toute destination avec un schéma ou une autorité et ne conservent que les chemins relatifs sont reconnus. `url_for` et `reverse` restent acceptés.
+- 0.2 COOKIE-001 : quatre cas vulnérables détectés ; aucun cas sûr signalé. Les options explicites dans un dictionnaire local transmis par `**options` sont résolues ; `delete_cookie` est ignoré.
+- 0.3 IDOR-001 : sept cas vulnérables détectés ; aucun cas sûr signalé. Couverture de `filter(pk=...).delete()`, `filter_by(...).delete()`, `get_object_or_404`, `get_or_404` suivi d'une écriture, filtres propriétaires multi-conditions, accès lié à `request.user` et route publique explicite.
+- Les six tests d'acceptation `tests/test_user_corpus.py` passent dans la suite complète. CI : 721 tests réussis et couverture 95,33 % sur Python 3.10, 3.11, 3.12, 3.13 et 3.14 ; analyse propre Flask/Django et benchmark de contrôle d'accès réussis.
+- Corpus labellisé enrichi de cas vulnérables/sûrs correspondants. README et CHANGELOG actualisés.
+
 ## En cours
-- Candidat SSRF XML-RPC de Django Blog Zinnia : comportement de `urlopen()` vers loopback reproduit dans un laboratoire minimal, mais application complète non testée. Faux négatif CEDJSCAN plausible d'après l'inspection statique du taint XML-RPC ; exécution réelle du scanner sur le snapshot encore nécessaire.
-- La revue manuelle source de projets publics progresse, mais la précision globale sur applications réelles reste à mesurer ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
-- Le candidat REDIR-001 du Flask Microblog reste à valider dans un navigateur/runtime autorisé ; la tentative locale a été bloquée par la politique du navigateur et ne permet aucune conclusion d'exploitabilité.
+
+- Phase 1 — mesurer honnêtement. Aucune tâche de la phase 1 n'est déclarée terminée.
 
 ## Reste à faire
-- Étendre les mesures de précision sur des applications réelles avec revue manuelle des constats.
-- Établir les conditions écrites de licence commerciale, de support, de mises à jour et de responsabilité avant toute remise à un client.
-- Préparer une première livraison client après validation technique, documentaire et contractuelle.
+
+- Phase 1 : banc caché 30 vulnérables / 30 sûrs ; générateur de variantes (au moins cinq par règle) ; seuils CI et test de porte volontairement cassée ; tableau rappel/précision par famille publié dans le README.
+- Phase 2 : chemin de données, niveau de confiance et filtrage, mécanisme ignore/configuration, corrections proposées en aperçu puis application explicite.
+- Phase 3 : règles SQL Postgres/Supabase, Android/Flutter, secrets mesurés, audit intégré des dépendances.
+- Phase 4 : cache, parallélisme déterministe, analyse incrémentale et banc de performance CI.
+- Phase 5 : règles pilotées par données, fuzzing, ruff/mypy/complexité, documentation de sécurité et contribution.
+- Phase 6 : action GitHub et hook pre-commit, commentaires PR différentiels, publication PyPI avec publication de confiance, rapport client PDF.
 
 ## SUITE
-1. Exécuter CEDJSCAN sur le snapshot Zinnia dans un environnement local autorisé ; mesurer le résultat XML-RPC avec fixtures vulnérables et sûres avant tout changement de règle.
-2. Répéter le test navigateur REDIR-001 dans un environnement autorisé ; le test DNS rebinding SSRF est reproduit pour le motif de code examiné, sans prouver une attaque sur un service déployé.
-3. Continuer la revue manuelle de projets réels et consigner les limites observées.
-4. Préparer les conditions contractuelles de distribution commerciale avant toute remise à un client.
+
+1. Rester dans la phase 1 jusqu'à validation de 1.1, 1.2 et 1.3, y compris le test de la porte CI volontairement cassée.
+2. Générer et publier le tableau rappel/précision par famille dans le README ; seulement alors déclarer la phase 1 terminée.
+3. Ne commencer la phase 2 qu'après preuve de tous les critères de sortie de phase 1.
