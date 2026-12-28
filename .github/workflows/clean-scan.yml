@@ -78,7 +78,7 @@ jobs:
               if framework == "Requests":
                   severe = [
                       finding for finding in findings
-                      if str(finding.get("severity", "")).lower() in {"high", "critical"}
+                      if str(finding.get("severity", "")).lower() in {"high", "critical", "haute", "critique"}
                   ]
                   for finding in severe:
                       print(
