@@ -95,7 +95,7 @@ def evaluate_variants() -> dict:
         for variant in variants:
             (root / variant["filename"]).write_text(variant["source"], encoding="utf-8")
         scan = scan_directory(root)
-        by_file = {}
+        by_file: dict[str, set[str]] = {}
         for finding in scan.findings:
             by_file.setdefault(Path(finding.file).name, set()).add(finding.rule)
         for variant in variants:
