@@ -1,0 +1,681 @@
+{
+  "projects": {
+    "pygoat": {
+      "report": "pygoat-report.json",
+      "root_prefix": "/tmp/pygoat/",
+      "required_rules": [
+        "SQLI-002",
+        "SEC-001",
+        "CMD-002",
+        "DESER-001",
+        "DESER-002",
+        "PATH-001",
+        "SSRF-001",
+        "XXE-001",
+        "EVAL-001",
+        "XSS-003",
+        "XSS-010",
+        "CSRF-001",
+        "COOKIE-001",
+        "CFG-001"
+      ],
+      "min_recall": 0.9,
+      "max_false_alerts": 10,
+      "findings": [
+        {
+          "rule": "XSS-010",
+          "path": "introduction/templates/Lab/XSS/xss_lab.html",
+          "line": 27,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "XSS-010",
+          "path": "introduction/templates/Lab/XSS/xss_lab_2.html",
+          "line": 20,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "XSS-010",
+          "path": "introduction/templates/Lab/ssrf/ssrf_lab2.html",
+          "line": 23,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "XSS-010",
+          "path": "introduction/templates/Lab_2021/A8_software_and_data_integrity_failure/lab2.html",
+          "line": 11,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/apis.py",
+          "line": 23,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/apis.py",
+          "line": 61,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/apis.py",
+          "line": 94,
+          "classification": "false_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/apis.py",
+          "line": 113,
+          "classification": "false_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/apis.py",
+          "line": 126,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "DESER-001",
+          "path": "introduction/lab_code/test.py",
+          "line": 23,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CRYPTO-001",
+          "path": "introduction/mitre.py",
+          "line": 161,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "COOKIE-001",
+          "path": "introduction/mitre.py",
+          "line": 171,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/mitre.py",
+          "line": 178,
+          "classification": "false_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/mitre.py",
+          "line": 215,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/mitre.py",
+          "line": 238,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "EVAL-001",
+          "path": "introduction/mitre.py",
+          "line": 218,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CMD-002",
+          "path": "introduction/mitre.py",
+          "line": 233,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/playground/A9/api.py",
+          "line": 8,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/playground/A9/archive.py",
+          "line": 8,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SQLI-002",
+          "path": "introduction/views.py",
+          "line": 161,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "COOKIE-001",
+          "path": "introduction/views.py",
+          "line": 210,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "COOKIE-001",
+          "path": "introduction/views.py",
+          "line": 285,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "COOKIE-001",
+          "path": "introduction/views.py",
+          "line": 299,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "COOKIE-001",
+          "path": "introduction/views.py",
+          "line": 313,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "COOKIE-001",
+          "path": "introduction/views.py",
+          "line": 357,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "COOKIE-001",
+          "path": "introduction/views.py",
+          "line": 367,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "COOKIE-001",
+          "path": "introduction/views.py",
+          "line": 767,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "COOKIE-001",
+          "path": "introduction/views.py",
+          "line": 1102,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "COOKIE-001",
+          "path": "introduction/views.py",
+          "line": 1190,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "COOKIE-001",
+          "path": "introduction/views.py",
+          "line": 1197,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "DESER-002",
+          "path": "introduction/views.py",
+          "line": 213,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/views.py",
+          "line": 239,
+          "classification": "false_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/views.py",
+          "line": 330,
+          "classification": "false_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/views.py",
+          "line": 732,
+          "classification": "false_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/views.py",
+          "line": 840,
+          "classification": "false_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/views.py",
+          "line": 250,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/views.py",
+          "line": 336,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/views.py",
+          "line": 409,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/views.py",
+          "line": 446,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/views.py",
+          "line": 486,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/views.py",
+          "line": 544,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/views.py",
+          "line": 567,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/views.py",
+          "line": 740,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/views.py",
+          "line": 776,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/views.py",
+          "line": 848,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CSRF-001",
+          "path": "introduction/views.py",
+          "line": 1172,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "XXE-001",
+          "path": "introduction/views.py",
+          "line": 253,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "XSS-003",
+          "path": "introduction/views.py",
+          "line": 284,
+          "classification": "false_positive"
+        },
+        {
+          "rule": "XSS-003",
+          "path": "introduction/views.py",
+          "line": 298,
+          "classification": "false_positive"
+        },
+        {
+          "rule": "XSS-003",
+          "path": "introduction/views.py",
+          "line": 312,
+          "classification": "false_positive"
+        },
+        {
+          "rule": "CMD-002",
+          "path": "introduction/views.py",
+          "line": 423,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "EVAL-001",
+          "path": "introduction/views.py",
+          "line": 453,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SEC-001",
+          "path": "introduction/views.py",
+          "line": 531,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SEC-001",
+          "path": "introduction/views.py",
+          "line": 859,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SEC-001",
+          "path": "introduction/views.py",
+          "line": 861,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SEC-001",
+          "path": "introduction/views.py",
+          "line": 863,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SEC-001",
+          "path": "introduction/views.py",
+          "line": 865,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SEC-001",
+          "path": "introduction/views.py",
+          "line": 1157,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SEC-001",
+          "path": "introduction/views.py",
+          "line": 1158,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SEC-001",
+          "path": "introduction/views.py",
+          "line": 1159,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SEC-001",
+          "path": "introduction/views.py",
+          "line": 1160,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "DESER-001",
+          "path": "introduction/views.py",
+          "line": 553,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SQLI-002",
+          "path": "introduction/views.py",
+          "line": 871,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "PATH-001",
+          "path": "introduction/views.py",
+          "line": 920,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SSRF-001",
+          "path": "introduction/views.py",
+          "line": 956,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CRYPTO-001",
+          "path": "introduction/views.py",
+          "line": 1019,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "COOKIE-001",
+          "path": "introduction/views.py",
+          "line": 1102,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SEC-001",
+          "path": "pygoat/settings.py",
+          "line": 25,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SEC-001",
+          "path": "pygoat/settings.py",
+          "line": 170,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CFG-001",
+          "path": "pygoat/settings.py",
+          "line": 30,
+          "classification": "conditional"
+        }
+      ]
+    },
+    "vulpy_bad": {
+      "report": "vulpy-bad-report.json",
+      "root_prefix": "/tmp/vulpy/",
+      "required_rules": [
+        "SQLI-002",
+        "SEC-001",
+        "COOKIE-001",
+        "XSS-010",
+        "CFG-001"
+      ],
+      "min_recall": 0.9,
+      "max_false_alerts": 3,
+      "findings": [
+        {
+          "rule": "XSS-010",
+          "path": "bad/templates/messages.html",
+          "line": 8,
+          "classification": "false_positive"
+        },
+        {
+          "rule": "XSS-010",
+          "path": "bad/templates/posts.view.html",
+          "line": 23,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SQLI-002",
+          "path": "bad/db.py",
+          "line": 19,
+          "classification": "false_positive"
+        },
+        {
+          "rule": "SQLI-002",
+          "path": "bad/db_init.py",
+          "line": 20,
+          "classification": "false_positive"
+        },
+        {
+          "rule": "COOKIE-001",
+          "path": "bad/libsession.py",
+          "line": 7,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "COOKIE-001",
+          "path": "bad/libsession.py",
+          "line": 28,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SQLI-002",
+          "path": "bad/libuser.py",
+          "line": 12,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SQLI-002",
+          "path": "bad/libuser.py",
+          "line": 25,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SQLI-002",
+          "path": "bad/libuser.py",
+          "line": 53,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SEC-001",
+          "path": "bad/vulpy-ssl.py",
+          "line": 13,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CFG-001",
+          "path": "bad/vulpy-ssl.py",
+          "line": 29,
+          "classification": "conditional"
+        },
+        {
+          "rule": "SEC-001",
+          "path": "bad/vulpy.py",
+          "line": 16,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CFG-001",
+          "path": "bad/vulpy.py",
+          "line": 55,
+          "classification": "conditional"
+        }
+      ]
+    },
+    "vulpy_good": {
+      "report": "vulpy-good-report.json",
+      "root_prefix": "/tmp/vulpy/",
+      "required_rules": [
+        "SQLI-002",
+        "SEC-001",
+        "COOKIE-001",
+        "XSS-010",
+        "CFG-001"
+      ],
+      "min_recall": 0.9,
+      "max_false_alerts": 1,
+      "findings": [
+        {
+          "rule": "XSS-010",
+          "path": "good/templates/messages.html",
+          "line": 8,
+          "classification": "false_positive"
+        },
+        {
+          "rule": "XSS-010",
+          "path": "good/templates/posts.view.html",
+          "line": 23,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SEC-001",
+          "path": "good/libapi.py",
+          "line": 10,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "COOKIE-001",
+          "path": "good/libsession.py",
+          "line": 32,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "COOKIE-001",
+          "path": "good/libsession.py",
+          "line": 60,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SQLI-002",
+          "path": "good/libuser.py",
+          "line": 61,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SEC-001",
+          "path": "good/vulpy-ssl.py",
+          "line": 13,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CFG-001",
+          "path": "good/vulpy-ssl.py",
+          "line": 29,
+          "classification": "conditional"
+        },
+        {
+          "rule": "SEC-001",
+          "path": "good/vulpy.py",
+          "line": 17,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CFG-001",
+          "path": "good/vulpy.py",
+          "line": 53,
+          "classification": "conditional"
+        }
+      ]
+    },
+    "flask_webgoat": {
+      "report": "flask-webgoat-report.json",
+      "root_prefix": "/tmp/flask-webgoat/",
+      "required_rules": [
+        "CFG-001",
+        "CMD-002",
+        "DESER-002",
+        "PATH-001",
+        "REDIR-001",
+        "SEC-001",
+        "SQLI-002"
+      ],
+      "min_recall": 0.9,
+      "max_false_alerts": 0,
+      "findings": [
+        {
+          "rule": "CFG-001",
+          "path": "run.py",
+          "line": 15,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "CMD-002",
+          "path": "flask_webgoat/actions.py",
+          "line": 44,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "DESER-002",
+          "path": "flask_webgoat/actions.py",
+          "line": 61,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "PATH-001",
+          "path": "flask_webgoat/actions.py",
+          "line": 35,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "REDIR-001",
+          "path": "flask_webgoat/auth.py",
+          "line": 46,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SEC-001",
+          "path": "flask_webgoat/__init__.py",
+          "line": 22,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SQLI-002",
+          "path": "flask_webgoat/auth.py",
+          "line": 22,
+          "classification": "true_positive"
+        },
+        {
+          "rule": "SQLI-002",
+          "path": "flask_webgoat/users.py",
+          "line": 44,
+          "classification": "true_positive"
+        }
+      ]
+    }
+  }
+}
