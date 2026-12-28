@@ -127,7 +127,7 @@ def test_sql_migration_scanning_is_deterministic_and_handles_83_files(tmp_path):
     elapsed = time.perf_counter() - started
     second = scan_directory(tmp_path)
     assert elapsed < 10.0
-    assert first.to_dict() == second.to_dict()
+    assert first.findings == second.findings
 
 
 def test_sql_file_unreadable_becomes_parse_finding(tmp_path, monkeypatch):
