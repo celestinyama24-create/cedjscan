@@ -99,10 +99,10 @@ def load_scan_config(root: Path, config_path: Path | None = None) -> ScanConfig:
     if unknown_thresholds:
         raise ConfigError("Clés [thresholds] inconnues : " + ", ".join(sorted(unknown_thresholds)))
     min_confidence = thresholds.get("min_confidence", "low")
-    if min_confidence not in CONFIDENCE_LEVELS:
+    if not isinstance(min_confidence, str) or min_confidence not in CONFIDENCE_LEVELS:
         raise ConfigError("[thresholds].min_confidence doit être low, medium ou high.")
     fail_on = thresholds.get("fail_on", "haute")
-    if fail_on not in FAIL_ON_LEVELS:
+    if not isinstance(fail_on, str) or fail_on not in FAIL_ON_LEVELS:
         raise ConfigError("[thresholds].fail_on contient une sévérité inconnue.")
 
     return ScanConfig(
