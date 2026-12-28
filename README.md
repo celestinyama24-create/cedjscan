@@ -286,6 +286,7 @@ pytest
 | UPLOAD | 4 | 5 | import_alias |
 | PARSE | 5 | 5 | aucune |
 | DEP | 5 | 5 | aucune |
+| DATA | 5 | 5 | aucune |
 
 #### Par identifiant de règle
 
@@ -295,7 +296,9 @@ pytest
 | SQLI-002 | 2 | 5 | import_alias, f_string, class_method |
 | CMD-001 | 2 | 5 | intermediate, f_string, class_method |
 | CMD-002 | 3 | 5 | import_alias, helper |
+| CMD-003 | 5 | 5 | aucune |
 | XSS-001 | 2 | 5 | intermediate, f_string, class_method |
+| XSS-002 | 5 | 5 | aucune |
 | XSS-003 | 2 | 5 | import_alias, f_string, helper |
 | XSS-010 | 5 | 5 | aucune |
 | SSRF-001 | 5 | 5 | aucune |
@@ -331,6 +334,7 @@ pytest
 | UPLOAD-003 | 4 | 5 | import_alias |
 | PARSE-001 | 5 | 5 | aucune |
 | DEP-001 | 5 | 5 | aucune |
+| DATA-001 | 5 | 5 | aucune |
 
 ### Références publiques — revue manuelle
 
