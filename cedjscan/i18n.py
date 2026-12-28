@@ -12,6 +12,10 @@ CATALOGS: dict[str, dict[str, str]] = {
         "cli.no_findings": "No findings detected by the current CEDJSCAN rules.",
         "cli.fix": "Recommended fix",
         "cli.dataflow": "Data flow",
+        "cli.confidence": "Confidence",
+        "confidence.low": "low",
+        "confidence.medium": "medium",
+        "confidence.high": "high",
         "cli.total": "Total: {count} finding(s) — {summary}",
         "cli.history_empty": "No scans recorded in: {directory}",
         "cli.history_title": "CEDJSCAN history — {count} scan(s)",
@@ -107,6 +111,10 @@ CATALOGS: dict[str, dict[str, str]] = {
         "cli.no_findings": "Aucun constat détecté par les règles actuelles de CEDJSCAN.",
         "cli.fix": "Correctif recommandé",
         "cli.dataflow": "Flux de données",
+        "cli.confidence": "Confiance",
+        "confidence.low": "faible",
+        "confidence.medium": "moyenne",
+        "confidence.high": "élevée",
         "cli.total": "Total : {count} constat(s) — {summary}",
         "cli.history_empty": "Aucune analyse enregistrée dans : {directory}",
         "cli.history_title": "Historique CEDJSCAN — {count} analyse(s)",
@@ -264,10 +272,12 @@ def localize_finding(finding: Any, language: str | None = None) -> dict[str, Any
             "message": finding.message,
             "fix": finding.fix,
             "dataflow": getattr(finding, "dataflow", []),
+            "confidence": getattr(finding, "confidence", "medium"),
         }
         get_value = item.get
 
     item.setdefault("dataflow", [])
+    item.setdefault("confidence", "medium")
     if normalize_language(language) == "fr":
         return item
 
