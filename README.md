@@ -121,6 +121,25 @@ Les dossiers `tests`, `test`, `fixtures`, environnements virtuels, caches, `.git
 cedjscan ./mon-projet --config cedjscan.toml
 ```
 
+## Corrections automatiques prudentes
+
+\`--fix\` prépare un **aperçu diff uniquement** ; aucun fichier n'est modifié. Les corrections proposées sont limitées aux cas que CEDJSCAN peut vérifier :
+
+- \`yaml.load\` / \`yaml.unsafe_load\` : bascule vers \`yaml.safe_load\` (ou \`safe_load_all\`) ; un \`Loader\` explicitement non sûr est remplacé par \`SafeLoader\`.
+- \`verify=False\` : devient \`verify=True\`.
+- Cookies sensibles : ajout ou activation de \`secure=True\` et \`httponly=True\`, uniquement si les options ne sont pas dynamiques.
+- SQL SQLite : une f-string simple dans \`cursor.execute\` est convertie en paramètre \`?\` lorsque la connexion SQLite et la comparaison d'égalité sont reconnues sans ambiguïté.
+
+\`\`\`bash
+# Aperçu : aucun fichier modifié
+cedjscan ./mon-projet --fix
+
+# Application explicite, puis nouvelle analyse automatique
+cedjscan ./mon-projet --fix --apply
+\`\`\`
+
+Les corrections SQL ne sont pas proposées si le pilote ou le dialecte n'est pas identifié, si la f-string contient plusieurs expressions ou si l'interpolation n'est pas une valeur d'égalité simple. Les concaténations SQL complexes, les options de cookie dynamiques et les autres cas restent à corriger manuellement. Vérifiez toujours le diff et testez votre application avant de déployer.
+
 ## Compatibilité et distribution
 
 La version courante prend en charge Python **3.10 à 3.14**. Python 3.9 n'est plus inclus dans la matrice de prise en charge. Les distributions source et wheel sont construites et validées dans la CI sur chaque version annoncée. Le paquet conserve sa licence propriétaire, déclarée avec l'identifiant SPDX `LicenseRef-Proprietary` et le fichier `LICENSE`.
