@@ -26,6 +26,9 @@ def test_benchmark_table_renderer_combines_hidden_variants_references_and_clean_
     variants = {
         "by_family": {
             "SQLI": {"detected": 4, "tested": 5, "missed": ["helper"]}
+        },
+        "by_rule": {
+            "SQLI-002": {"detected": 4, "tested": 5, "missed": ["helper"]}
         }
     }
     references = {
