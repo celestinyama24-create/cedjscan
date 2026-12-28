@@ -152,3 +152,37 @@ def test_cli_uses_config_thresholds_and_explicit_options_override(tmp_path, caps
 def test_missing_explicit_config_is_rejected(tmp_path):
     with pytest.raises(ConfigError, match="introuvable"):
         load_scan_config(tmp_path, tmp_path / "missing.toml")
+
+
+def test_rule_can_be_disabled_and_tests_can_be_included(tmp_path):
+    (tmp_path / "cedjscan.toml").write_text(
+        '[scan]\\ninclude_tests = true\\n'
+        '[rules]\\n"SSRF-001" = false\\n',
+        encoding="utf-8",
+    )
+    tests_dir = tmp_path / "tests"
+    tests_dir.mkdir()
+    (tests_dir / "test_app.py").write_text(SSRF_SOURCE, encoding="utf-8")
+    result = scan_directory(tmp_path, config=load_scan_config(tmp_path))
+    assert not [item for item in result.findings if item.rule == "SSRF-001"]
+
+
+def test_config_rejects_non_string_thresholds_and_unknown_keys(tmp_path):
+    config_path = tmp_path / "cedjscan.toml"
+    config_path.write_text('[thresholds]\\nmin_confidence = []\\n', encoding="utf-8")
+    with pytest.raises(ConfigError, match="min_confidence"):
+        load_scan_config(tmp_path)
+    config_path.write_text('[scan]\\nunknown_option = true\\n', encoding="utf-8")
+    with pytest.raises(ConfigError, match="Clés"):
+        load_scan_config(tmp_path)
+
+
+def test_malformed_ignore_directive_is_rejected(tmp_path):
+    target = tmp_path / "malformed.py"
+    target.write_text(
+        "# cedjscan: ignore[SSRF-001]\\nvalue = 1\\n",
+        encoding="utf-8",
+    )
+    # La directive est syntaxiquement reconnue mais sa raison manque.
+    with pytest.raises(SuppressionError, match="raison est obligatoire"):
+        scan_directory(target)
