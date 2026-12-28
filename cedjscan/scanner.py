@@ -4,6 +4,7 @@ from __future__ import annotations
 import ast
 from .call_rules import _CallRulesMixin
 from .visitor_support import _VisitorSupportMixin
+from .config import ScanConfig
 from .result_models import Finding, ScanResult  # noqa: F401 - public compatibility re-export
 from .access_control import scan_access_control  # noqa: F401 - public compatibility re-export
 from .data_exposure import scan_sensitive_response_exposure  # noqa: F401 - public compatibility re-export
