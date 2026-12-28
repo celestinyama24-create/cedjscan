@@ -77,6 +77,13 @@
         "additionalProperties": true
       }
     },
+    "filters": {
+      "type": "object",
+      "properties": {
+        "min_confidence": { "enum": ["low", "medium", "high"] }
+      },
+      "additionalProperties": false
+    },
     "engagement": {
       "type": "object",
       "required": ["client", "reference"],
