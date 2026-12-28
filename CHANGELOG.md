@@ -1,4 +1,6 @@
 ## [Unreleased]
+- Phase 2.2 : confiance `high/medium/low` par constat, distincte de la sévérité ; `IDOR-001` et `DATA-001` expérimentales sont plafonnées à `low`. Nouveau filtre CLI `--min-confidence`, métadonnées JSON 1.4, propriétés SARIF, affichage PDF et tableau de bord. Schémas 1.2/1.3 conservés.
+- Validation Phase 2.2 : 750 tests réussis sur Python 3.10–3.14, couverture 95,60 % sur Python 3.12, ruff/mypy et auto-analyse propres.
 - Phase 2.1 : chaque constat expose un chemin source → étapes → puits dans la sortie texte, le JSON (schéma 1.3) et SARIF 2.1.0 (`codeFlows/threadFlows`). Dix cas de flux et les trois formats de sortie sont testés ; le schéma 1.2 reste disponible pour les anciens rapports.
 - Validation Phase 2.1 : 745 tests réussis sur Python 3.10–3.14, couverture 95,61 % sur Python 3.12, ruff/mypy réussis et auto-analyse CEDJSCAN à zéro constat.
 # Changelog
