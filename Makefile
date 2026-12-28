@@ -1,4 +1,4 @@
-.PHONY: bench-hidden bench-variants
+.PHONY: bench-hidden bench-variants benchmark-table
 
 bench-hidden:
 	python tests/bench_hidden.py --output artifacts/hidden-bench.json
