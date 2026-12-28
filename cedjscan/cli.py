@@ -37,6 +37,10 @@ def _print_text(result, language: str = "en") -> None:
         severity = translate(f"severity.{item['severity']}", language)
         print(f"[{severity.upper():8}] {location}  {item['rule']}")
         print(f"           {item['message']}")
+        flow = item.get("dataflow") or []
+        if flow:
+            labels = " → ".join(str(step.get("label", "")) for step in flow)
+            print(f"           {translate('cli.dataflow', language)} : {labels}")
         print(f"           {translate('cli.fix', language)} : {item['fix']}")
         print()
     counts = result.counts_by_severity
