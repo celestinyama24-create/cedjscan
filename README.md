@@ -242,9 +242,71 @@ pytest
 
 ## Validation sur un projet de référence
 
-Le workflow GitHub Actions **Reference security scan** analyse automatiquement après les changements du moteur, ou sur demande, deux instantanés épinglés : le projet Django volontairement vulnérable [PyGoat](https://github.com/vulnerable-apps/pygoat) et l'application Flask d'entraînement [Flask WebGoat](https://github.com/ShiftLeftSecurity/flask-webgoat).
+### Mesures de rappel/précision — Phase 1
 
-Le workflow télécharge uniquement les sources, n'installe pas les dépendances des projets cibles et n'exécute aucune application. Il conserve deux rapports JSON comme artefacts GitHub pendant 30 jours. Ces benchmarks permettent de suivre les constats au fil des évolutions ; ils ne constituent ni une certification ni une preuve d'absence de faux négatifs.
+### Banc caché — 30 cas vulnérables et 30 cas sûrs
+
+| Famille | TP | FN | Fausses alertes | TN | Rappel | Précision |
+|---|---:|---:|---:|---:|---:|---:|
+| CMD | 4 | 1 | 0 | 5 | 80% | 100% |
+| COOKIE | 4 | 0 | 0 | 4 | 100% | 100% |
+| IDOR | 4 | 0 | 0 | 4 | 100% | 100% |
+| REDIR | 4 | 0 | 0 | 4 | 100% | 100% |
+| SQLI | 5 | 0 | 0 | 5 | 100% | 100% |
+| SSRF | 4 | 0 | 0 | 4 | 100% | 100% |
+| XSS | 3 | 1 | 0 | 4 | 75% | 100% |
+
+### Variantes de formes source
+
+| Famille | Détectées | Testées | Variantes manquées |
+|---|---:|---:|---|
+| SQLI | 5 | 5 | aucune |
+| CMD | 5 | 5 | aucune |
+| XSS | 4 | 5 | intermediate |
+| SSRF | 5 | 5 | aucune |
+| REDIR | 5 | 5 | aucune |
+| COOKIE | 5 | 5 | aucune |
+| IDOR | 3 | 5 | import_alias, helper |
+| SEC | 1 | 5 | import_alias, intermediate, f_string, helper |
+
+#### Par identifiant de règle
+
+| Règle | Détectées | Testées | Variantes manquées |
+|---|---:|---:|---|
+| SQLI-001 | 3 | 5 | intermediate, helper |
+| SQLI-002 | 2 | 5 | import_alias, f_string, class_method |
+| CMD-001 | 2 | 5 | intermediate, f_string, class_method |
+| CMD-002 | 3 | 5 | import_alias, helper |
+| XSS-001 | 3 | 5 | intermediate, f_string |
+| XSS-002 | 1 | 5 | import_alias, intermediate, helper, class_method |
+| XSS-003 | 0 | 5 | import_alias, intermediate, f_string, helper, class_method |
+| SSRF-001 | 5 | 5 | aucune |
+| REDIR-001 | 5 | 5 | aucune |
+| COOKIE-001 | 5 | 5 | aucune |
+| IDOR-001 | 3 | 5 | import_alias, helper |
+| SEC-001 | 1 | 5 | import_alias, intermediate, f_string, helper |
+
+### Références publiques — revue manuelle
+
+| Projet | TP | FP | Conditionnels | FN | Rappel | Précision |
+|---|---:|---:|---:|---:|---:|---:|
+| pygoat | 56 | 12 | 1 | 0 | 100% | 82% |
+| flask_webgoat | 8 | 0 | 0 | 0 | 100% | 100% |
+| vulpy_bad | 8 | 3 | 2 | 0 | 100% | 73% |
+| vulpy_good | 7 | 1 | 2 | 0 | 100% | 88% |
+
+### Applications propres
+
+- Flask et Django : 0 constat sur les exemples propres.
+- Requests : 0 constat élevé/critique ; 1 candidat de sévérité inférieure.
+
+> Le rappel/précision du banc caché mesure uniquement les 60 cas synthétiques étiquetés. Les projets publics sont des snapshots épinglés et triés manuellement ; ces chiffres ne constituent pas une garantie de précision en production.
+
+Le workflow GitHub Actions **Reference security scan** analyse des instantanés épinglés de [PyGoat](https://github.com/vulnerable-apps/pygoat), de [Flask WebGoat](https://github.com/ShiftLeftSecurity/flask-webgoat) et de [VulPy](https://github.com/fportantier/vulpy), dans ses répertoires bad/ et good/. Les constats sont comparés à une liste de revue manuelle versionnée ; les seuils bloquent les nouvelles alertes non triées et les régressions de rappel. Le répertoire good/ de VulPy n'est pas présumé propre.
+
+Le workflow **Clean application scan** contrôle aussi des exemples Flask/Django propres et le code source de [Requests](https://github.com/psf/requests), épinglé sur un commit précis. Aucun projet cible n'est exécuté et ses dépendances ne sont pas installées. Le scan Requests conserve un candidat UPLOAD-003 de sévérité informative lié à l'objet client request.files, sans constat élevé/critique.
+
+Les rapports JSON sont conservés comme artefacts GitHub pendant 30 jours. Les benchmarks synthétiques et les revues manuelles ne constituent ni une certification ni une preuve d'absence de faux négatifs.
 
 ## Préparation d'une livraison
 
