@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ast
 from pathlib import Path
+from typing import Any
 
 from .access_control import scan_access_control
 from .config import ScanConfig
@@ -19,7 +20,7 @@ def scan_python_file(
     path: Path,
     result: ScanResult,
     external_function_taint_summaries: dict[tuple[str, str], list[dict[str, object]]] | None,
-    visitor_cls: type[ast.NodeVisitor],
+    visitor_cls: type[Any],
 ) -> None:
     finding_start = len(result.findings)
     try:
