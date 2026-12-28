@@ -297,7 +297,7 @@ def _parse_grants(statements: list[_Statement]) -> list[_Grant]:
         target_kind = "function" if "FUNCTION" in kind else "table"
         for target in _split_targets(match.group("target")):
             if kind.startswith("ALL "):
-                normalized_target = " ".join(target.lower().split())
+                normalized_target = f"{kind.lower()} {' '.join(target.lower().split())}"
             elif target_kind == "function":
                 qualified = re.match(rf"({_QUALIFIED})\s*\(", target, re.IGNORECASE)
                 if qualified is None:
