@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/celestinyama24-create/cedjscan/blob/main/schemas/report-1.4.schema.json",
+  "title": "CEDJSCAN JSON report 1.4",
+  "description": "Stable structure emitted by CEDJSCAN build_report for schema_version 1.4.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "tool",
+    "version",
+    "language",
+    "target",
+    "generated_at",
+    "summary",
+    "findings"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.4" },
+    "tool": { "enum": ["cedjscan", "secuscan"] },
+    "version": { "type": "string" },
+    "language": { "enum": ["en", "fr", "es", "de"] },
+    "target": { "type": "string" },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "summary": {
+      "type": "object",
+      "required": ["total_findings", "by_severity", "risk_level"],
+      "properties": {
+        "total_findings": { "type": "integer", "minimum": 0 },
+        "by_severity": {
+          "type": "object",
+          "required": ["critique", "haute", "moyenne", "faible", "info"],
+          "properties": {
+            "critique": { "type": "integer", "minimum": 0 },
+            "haute": { "type": "integer", "minimum": 0 },
+            "moyenne": { "type": "integer", "minimum": 0 },
+            "faible": { "type": "integer", "minimum": 0 },
+            "info": { "type": "integer", "minimum": 0 }
+          },
+          "additionalProperties": false
+        },
+        "risk_level": {
+          "enum": ["critique", "haute", "moyenne", "faible", "info", "aucun"]
+        }
+      },
+      "additionalProperties": true
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "line", "rule", "severity", "message", "fix", "dataflow", "confidence"],
+        "properties": {
+          "file": { "type": "string" },
+          "line": { "type": "integer", "minimum": 1 },
+          "rule": { "type": "string", "minLength": 1 },
+          "severity": { "enum": ["critique", "haute", "moyenne", "faible", "info"] },
+          "message": { "type": "string" },
+          "fix": { "type": "string" },
+          "message_source": { "type": "string" },
+          "confidence": { "enum": ["low", "medium", "high"] },
+          "dataflow": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "object",
+              "required": ["kind", "label", "file", "line"],
+              "properties": {
+                "kind": { "enum": ["source", "step", "sink"] },
+                "label": { "type": "string", "minLength": 1 },
+                "file": { "type": "string" },
+                "line": { "type": "integer", "minimum": 1 }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "engagement": {
+      "type": "object",
+      "required": ["client", "reference"],
+      "properties": {
+        "client": { "type": "string" },
+        "reference": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": true
+}
