@@ -1,0 +1,32 @@
+name: Phase 0 quality checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install static quality tools
+        run: python -m pip install --upgrade ruff mypy
+      - name: Lint changed Python modules, tests and fixtures
+        run: |
+          ruff check \
+            cedjscan/call_rules.py \
+            cedjscan/access_control.py \
+            tests/test_user_corpus.py \
+            tests/fixtures/user_corpus \
+            tests/fixtures/labelled_corpus/vulnerable/idor_filter_pk_delete.py \
+            tests/fixtures/labelled_corpus/clean/idor_filter_pk_delete_owner.py \
+            tests/fixtures/labelled_corpus/clean/django_cookie_options_dict.py \
+            tests/fixtures/labelled_corpus/clean/redirect_relative_only.py
+      - name: Type-check changed analysis modules
+        run: mypy --ignore-missing-imports --follow-imports=skip cedjscan/call_rules.py cedjscan/access_control.py
