@@ -30,5 +30,40 @@ jobs:
           python -m build
       - name: Run tests
         run: pytest --cov=cedjscan --cov-report=term-missing
+      - name: Run CEDJSCAN self-analysis (expect zero findings)
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          set +e
+          secuscan cedjscan --json --no-history --fail-on info > artifacts/self-scan.json
+          scan_status=$?
+          set -e
+          if [ "$scan_status" -gt 1 ]; then
+            echo "CEDJSCAN self-analysis failed with exit code $scan_status"
+            exit "$scan_status"
+          fi
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path("artifacts/self-scan.json").read_text(encoding="utf-8"))
+          findings = report.get("findings", [])
+          for finding in findings:
+              print(
+                  f"{finding.get('rule')} {finding.get('file')}:{finding.get('line')} "
+                  f"{finding.get('message')}"
+              )
+          if findings:
+              raise SystemExit(f"Self-analysis produced {len(findings)} finding(s)")
+          print("CEDJSCAN self-analysis: 0 finding")
+          PY
       - name: Evaluate labelled security corpus
         run: python tests/evaluate_labelled_corpus.py
+      - name: Upload self-analysis report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: cedjscan-self-analysis
+          path: artifacts/self-scan.json
+          if-no-files-found: warn
+          retention-days: 30

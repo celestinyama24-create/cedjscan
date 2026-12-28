@@ -1,0 +1,408 @@
+{
+  "vulnerable": [
+    {
+      "id": "sqli_01",
+      "family": "SQLI",
+      "function": "sqli_01",
+      "expected_rules": [
+        "SQLI-001",
+        "SQLI-002"
+      ]
+    },
+    {
+      "id": "sqli_02",
+      "family": "SQLI",
+      "function": "sqli_02",
+      "expected_rules": [
+        "SQLI-001",
+        "SQLI-002"
+      ]
+    },
+    {
+      "id": "sqli_03",
+      "family": "SQLI",
+      "function": "sqli_03",
+      "expected_rules": [
+        "SQLI-001",
+        "SQLI-002"
+      ]
+    },
+    {
+      "id": "sqli_04",
+      "family": "SQLI",
+      "function": "sqli_04",
+      "expected_rules": [
+        "SQLI-001",
+        "SQLI-002"
+      ]
+    },
+    {
+      "id": "sqli_05",
+      "family": "SQLI",
+      "function": "sqli_05",
+      "expected_rules": [
+        "SQLI-001",
+        "SQLI-002"
+      ]
+    },
+    {
+      "id": "cmd_01",
+      "family": "CMD",
+      "function": "cmd_01",
+      "expected_rules": [
+        "CMD-001",
+        "CMD-002"
+      ]
+    },
+    {
+      "id": "cmd_02",
+      "family": "CMD",
+      "function": "cmd_02",
+      "expected_rules": [
+        "CMD-001",
+        "CMD-002"
+      ]
+    },
+    {
+      "id": "cmd_03",
+      "family": "CMD",
+      "function": "cmd_03",
+      "expected_rules": [
+        "CMD-001",
+        "CMD-002"
+      ]
+    },
+    {
+      "id": "cmd_04",
+      "family": "CMD",
+      "function": "cmd_04",
+      "expected_rules": [
+        "CMD-001",
+        "CMD-002"
+      ]
+    },
+    {
+      "id": "cmd_05",
+      "family": "CMD",
+      "function": "cmd_05",
+      "expected_rules": [
+        "CMD-001",
+        "CMD-002"
+      ]
+    },
+    {
+      "id": "xss_01",
+      "family": "XSS",
+      "function": "xss_01",
+      "expected_rules": [
+        "XSS-001",
+        "XSS-003"
+      ]
+    },
+    {
+      "id": "xss_02",
+      "family": "XSS",
+      "function": "xss_02",
+      "expected_rules": [
+        "XSS-001",
+        "XSS-003"
+      ]
+    },
+    {
+      "id": "xss_03",
+      "family": "XSS",
+      "function": "xss_03",
+      "expected_rules": [
+        "XSS-002"
+      ]
+    },
+    {
+      "id": "xss_04",
+      "family": "XSS",
+      "function": "xss_04",
+      "expected_rules": [
+        "XSS-002"
+      ]
+    },
+    {
+      "id": "ssrf_01",
+      "family": "SSRF",
+      "function": "ssrf_01",
+      "expected_rules": [
+        "SSRF-001"
+      ]
+    },
+    {
+      "id": "ssrf_02",
+      "family": "SSRF",
+      "function": "ssrf_02",
+      "expected_rules": [
+        "SSRF-001"
+      ]
+    },
+    {
+      "id": "ssrf_03",
+      "family": "SSRF",
+      "function": "ssrf_03",
+      "expected_rules": [
+        "SSRF-001"
+      ]
+    },
+    {
+      "id": "ssrf_04",
+      "family": "SSRF",
+      "function": "ssrf_04",
+      "expected_rules": [
+        "SSRF-001"
+      ]
+    },
+    {
+      "id": "redir_01",
+      "family": "REDIR",
+      "function": "redir_01",
+      "expected_rules": [
+        "REDIR-001"
+      ]
+    },
+    {
+      "id": "redir_02",
+      "family": "REDIR",
+      "function": "redir_02",
+      "expected_rules": [
+        "REDIR-001"
+      ]
+    },
+    {
+      "id": "redir_03",
+      "family": "REDIR",
+      "function": "redir_03",
+      "expected_rules": [
+        "REDIR-001"
+      ]
+    },
+    {
+      "id": "redir_04",
+      "family": "REDIR",
+      "function": "redir_04",
+      "expected_rules": [
+        "REDIR-001"
+      ]
+    },
+    {
+      "id": "cookie_01",
+      "family": "COOKIE",
+      "function": "cookie_01",
+      "expected_rules": [
+        "COOKIE-001"
+      ]
+    },
+    {
+      "id": "cookie_02",
+      "family": "COOKIE",
+      "function": "cookie_02",
+      "expected_rules": [
+        "COOKIE-001"
+      ]
+    },
+    {
+      "id": "cookie_03",
+      "family": "COOKIE",
+      "function": "cookie_03",
+      "expected_rules": [
+        "COOKIE-001"
+      ]
+    },
+    {
+      "id": "cookie_04",
+      "family": "COOKIE",
+      "function": "cookie_04",
+      "expected_rules": [
+        "COOKIE-001"
+      ]
+    },
+    {
+      "id": "idor_01",
+      "family": "IDOR",
+      "function": "idor_01",
+      "expected_rules": [
+        "IDOR-001"
+      ]
+    },
+    {
+      "id": "idor_02",
+      "family": "IDOR",
+      "function": "idor_02",
+      "expected_rules": [
+        "IDOR-001"
+      ]
+    },
+    {
+      "id": "idor_03",
+      "family": "IDOR",
+      "function": "idor_03",
+      "expected_rules": [
+        "IDOR-001"
+      ]
+    },
+    {
+      "id": "idor_04",
+      "family": "IDOR",
+      "function": "idor_04",
+      "expected_rules": [
+        "IDOR-001"
+      ]
+    }
+  ],
+  "clean": [
+    {
+      "id": "sqli_safe_01",
+      "family": "SQLI",
+      "function": "sqli_safe_01"
+    },
+    {
+      "id": "sqli_safe_02",
+      "family": "SQLI",
+      "function": "sqli_safe_02"
+    },
+    {
+      "id": "sqli_safe_03",
+      "family": "SQLI",
+      "function": "sqli_safe_03"
+    },
+    {
+      "id": "sqli_safe_04",
+      "family": "SQLI",
+      "function": "sqli_safe_04"
+    },
+    {
+      "id": "sqli_safe_05",
+      "family": "SQLI",
+      "function": "sqli_safe_05"
+    },
+    {
+      "id": "cmd_safe_01",
+      "family": "CMD",
+      "function": "cmd_safe_01"
+    },
+    {
+      "id": "cmd_safe_02",
+      "family": "CMD",
+      "function": "cmd_safe_02"
+    },
+    {
+      "id": "cmd_safe_03",
+      "family": "CMD",
+      "function": "cmd_safe_03"
+    },
+    {
+      "id": "cmd_safe_04",
+      "family": "CMD",
+      "function": "cmd_safe_04"
+    },
+    {
+      "id": "cmd_safe_05",
+      "family": "CMD",
+      "function": "cmd_safe_05"
+    },
+    {
+      "id": "xss_safe_01",
+      "family": "XSS",
+      "function": "xss_safe_01"
+    },
+    {
+      "id": "xss_safe_02",
+      "family": "XSS",
+      "function": "xss_safe_02"
+    },
+    {
+      "id": "xss_safe_03",
+      "family": "XSS",
+      "function": "xss_safe_03"
+    },
+    {
+      "id": "xss_safe_04",
+      "family": "XSS",
+      "function": "xss_safe_04"
+    },
+    {
+      "id": "ssrf_safe_01",
+      "family": "SSRF",
+      "function": "ssrf_safe_01"
+    },
+    {
+      "id": "ssrf_safe_02",
+      "family": "SSRF",
+      "function": "ssrf_safe_02"
+    },
+    {
+      "id": "ssrf_safe_03",
+      "family": "SSRF",
+      "function": "ssrf_safe_03"
+    },
+    {
+      "id": "ssrf_safe_04",
+      "family": "SSRF",
+      "function": "ssrf_safe_04"
+    },
+    {
+      "id": "redir_safe_01",
+      "family": "REDIR",
+      "function": "redir_safe_01"
+    },
+    {
+      "id": "redir_safe_02",
+      "family": "REDIR",
+      "function": "redir_safe_02"
+    },
+    {
+      "id": "redir_safe_03",
+      "family": "REDIR",
+      "function": "redir_safe_03"
+    },
+    {
+      "id": "redir_safe_04",
+      "family": "REDIR",
+      "function": "redir_safe_04"
+    },
+    {
+      "id": "cookie_safe_01",
+      "family": "COOKIE",
+      "function": "cookie_safe_01"
+    },
+    {
+      "id": "cookie_safe_02",
+      "family": "COOKIE",
+      "function": "cookie_safe_02"
+    },
+    {
+      "id": "cookie_safe_03",
+      "family": "COOKIE",
+      "function": "cookie_safe_03"
+    },
+    {
+      "id": "cookie_safe_04",
+      "family": "COOKIE",
+      "function": "cookie_safe_04"
+    },
+    {
+      "id": "idor_safe_01",
+      "family": "IDOR",
+      "function": "idor_safe_01"
+    },
+    {
+      "id": "idor_safe_02",
+      "family": "IDOR",
+      "function": "idor_safe_02"
+    },
+    {
+      "id": "idor_safe_03",
+      "family": "IDOR",
+      "function": "idor_safe_03"
+    },
+    {
+      "id": "idor_safe_04",
+      "family": "IDOR",
+      "function": "idor_safe_04"
+    }
+  ]
+}

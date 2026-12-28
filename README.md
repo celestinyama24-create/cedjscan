@@ -21,8 +21,8 @@ Les pages de détail conservent la langue du rapport enregistré par défaut, ma
 | `SQLI-001/002` | Critique | Injection SQL (f-string, concaténation, variable dans une requête, wrappers usuels `query_db`/`execute_query`/`run_query`) |
 | `SEC-001` | Critique | Secret codé en dur (mot de passe, clé API, token) |
 | `SEC-002` | Critique | Identifiants intégrés dans une URL de base de données |
-| `CMD-001/002/003` | Critique / Haute | Injection de commandes (`os.system`, `subprocess` avec `shell=True`, `os.popen`, `asyncio.create_subprocess_shell`) |
-| `XSS-001/002/003/010` | Haute / Moyenne | XSS (`mark_safe`, `render_template_string`, réponses HTML Flask/Django contenant des données de requête, filtre `|safe`) |
+| `CMD-001/002` | Critique / Haute | Injection de commandes (`os.system`, `subprocess` avec `shell=True`, `os.popen`) |
+| `XSS-001/003/010` | Haute / Moyenne | XSS (`mark_safe`, réponses HTML Flask/Django contenant des données de requête, filtre `|safe`) |
 | `DESER-001/002` | Haute | Désérialisation non sûre (YAML non sûr, `pickle`, `dill`, `cloudpickle`, `joblib`, `shelve`, `torch.load` sans `weights_only=True`, `numpy.load` avec `allow_pickle=True`) |
 | `ARCHIVE-001` | Haute | Extraction TAR sans filtre `data` explicite ou avec `fully_trusted` (risque de traversée de chemins selon la version Python) |
 | `TMP-001` | Moyenne | Utilisation de `tempfile.mktemp()` sans création atomique du fichier (risque de course) |
@@ -35,6 +35,7 @@ Les pages de détail conservent la langue du rapport enregistré par défaut, ma
 | `CSRF-001` | Moyenne | Vue Django décorée avec `csrf_exempt` (à vérifier selon les protections alternatives) |
 | `COOKIE-001` | Moyenne | Cookie de session/authentification créé notamment par `HttpResponse`/`JsonResponse.set_cookie()` Django sans attributs `Secure` et/ou `HttpOnly` explicites ; prend en compte les options transmises par `**dict` et ignore `delete_cookie` |
 | `COOKIE-002` | Moyenne | Cookie sensible avec `SameSite=None` sans `Secure` |
+| `COOKIE-003/004` | Moyenne | Cookies Django de session/CSRF explicitement configurés sans `Secure` ou sans `HttpOnly` |
 | `UPLOAD-001` | Haute | Enregistrement d'un téléversement avec un nom fourni par l'utilisateur sans assainissement détecté |
 | `UPLOAD-002` | Moyenne | Utilisation du type MIME déclaré par le client dans une décision de validation (à confirmer par une vérification indépendante du contenu) |
 | `UPLOAD-003` | Info | Absence de limite Flask `MAX_CONTENT_LENGTH` repérée dans le code analysé malgré un téléversement |
@@ -42,9 +43,11 @@ Les pages de détail conservent la langue du rapport enregistré par défaut, ma
 | `TLS-002` | Haute | Création d'un contexte SSL avec `ssl._create_unverified_context()` sans validation des certificats |
 | `TLS-003` | Haute | Utilisation explicite de protocoles SSL/TLS obsolètes (`SSLv2`, `SSLv3`, TLS 1.0 ou TLS 1.1) |
 | `CRYPTO-001` | Moyenne | Utilisation de MD5 ou SHA-1 via `hashlib` sans `usedforsecurity=False` explicite |
+| `CRYPTO-002` | Haute | Générateur pseudo-aléatoire `random` utilisé pour créer un jeton, nonce ou identifiant lié à la sécurité |
 | `JWT-001` | Critique | Décodage JWT avec vérification de signature désactivée |
 | `JWT-002` | Haute | Utilisation de l'algorithme JWT non signé `none` |
 | `CFG-001` | Moyenne | Paramètre `DEBUG=True` ou mode debug explicitement activé (à confirmer selon la configuration de production) |
+| `CFG-002` | Moyenne | Paramètres Django de transport et d'hôtes affaiblis (`ALLOWED_HOSTS=['*']`, HSTS nul, redirection HTTPS ou nosniff désactivés) |
 | `CFG-003` | Moyenne | Politiques Django de référent et d'isolation inter-origines explicitement affaiblies |
 | `EVAL-001/002` | Haute | `eval()` / `exec()` |
 | `DEP-001` | Haute | Dépendance Python avec vulnérabilité connue (via pip-audit) |
@@ -242,9 +245,113 @@ pytest
 
 ## Validation sur un projet de référence
 
-Le workflow GitHub Actions **Reference security scan** analyse automatiquement après les changements du moteur, ou sur demande, deux instantanés épinglés : le projet Django volontairement vulnérable [PyGoat](https://github.com/vulnerable-apps/pygoat) et l'application Flask d'entraînement [Flask WebGoat](https://github.com/ShiftLeftSecurity/flask-webgoat).
+### Mesures de rappel/précision — Phase 1
 
-Le workflow télécharge uniquement les sources, n'installe pas les dépendances des projets cibles et n'exécute aucune application. Il conserve deux rapports JSON comme artefacts GitHub pendant 30 jours. Ces benchmarks permettent de suivre les constats au fil des évolutions ; ils ne constituent ni une certification ni une preuve d'absence de faux négatifs.
+### Banc caché — 30 cas vulnérables et 30 cas sûrs
+
+| Famille | TP | FN | Fausses alertes | TN | Rappel | Précision |
+|---|---:|---:|---:|---:|---:|---:|
+| CMD | 4 | 1 | 0 | 5 | 80% | 100% |
+| COOKIE | 4 | 0 | 0 | 4 | 100% | 100% |
+| IDOR | 4 | 0 | 0 | 4 | 100% | 100% |
+| REDIR | 4 | 0 | 0 | 4 | 100% | 100% |
+| SQLI | 5 | 0 | 0 | 5 | 100% | 100% |
+| SSRF | 4 | 0 | 0 | 4 | 100% | 100% |
+| XSS | 3 | 1 | 0 | 4 | 75% | 100% |
+
+### Variantes de formes source
+
+| Famille | Détectées | Testées | Variantes manquées |
+|---|---:|---:|---|
+| SQLI | 5 | 5 | aucune |
+| CMD | 5 | 5 | aucune |
+| XSS | 5 | 5 | aucune |
+| SSRF | 5 | 5 | aucune |
+| REDIR | 5 | 5 | aucune |
+| COOKIE | 5 | 5 | aucune |
+| IDOR | 3 | 5 | import_alias, helper |
+| SEC | 5 | 5 | aucune |
+| CRYPTO | 5 | 5 | aucune |
+| DESER | 5 | 5 | aucune |
+| EVAL | 4 | 5 | import_alias |
+| JWT | 4 | 5 | intermediate |
+| ARCHIVE | 3 | 5 | intermediate, helper |
+| TMP | 5 | 5 | aucune |
+| PATH | 5 | 5 | aucune |
+| XXE | 4 | 5 | intermediate |
+| CSRF | 4 | 5 | intermediate |
+| TLS | 5 | 5 | aucune |
+| CFG | 5 | 5 | aucune |
+| UPLOAD | 4 | 5 | import_alias |
+| PARSE | 5 | 5 | aucune |
+| DEP | 5 | 5 | aucune |
+
+#### Par identifiant de règle
+
+| Règle | Détectées | Testées | Variantes manquées |
+|---|---:|---:|---|
+| SQLI-001 | 3 | 5 | intermediate, helper |
+| SQLI-002 | 2 | 5 | import_alias, f_string, class_method |
+| CMD-001 | 2 | 5 | intermediate, f_string, class_method |
+| CMD-002 | 3 | 5 | import_alias, helper |
+| XSS-001 | 2 | 5 | intermediate, f_string, class_method |
+| XSS-003 | 2 | 5 | import_alias, f_string, helper |
+| XSS-010 | 5 | 5 | aucune |
+| SSRF-001 | 5 | 5 | aucune |
+| REDIR-001 | 5 | 5 | aucune |
+| COOKIE-001 | 5 | 5 | aucune |
+| COOKIE-002 | 5 | 5 | aucune |
+| COOKIE-003 | 5 | 5 | aucune |
+| COOKIE-004 | 5 | 5 | aucune |
+| IDOR-001 | 3 | 5 | import_alias, helper |
+| SEC-001 | 1 | 5 | import_alias, intermediate, f_string, helper |
+| SEC-002 | 5 | 5 | aucune |
+| CRYPTO-001 | 5 | 5 | aucune |
+| CRYPTO-002 | 3 | 5 | intermediate, helper |
+| DESER-001 | 5 | 5 | aucune |
+| DESER-002 | 5 | 5 | aucune |
+| EVAL-001 | 4 | 5 | import_alias |
+| EVAL-002 | 4 | 5 | import_alias |
+| JWT-001 | 4 | 5 | intermediate |
+| JWT-002 | 3 | 5 | intermediate, f_string |
+| ARCHIVE-001 | 3 | 5 | intermediate, helper |
+| TMP-001 | 5 | 5 | aucune |
+| PATH-001 | 5 | 5 | aucune |
+| XXE-001 | 4 | 5 | intermediate |
+| CSRF-001 | 4 | 5 | intermediate |
+| TLS-001 | 4 | 5 | intermediate |
+| TLS-002 | 5 | 5 | aucune |
+| TLS-003 | 3 | 5 | intermediate, helper |
+| CFG-001 | 3 | 5 | intermediate, f_string |
+| CFG-002 | 5 | 5 | aucune |
+| CFG-003 | 4 | 5 | f_string |
+| UPLOAD-001 | 3 | 5 | import_alias, helper |
+| UPLOAD-002 | 2 | 5 | import_alias, intermediate, helper |
+| UPLOAD-003 | 4 | 5 | import_alias |
+| PARSE-001 | 5 | 5 | aucune |
+| DEP-001 | 5 | 5 | aucune |
+
+### Références publiques — revue manuelle
+
+| Projet | TP | FP | Conditionnels | FN | Rappel | Précision |
+|---|---:|---:|---:|---:|---:|---:|
+| pygoat | 56 | 12 | 1 | 0 | 100% | 82% |
+| flask_webgoat | 8 | 0 | 0 | 0 | 100% | 100% |
+| vulpy_bad | 8 | 3 | 2 | 0 | 100% | 73% |
+| vulpy_good | 7 | 1 | 2 | 0 | 100% | 88% |
+
+### Applications propres
+
+- Flask et Django : 0 constat sur les exemples propres.
+- Requests : 0 constat élevé/critique ; 1 candidat de sévérité inférieure.
+
+> Le rappel/précision du banc caché mesure uniquement les 60 cas synthétiques étiquetés. Les projets publics sont des snapshots épinglés et triés manuellement ; ces chiffres ne constituent pas une garantie de précision en production.
+
+Le workflow GitHub Actions **Reference security scan** analyse des instantanés épinglés de [PyGoat](https://github.com/vulnerable-apps/pygoat), de [Flask WebGoat](https://github.com/ShiftLeftSecurity/flask-webgoat) et de [VulPy](https://github.com/fportantier/vulpy), dans ses répertoires bad/ et good/. Les constats sont comparés à une liste de revue manuelle versionnée ; les seuils bloquent les nouvelles alertes non triées et les régressions de rappel. Le répertoire good/ de VulPy n'est pas présumé propre.
+
+Le workflow **Clean application scan** contrôle aussi des exemples Flask/Django propres et le code source de [Requests](https://github.com/psf/requests), épinglé sur un commit précis. Aucun projet cible n'est exécuté et ses dépendances ne sont pas installées. Le scan Requests conserve un candidat UPLOAD-003 de sévérité informative lié à l'objet client request.files, sans constat élevé/critique.
+
+Les rapports JSON sont conservés comme artefacts GitHub pendant 30 jours. Les benchmarks synthétiques et les revues manuelles ne constituent ni une certification ni une preuve d'absence de faux négatifs.
 
 ## Préparation d'une livraison
 
