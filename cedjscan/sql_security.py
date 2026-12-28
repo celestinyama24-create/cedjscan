@@ -513,7 +513,14 @@ def scan_sql_files(paths: list[Path], result: ScanResult) -> None:
                 "Vérifier les droits et l'encodage UTF-8, puis relancer l'analyse.",
             )
             continue
-        statements.extend(_iter_statements(path, source))
+        try:
+            statements.extend(_iter_statements(path, source))
+        except (RecursionError, MemoryError):
+            result.add(
+                str(path), 0, "PARSE-001", "Info",
+                "Fichier SQL trop complexe pour être analysé en toute sécurité.",
+                "Réduire les constructions pathologiques et relancer l'analyse.",
+            )
 
     tables, rls_enabled = _parse_tables_and_rls(statements)
     functions, altered_search_path = _parse_functions(statements)
