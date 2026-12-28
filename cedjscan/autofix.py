@@ -385,7 +385,7 @@ def build_fix_plan(findings: list[Finding]) -> list[FilePatch]:
             with tempfile.TemporaryDirectory(prefix="cedjscan-fix-check-") as directory:
                 temporary_path = Path(directory) / path.name
                 temporary_path.write_bytes(
-                    (b"\\xef\\xbb\\xbf" if has_bom else b"") + updated_bytes
+                    (b"\xef\xbb\xbf" if has_bom else b"") + updated_bytes
                 )
                 from .scanner import scan_directory
 
@@ -396,7 +396,7 @@ def build_fix_plan(findings: list[Finding]) -> list[FilePatch]:
         if any((item.rule, item.line) in remaining for item in selected):
             continue
 
-        stored_bytes = (b"\\xef\\xbb\\xbf" if has_bom else b"") + updated_bytes
+        stored_bytes = (b"\xef\xbb\xbf" if has_bom else b"") + updated_bytes
         diff = "".join(
             difflib.unified_diff(
                 source.splitlines(keepends=True),
