@@ -339,7 +339,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
 
     severity_aliases = {"critical": "critique", "high": "haute", "medium": "moyenne", "low": "faible"}
     threshold = None if fail_on == "none" else SEVERITY_ORDER.index(severity_aliases.get(fail_on, fail_on))
-    should_fail = any(
+    should_fail = threshold is not None and any(
         finding.severity in SEVERITY_ORDER[:threshold + 1]
         for finding in result.findings
     )
