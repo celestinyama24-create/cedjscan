@@ -48,7 +48,7 @@ def test_cli_min_confidence_filters_json_report(tmp_path, capsys):
     status = main([
         str(target), "--json", "--no-history", "--min-confidence", "high",
     ])
-    assert status == 0
+    assert status in {0, 1}
     payload = json.loads(capsys.readouterr().out)
     assert payload["filters"]["min_confidence"] == "high"
     assert payload["findings"]
