@@ -44,8 +44,13 @@ def parse_suppression_directives(source: str, filename: str) -> list[Suppression
         for token in tokens:
             if token.type != tokenize.COMMENT:
                 continue
-            match = _DIRECTIVE.match(token.string.strip())
+            comment = token.string.strip()
+            match = _DIRECTIVE.match(comment)
             if not match:
+                if comment.lower().startswith("# cedjscan:") and "ignore" in comment.lower():
+                    raise SuppressionError(
+                        f"{filename}:{token.start[0]}: directive cedjscan ignore mal formée."
+                    )
                 continue
             rule, reason = match.group(1).upper(), (match.group(2) or "").strip()
             if not reason:
