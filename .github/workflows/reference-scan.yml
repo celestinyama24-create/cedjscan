@@ -84,12 +84,15 @@ jobs:
           print("\n".join(lines))
           PY
 
+      - name: Enforce reviewed PyGoat recall and false-alert thresholds
+        run: python tests/reference_bench.py --project pygoat --output artifacts/pygoat-reference-bench.json
+
       - name: Upload JSON report
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
           name: secuscan-pygoat-reference-report
-          path: artifacts/pygoat-report.json
+          path: artifacts/*.json
           if-no-files-found: warn
           retention-days: 30
 
@@ -161,12 +164,15 @@ jobs:
           print("\n".join(lines))
           PY
 
+      - name: Enforce reviewed Flask WebGoat recall and false-alert thresholds
+        run: python tests/reference_bench.py --project flask_webgoat --output artifacts/flask-webgoat-reference-bench.json
+
       - name: Upload JSON report
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
           name: secuscan-flask-webgoat-reference-report
-          path: artifacts/flask-webgoat-report.json
+          path: artifacts/*.json
           if-no-files-found: warn
           retention-days: 30
 
@@ -233,11 +239,13 @@ jobs:
               summary.write("\n".join(lines) + "\n\n")
           print("\n".join(lines))
           PY
+      - name: Enforce reviewed VulPy recall and false-alert thresholds
+        run: python tests/reference_bench.py --project vulpy_bad --project vulpy_good --output artifacts/vulpy-reference-bench.json
       - name: Upload VulPy JSON reports
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
           name: secuscan-vulpy-reference-reports
-          path: artifacts/vulpy-*-report.json
+          path: artifacts/*.json
           if-no-files-found: warn
           retention-days: 30
