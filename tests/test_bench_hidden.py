@@ -1,4 +1,9 @@
-from tests.bench_hidden import check_thresholds, evaluate_hidden
+from pathlib import Path
+import runpy
+
+_bench = runpy.run_path(str(Path(__file__).with_name("bench_hidden.py")))
+check_thresholds = _bench["check_thresholds"]
+evaluate_hidden = _bench["evaluate_hidden"]
 
 
 def test_hidden_benchmark_contains_exactly_thirty_vulnerable_and_clean_cases():
