@@ -10,6 +10,8 @@ from typing import List, Optional
 
 from . import __version__
 from .i18n import localize_finding, normalize_language, translate
+from .config import ConfigError, load_scan_config
+from .suppression import SuppressionError
 from .dependency_audit import (
     DependencyAuditBatchError,
     DependencyAuditError,
