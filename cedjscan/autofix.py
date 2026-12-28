@@ -267,9 +267,9 @@ def _sqlite_fstring_fix(
     marker = "__CEDJSCAN_PARAMETER__"
     marked = prefix + marker + suffix
     pattern = re.compile(
-        r"(?i)\\b(?:where|and|or)\\s+[a-z_][a-z0-9_.]*\\s*=\\s*(['\\\"]?)"
+        r"(?i)\b(?:where|and|or)\s+[a-z_][a-z0-9_.]*\s*=\s*(['\"]?)"
         + re.escape(marker)
-        + r"\\1(?=\\s|$|[);,])"
+        + r"\1(?=\s|$|[);,])"
     )
     match = pattern.search(marked)
     if match is None:
@@ -325,7 +325,7 @@ def build_fix_plan(findings: list[Finding]) -> list[FilePatch]:
             continue
         try:
             original_bytes = path.read_bytes()
-            has_bom = original_bytes.startswith(b"\\xef\\xbb\\xbf")
+            has_bom = original_bytes.startswith(b"\xef\xbb\xbf")
             source = original_bytes.decode("utf-8-sig" if has_bom else "utf-8")
             tree = ast.parse(source, filename=filename)
         except (OSError, UnicodeError, SyntaxError, RecursionError, MemoryError):
