@@ -415,8 +415,8 @@ def _policy_findings(statements: list[_Statement], result: ScanResult) -> None:
 
 
 def _has_restrictive_policy(sql: str) -> bool:
-    match = re.search(r"\bAS\s+(RESTRICTIVE|PERMISSIVE)\b", sql, re.IGNORECASE)
-    return bool(match and match.group(1).upper() == "RESTRICTIVE")
+    normalized = re.sub(r"\s+", " ", sql).upper()
+    return " AS RESTRICTIVE " in f" {normalized} "
 
 
 def _scan_grants(
@@ -440,12 +440,12 @@ def _scan_grants(
         if not grant.roles.intersection(anon_roles):
             continue
         if grant.target_kind == "table":
-            if grant.target == "ALL TABLES IN SCHEMA public":
+            if grant.target == "all tables in schema public":
                 all_public_tables.append(grant)
             elif grant.target.startswith("public."):
                 table_grants.setdefault(grant.target, []).append(grant)
         else:
-            if grant.target == "ALL FUNCTIONS IN SCHEMA public":
+            if grant.target == "all functions in schema public":
                 all_public_functions.append(grant)
             elif grant.target.startswith("public."):
                 function_grants.setdefault(grant.target, []).append(grant)
