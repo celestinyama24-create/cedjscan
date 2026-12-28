@@ -10,7 +10,7 @@ from .result_models import ScanResult
 from .rule_metadata import KNOWN_RULE_IDS
 
 _DIRECTIVE = re.compile(
-    r"^#\\s*cedjscan\\s*:\\s*ignore\\[([A-Z]{2,8}-\\d{3})\\](?:\\s+(.*?))?\\s*$",
+    r"^#\s*cedjscan\s*:\s*ignore\[([A-Z]{2,8}-\d{3})\](?:\s+(.*?))?\s*$",
     re.IGNORECASE,
 )
 
