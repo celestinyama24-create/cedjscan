@@ -28,6 +28,16 @@ def test_sqlite_cursor_detection_supports_direct_connection_chain_and_empty_anno
     assert autofix._sqlite_cursor_names(tree, {"sqlite3"}) == {"cursor"}
 
 
+def test_sqlite_cursor_detection_rejects_reassigned_connection_or_cursor():
+    tree = ast.parse(
+        "import sqlite3\n"
+        'connection = sqlite3.connect(":memory:")\n'
+        "cursor = connection.cursor()\n"
+        "connection = other_connection\n"
+    )
+    assert autofix._sqlite_cursor_names(tree, {"sqlite3"}) == set()
+
+
 def test_sensitive_cookie_key_recognition_supports_keyword_attribute_and_name():
     keyword, _ = _call('response.set_cookie(key="session_id", value=token)')
     attribute, _ = _call("response.set_cookie(settings.SESSION_COOKIE_NAME, token)")
