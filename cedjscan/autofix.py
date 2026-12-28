@@ -85,7 +85,8 @@ def _is_sqlite_connect(node: ast.AST, aliases: set[str]) -> bool:
 
 def _sqlite_cursor_names(tree: ast.AST, aliases: set[str]) -> set[str]:
     connections: set[str] = set()
-    cursors: set[str] = set()
+    direct_cursors: set[str] = set()
+    cursor_origins: dict[str, str] = {}
     assignments: dict[str, int] = defaultdict(int)
 
     for node in ast.walk(tree):
@@ -107,17 +108,25 @@ def _sqlite_cursor_names(tree: ast.AST, aliases: set[str]) -> set[str]:
                 and isinstance(value.func.value, ast.Name)
                 and value.func.value.id in connections
             ):
-                cursors.add(name)
+                cursor_origins[name] = value.func.value.id
             elif (
                 isinstance(value, ast.Call)
                 and isinstance(value.func, ast.Attribute)
                 and value.func.attr == "cursor"
                 and _is_sqlite_connect(value.func.value, aliases)
             ):
-                cursors.add(name)
+                direct_cursors.add(name)
 
-    # Avoid guessing when a local name is reassigned or shadowed.
-    return {name for name in cursors if assignments[name] == 1}
+    # Avoid guessing when either the cursor or its connection is reassigned.
+    return {
+        name
+        for name in direct_cursors | set(cursor_origins)
+        if assignments[name] == 1
+        and (
+            name in direct_cursors
+            or assignments[cursor_origins[name]] == 1
+        )
+    }
 
 
 def _is_sensitive_cookie_key(call: ast.Call) -> bool:
