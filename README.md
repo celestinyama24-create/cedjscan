@@ -21,8 +21,8 @@ Les pages de détail conservent la langue du rapport enregistré par défaut, ma
 | `SQLI-001/002` | Critique | Injection SQL (f-string, concaténation, variable dans une requête, wrappers usuels `query_db`/`execute_query`/`run_query`) |
 | `SEC-001` | Critique | Secret codé en dur (mot de passe, clé API, token) |
 | `SEC-002` | Critique | Identifiants intégrés dans une URL de base de données |
-| `CMD-001/002/003` | Critique / Haute | Injection de commandes (`os.system`, `subprocess` avec `shell=True`, `os.popen`, `asyncio.create_subprocess_shell`) |
-| `XSS-001/002/003/010` | Haute / Moyenne | XSS (`mark_safe`, `render_template_string`, réponses HTML Flask/Django contenant des données de requête, filtre `|safe`) |
+| `CMD-001/002` | Critique / Haute | Injection de commandes (`os.system`, `subprocess` avec `shell=True`, `os.popen`) |
+| `XSS-001/003/010` | Haute / Moyenne | XSS (`mark_safe`, réponses HTML Flask/Django contenant des données de requête, filtre `|safe`) |
 | `DESER-001/002` | Haute | Désérialisation non sûre (YAML non sûr, `pickle`, `dill`, `cloudpickle`, `joblib`, `shelve`, `torch.load` sans `weights_only=True`, `numpy.load` avec `allow_pickle=True`) |
 | `ARCHIVE-001` | Haute | Extraction TAR sans filtre `data` explicite ou avec `fully_trusted` (risque de traversée de chemins selon la version Python) |
 | `TMP-001` | Moyenne | Utilisation de `tempfile.mktemp()` sans création atomique du fichier (risque de course) |
@@ -35,6 +35,7 @@ Les pages de détail conservent la langue du rapport enregistré par défaut, ma
 | `CSRF-001` | Moyenne | Vue Django décorée avec `csrf_exempt` (à vérifier selon les protections alternatives) |
 | `COOKIE-001` | Moyenne | Cookie de session/authentification créé notamment par `HttpResponse`/`JsonResponse.set_cookie()` Django sans attributs `Secure` et/ou `HttpOnly` explicites ; prend en compte les options transmises par `**dict` et ignore `delete_cookie` |
 | `COOKIE-002` | Moyenne | Cookie sensible avec `SameSite=None` sans `Secure` |
+| `COOKIE-003/004` | Moyenne | Cookies Django de session/CSRF explicitement configurés sans `Secure` ou sans `HttpOnly` |
 | `UPLOAD-001` | Haute | Enregistrement d'un téléversement avec un nom fourni par l'utilisateur sans assainissement détecté |
 | `UPLOAD-002` | Moyenne | Utilisation du type MIME déclaré par le client dans une décision de validation (à confirmer par une vérification indépendante du contenu) |
 | `UPLOAD-003` | Info | Absence de limite Flask `MAX_CONTENT_LENGTH` repérée dans le code analysé malgré un téléversement |
@@ -42,9 +43,11 @@ Les pages de détail conservent la langue du rapport enregistré par défaut, ma
 | `TLS-002` | Haute | Création d'un contexte SSL avec `ssl._create_unverified_context()` sans validation des certificats |
 | `TLS-003` | Haute | Utilisation explicite de protocoles SSL/TLS obsolètes (`SSLv2`, `SSLv3`, TLS 1.0 ou TLS 1.1) |
 | `CRYPTO-001` | Moyenne | Utilisation de MD5 ou SHA-1 via `hashlib` sans `usedforsecurity=False` explicite |
+| `CRYPTO-002` | Haute | Générateur pseudo-aléatoire `random` utilisé pour créer un jeton, nonce ou identifiant lié à la sécurité |
 | `JWT-001` | Critique | Décodage JWT avec vérification de signature désactivée |
 | `JWT-002` | Haute | Utilisation de l'algorithme JWT non signé `none` |
 | `CFG-001` | Moyenne | Paramètre `DEBUG=True` ou mode debug explicitement activé (à confirmer selon la configuration de production) |
+| `CFG-002` | Moyenne | Paramètres Django de transport et d'hôtes affaiblis (`ALLOWED_HOSTS=['*']`, HSTS nul, redirection HTTPS ou nosniff désactivés) |
 | `CFG-003` | Moyenne | Politiques Django de référent et d'isolation inter-origines explicitement affaiblies |
 | `EVAL-001/002` | Haute | `eval()` / `exec()` |
 | `DEP-001` | Haute | Dépendance Python avec vulnérabilité connue (via pip-audit) |
