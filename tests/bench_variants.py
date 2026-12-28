@@ -16,6 +16,7 @@ RULES = {
     "REDIR": {"REDIR-001"},
     "COOKIE": {"COOKIE-001"},
     "IDOR": {"IDOR-001"},
+    "SEC": {"SEC-001"},
 }
 
 # Each family is exercised through import alias, intermediate variable,
@@ -70,7 +71,13 @@ VARIANTS = {
         ("helper", "def supplied_id(request):\n    return request.args.get('id')\ndef run(request):\n    document = Document.query.get(supplied_id(request))\n    document.delete()\n"),
         ("class_method", "class Handler:\n    def run(self, document_id):\n        document = Document.query.filter_by(id=document_id).first_or_404()\n        document.delete()\n"),
     ],
-}
+    "SEC": [
+        ("import_alias", "from os import getenv as read_env\nSECRET_KEY = read_env('SECRET_KEY', 'hardcoded-secret-value-01')\n"),
+        ("intermediate", "DEFAULT_SECRET = 'hardcoded-secret-value-02'\nSECRET_KEY = DEFAULT_SECRET\n"),
+        ("f_string", "SECRET_KEY = f'hardcoded-secret-value-03'\n"),
+        ("helper", "def default_secret():\n    return 'hardcoded-secret-value-04'\nSECRET_KEY = default_secret()\n"),
+        ("class_method", "class Settings:\n    SECRET_KEY = 'hardcoded-secret-value-05'\n"),
+    ],}
 
 
 def generate_variants() -> list[dict]:
@@ -106,6 +113,7 @@ def evaluate_variants() -> dict:
                 "variant": variant["variant"],
                 "filename": variant["filename"],
                 "detected": matched,
+                "detected_rules": sorted(observed.intersection(variant["expected_rules"])),
                 "observed_rules": sorted(observed),
             })
     by_family = {}
@@ -116,9 +124,22 @@ def evaluate_variants() -> dict:
             "detected": sum(item["detected"] for item in family_results),
             "missed": [item["variant"] for item in family_results if not item["detected"]],
         }
+    by_rule = {}
+    for family, rules in RULES.items():
+        family_results = [item for item in results if item["family"] == family]
+        for rule in sorted(rules):
+            by_rule[rule] = {
+                "tested": len(family_results),
+                "detected": sum(rule in item["detected_rules"] for item in family_results),
+                "missed": [
+                    item["variant"] for item in family_results
+                    if rule not in item["detected_rules"]
+                ],
+            }
     return {
         "total_variants": len(results),
         "by_family": by_family,
+        "by_rule": by_rule,
         "variants": results,
     }
 
