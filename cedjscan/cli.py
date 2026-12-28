@@ -163,7 +163,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
     if args.history and args.show_history:
         parser.error("--history et --show-history ne peuvent pas être utilisés ensemble.")
     if args.history or args.show_history:
-        if args.path or args.json or args.pdf or args.sarif or args.baseline or args.dependencies or args.no_history:
+        if args.path or args.json or args.pdf or args.sarif or args.baseline or args.dependencies or args.no_history or args.min_confidence != "low":
             parser.error("Les commandes d'historique ne se combinent pas avec les options d'analyse.")
         try:
             if args.history:
