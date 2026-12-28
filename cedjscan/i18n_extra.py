@@ -104,6 +104,7 @@ CATALOG_TRANSLATIONS = {
     "de": {
         "cli.no_findings": "Die aktuellen CEDJSCAN-Regeln haben keine Befunde erkannt.",
         "cli.fix": "Empfohlene Behebung",
+        "cli.dataflow": "Datenfluss",
         "cli.total": "Gesamt: {count} Befund(e) — {summary}",
         "cli.history_empty": "Keine Scans gespeichert unter: {directory}",
         "cli.history_title": "CEDJSCAN-Verlauf — {count} Scan(s)",
