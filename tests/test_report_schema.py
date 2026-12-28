@@ -21,7 +21,7 @@ def test_report_schema_is_valid_json_and_declares_contract():
     }
     finding = schema["properties"]["findings"]["items"]
     assert set(finding["required"]) == {
-        "file", "line", "rule", "severity", "message", "fix", "dataflow", "confidence", "dataflow",
+        "file", "line", "rule", "severity", "message", "fix", "dataflow", "confidence",
     }
 
 
@@ -44,7 +44,8 @@ def test_generated_report_matches_documented_required_fields():
 
 def test_json_schema_validates_generated_reports():
     from copy import deepcopy
-    from jsonschema import Draft202012Validator, FormatChecker
+    import pytest
+    from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 
     result = ScanResult()
     result.add(
@@ -59,6 +60,15 @@ def test_json_schema_validates_generated_reports():
     Draft202012Validator.check_schema(schema)
     validator = Draft202012Validator(schema, format_checker=FormatChecker())
     validator.validate(report)
+
+    report_with_filter = deepcopy(report)
+    report_with_filter["filters"] = {"min_confidence": "high"}
+    validator.validate(report_with_filter)
+
+    invalid_filter = deepcopy(report)
+    invalid_filter["filters"] = {"min_confidence": "urgent"}
+    with pytest.raises(ValidationError):
+        validator.validate(invalid_filter)
 
     # Les rapports historiques restent valides pendant la migration douce.
     legacy_report = deepcopy(report)
