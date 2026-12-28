@@ -13,7 +13,7 @@ from .rule_constants import (
     SEV_INFO,
     SEV_LOW,
     SEV_MEDIUM,
-)
+)  # noqa: F401 - public compatibility re-export
 from .config_rules import _has_database_url_credentials, scan_config_file  # noqa: F401 - public compatibility re-export
 from .template_rules import scan_template_file  # noqa: F401 - public compatibility re-export
 from .settings_rules import _SettingsRulesMixin
