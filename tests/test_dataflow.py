@@ -93,4 +93,4 @@ def test_json_text_and_sarif_exports_preserve_dataflow(tmp_path, capsys):
 
 def test_json_report_schema_is_bumped_for_dataflow():
     payload = build_report(type("Result", (), {"findings": []})())
-    assert payload["schema_version"] == "1.3"
+    assert payload["schema_version"] == "1.4"

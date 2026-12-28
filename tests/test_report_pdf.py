@@ -150,3 +150,38 @@ def test_export_pdf_preserves_existing_report_when_generation_fails(tmp_path, mo
 
     assert destination.read_bytes() == b"previous report"
     assert sorted(path.name for path in tmp_path.iterdir()) == ["existing.pdf"]
+
+
+def test_export_pdf_includes_finding_confidence(tmp_path, monkeypatch):
+    from secuscan import report_pdf
+
+    captured_text = []
+
+    def capture_build(self, story, **kwargs):
+        def collect(item):
+            if hasattr(item, "getPlainText"):
+                captured_text.append(item.getPlainText())
+            for row in getattr(item, "_cellvalues", []):
+                for cell in row:
+                    collect(cell)
+
+        for element in story:
+            collect(element)
+
+    monkeypatch.setattr(report_pdf.SimpleDocTemplate, "build", capture_build)
+    export_pdf(
+        {
+            "language": "en",
+            "target": "demo",
+            "summary": {"by_severity": {}},
+            "findings": [{
+                "file": "app.py", "line": 4, "rule": "TLS-001",
+                "severity": "haute", "message": "TLS verification disabled.",
+                "fix": "Keep verification enabled.", "confidence": "high",
+            }],
+        },
+        str(tmp_path / "confidence.pdf"),
+    )
+
+    assert "Confidence" in captured_text
+    assert "high" in captured_text

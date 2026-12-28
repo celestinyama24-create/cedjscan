@@ -32,7 +32,7 @@ Les pages de détail conservent la langue du rapport enregistré par défaut, ma
 | `REDIR-001` | Moyenne | Redirection dont la destination provient d'une donnée de requête ; reconnaît les allowlists d'hôtes, `url_has_allowed_host_and_scheme`, `url_for`/`reverse` et les gardes exigeant un chemin relatif (schéma et autorité absents) |
 | `XXE-001` | Haute | Activation explicite des entités externes SAX ou options dangereuses de `lxml.etree.XMLParser` |
 | `IDOR-001` | Moyenne (expérimental) | Accès ou mutation ORM via un identifiant contrôlé, notamment `filter(...).delete()`, `filter_by(...).delete()`, `get_object_or_404` et `get_or_404`, sans filtre propriétaire ni contrôle de permission reconnu ; candidat à vérifier, pas preuve d'IDOR |
-| `DATA-001` | Moyenne (candidat) | Ligne complète issue de `SELECT *` renvoyée par une route HTTP ; vérifier l'exposition de champs privés et le schéma de réponse |
+| `DATA-001` | Moyenne (expérimental) | Ligne complète issue de `SELECT *` renvoyée par une route HTTP ; vérifier l'exposition de champs privés et le schéma de réponse |
 | `CSRF-001` | Moyenne | Vue Django décorée avec `csrf_exempt` (à vérifier selon les protections alternatives) |
 | `COOKIE-001` | Moyenne | Cookie de session/authentification créé notamment par `HttpResponse`/`JsonResponse.set_cookie()` Django sans attributs `Secure` et/ou `HttpOnly` explicites ; prend en compte les options transmises par `**dict` et ignore `delete_cookie` |
 | `COOKIE-002` | Moyenne | Cookie sensible avec `SameSite=None` sans `Secure` |
@@ -57,7 +57,7 @@ Le diagnostic `PARSE-001` est informatif : il signale un fichier Python, templat
 
 ## Flux de données dans les constats
 
-Chaque constat inclut un chemin structuré **source → étapes → puits**. La sortie texte affiche ce chemin, le rapport JSON le conserve dans `dataflow` (schéma 1.3), et SARIF 2.1.0 l'expose dans `codeFlows/threadFlows`.
+Chaque constat inclut un chemin structuré **source → étapes → puits**. La sortie texte affiche ce chemin, le rapport JSON le conserve dans `dataflow` (schéma 1.4), et SARIF 2.1.0 l'expose dans `codeFlows/threadFlows`.
 
 Exemple simplifié pour une destination HTTP contrôlée par la requête :
 
@@ -67,7 +67,25 @@ source : request.args.get('url')       app.py:10
 puits  : requests.get(url)             app.py:11
 ```
 
-Les étapes contiennent le type (`source`, `step`, `sink`), le libellé, le fichier et la ligne. Pour les règles de configuration sans flux utilisateur, le rapport relie la déclaration de configuration au constat. Les propagations par fonctions locales peuvent être résumées ; ce chemin explique l'analyse statique et ne constitue pas une preuve d'exploitabilité. Le schéma JSON 1.2 est conservé pour la compatibilité des anciens rapports.
+Les étapes contiennent le type (`source`, `step`, `sink`), le libellé, le fichier et la ligne. Pour les règles de configuration sans flux utilisateur, le rapport relie la déclaration de configuration au constat. Les propagations par fonctions locales peuvent être résumées ; ce chemin explique l'analyse statique et ne constitue pas une preuve d'exploitabilité. Les schémas JSON 1.2 et 1.3 restent disponibles pour lire les anciens rapports.
+
+## Niveau de confiance
+
+La confiance décrit la solidité de l'indice statique ; elle est distincte de la sévérité (impact potentiel).
+
+- **high** : preuve statique directe ou configuration explicitement dangereuse.
+- **medium** : motif crédible, mais une partie du contexte d'exécution reste à confirmer.
+- **low** : heuristique, information contextuelle ou règle expérimentale.
+
+Les règles expérimentales `IDOR-001` et `DATA-001` sont plafonnées à `low`, même si un appelant demande explicitement `high`. Par défaut, `low` affiche tous les constats.
+
+Filtrer les constats moins certains :
+
+```bash
+cedjscan ./mon-projet --min-confidence high
+```
+
+Les niveaux de confiance figurent dans la sortie texte, le JSON (schéma 1.4), SARIF, le rapport PDF et le tableau de bord local.
 
 ## Compatibilité et distribution
 

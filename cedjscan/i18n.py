@@ -12,6 +12,10 @@ CATALOGS: dict[str, dict[str, str]] = {
         "cli.no_findings": "No findings detected by the current CEDJSCAN rules.",
         "cli.fix": "Recommended fix",
         "cli.dataflow": "Data flow",
+        "cli.confidence": "Confidence",
+        "confidence.low": "low",
+        "confidence.medium": "medium",
+        "confidence.high": "high",
         "cli.total": "Total: {count} finding(s) — {summary}",
         "cli.history_empty": "No scans recorded in: {directory}",
         "cli.history_title": "CEDJSCAN history — {count} scan(s)",
@@ -45,12 +49,14 @@ CATALOGS: dict[str, dict[str, str]] = {
         "report.file_line": "File / line",
         "report.description": "Description",
         "report.recommendation": "Recommended remediation",
+        "report.confidence": "Confidence",
         "severity.critique": "critical",
         "severity.haute": "high",
         "severity.moyenne": "medium",
         "severity.faible": "low",
         "severity.info": "info",
         "risk.none": "none",
+        "web.confidence": "Confidence",
         "web.subtitle": "Security dashboard · local read-only view",
         "web.back": "← Back to scan history",
         "web.detail_title": "Scan details",
@@ -107,6 +113,10 @@ CATALOGS: dict[str, dict[str, str]] = {
         "cli.no_findings": "Aucun constat détecté par les règles actuelles de CEDJSCAN.",
         "cli.fix": "Correctif recommandé",
         "cli.dataflow": "Flux de données",
+        "cli.confidence": "Confiance",
+        "confidence.low": "faible",
+        "confidence.medium": "moyenne",
+        "confidence.high": "élevée",
         "cli.total": "Total : {count} constat(s) — {summary}",
         "cli.history_empty": "Aucune analyse enregistrée dans : {directory}",
         "cli.history_title": "Historique CEDJSCAN — {count} analyse(s)",
@@ -140,12 +150,14 @@ CATALOGS: dict[str, dict[str, str]] = {
         "report.file_line": "Fichier / ligne",
         "report.description": "Description",
         "report.recommendation": "Correction recommandée",
+        "report.confidence": "Confiance",
         "severity.critique": "critique",
         "severity.haute": "haute",
         "severity.moyenne": "moyenne",
         "severity.faible": "faible",
         "severity.info": "info",
         "risk.none": "aucun",
+        "web.confidence": "Confiance",
         "web.subtitle": "Tableau de bord de sécurité · consultation locale",
         "web.back": "← Retour à l'historique",
         "web.detail_title": "Détail de l'analyse",
@@ -264,10 +276,12 @@ def localize_finding(finding: Any, language: str | None = None) -> dict[str, Any
             "message": finding.message,
             "fix": finding.fix,
             "dataflow": getattr(finding, "dataflow", []),
+            "confidence": getattr(finding, "confidence", "medium"),
         }
         get_value = item.get
 
     item.setdefault("dataflow", [])
+    item.setdefault("confidence", "medium")
     if normalize_language(language) == "fr":
         return item
 

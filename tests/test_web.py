@@ -56,6 +56,7 @@ def test_dashboard_lists_saved_scan_and_detail(tmp_path):
     assert detail.status_code == 200
     assert "Injection SQL détectée" in detail_page
     assert "Utiliser une requête paramétrée." in detail_page
+    assert "Confiance: moyenne" in detail_page
 
 
 def test_dashboard_defaults_to_english_and_switches_language(tmp_path):
