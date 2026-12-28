@@ -42,6 +42,8 @@ class _Visitor(_VisitorSupportMixin, _SettingsRulesMixin, _UploadRulesMixin, _Im
         self.filename = filename
         self.result = result
         self.dynamic_sql_names: dict[str, str] = {}
+        self.dataflow_sources: dict[str, dict[str, str | int]] = {}
+        self.dataflow_steps: dict[str, list[dict[str, str | int]]] = {}
         self.dynamic_sql_container_items: dict[str, dict[str | int, str]] = {}
         self.known_sql_container_keys: dict[str, set[str | int]] = {}
         self.module_aliases: dict[str, str] = {}
@@ -84,8 +86,152 @@ class _Visitor(_VisitorSupportMixin, _SettingsRulesMixin, _UploadRulesMixin, _Im
         self._security_sensitive_assignment = False
         self._active_function: ast.FunctionDef | ast.AsyncFunctionDef | None = None
 
+    _REQUEST_FIELDS = {
+        "args", "form", "values", "GET", "POST", "FILES", "json",
+        "body", "data", "headers", "COOKIES", "query", "query_params",
+        "params", "match_info",
+    }
+
+    def _is_request_container(self, node: ast.AST) -> bool:
+        if not isinstance(node, ast.Attribute) or node.attr not in self._REQUEST_FIELDS:
+            return False
+        if not isinstance(node.value, ast.Name):
+            return False
+        base = node.value.id
+        imported = self.imported_names.get(base, "")
+        return base == "request" or imported.endswith(".request")
+
+    def _request_source_expression(self, node: ast.AST) -> ast.AST | None:
+        candidates: list[ast.AST] = []
+        for item in ast.walk(node):
+            if (
+                isinstance(item, ast.Call)
+                and isinstance(item.func, ast.Attribute)
+                and item.func.attr in {"get", "getlist", "get_json"}
+                and self._is_request_container(item.func.value)
+            ):
+                candidates.append(item)
+            elif isinstance(item, ast.Subscript) and self._is_request_container(item.value):
+                candidates.append(item)
+            elif self._is_request_container(item):
+                candidates.append(item)
+            elif isinstance(item, ast.Name) and item.id in self.pydantic_model_names:
+                candidates.append(item)
+        return max(candidates, key=lambda item: sum(1 for _ in ast.walk(item)), default=None)
+
+    def _dataflow_for_assignment(
+        self, value: ast.AST, target_name: str, line: int
+    ) -> tuple[dict[str, str | int], list[dict[str, str | int]]]:
+        source = self._request_source_expression(value)
+        if source is not None:
+            origin: dict[str, str | int] = {
+                "kind": "source",
+                "label": ast.unparse(source)[:180],
+                "file": self.filename,
+                "line": getattr(source, "lineno", line),
+            }
+            steps: list[dict[str, str | int]] = []
+        else:
+            inherited = next(
+                (
+                    name
+                    for item in ast.walk(value)
+                    for name in [item.id if isinstance(item, ast.Name) else ast.unparse(item)]
+                    if name in self.dataflow_sources
+                ),
+                None,
+            )
+            if inherited is not None:
+                origin = self.dataflow_sources[inherited].copy()
+                steps = [step.copy() for step in self.dataflow_steps.get(inherited, [])]
+            else:
+                origin = {
+                    "kind": "source",
+                    "label": "Entrée de requête propagée par une fonction locale",
+                    "file": self.filename,
+                    "line": line,
+                }
+                steps = []
+        expression = ast.unparse(value)[:180]
+        steps.append({
+            "kind": "step",
+            "label": f"{target_name} = {expression}",
+            "file": self.filename,
+            "line": line,
+        })
+        return origin, steps
+
+    def _build_dataflow(self, node: ast.AST, rule: str) -> list[dict[str, str | int]]:
+        sink_line = getattr(node, "lineno", 0)
+        sink_label = ast.unparse(node).replace("\\n", " ")[:180]
+        tainted_name = next(
+            (
+                name
+                for item in ast.walk(node)
+                for name in [
+                    item.id if isinstance(item, ast.Name)
+                    else ast.unparse(item) if isinstance(item, ast.Attribute)
+                    else ""
+                ]
+                if name in self.dataflow_sources
+            ),
+            None,
+        )
+        if tainted_name is not None:
+            source = self.dataflow_sources[tainted_name].copy()
+            steps = [step.copy() for step in self.dataflow_steps.get(tainted_name, [])]
+        else:
+            source_expression = self._request_source_expression(node)
+            if source_expression is not None:
+                source = {
+                    "kind": "source",
+                    "label": ast.unparse(source_expression)[:180],
+                    "file": self.filename,
+                    "line": getattr(source_expression, "lineno", sink_line),
+                }
+                steps = []
+            elif self._contains_request_path(node):
+                source = {
+                    "kind": "source",
+                    "label": "Entrée de requête propagée par une fonction locale",
+                    "file": self.filename,
+                    "line": sink_line,
+                }
+                steps = [{
+                    "kind": "step",
+                    "label": "Propagation interprocédurale vers le puits",
+                    "file": self.filename,
+                    "line": sink_line,
+                }]
+            else:
+                source = {
+                    "kind": "source",
+                    "label": ast.unparse(node)[:180] or f"Valeur analysée pour {rule}",
+                    "file": self.filename,
+                    "line": sink_line,
+                }
+                steps = []
+        return [
+            source,
+            *steps,
+            {
+                "kind": "sink",
+                "label": sink_label or rule,
+                "file": self.filename,
+                "line": sink_line,
+            },
+        ]
+
     def _flag(self, node: ast.AST, rule: str, severity: str, message: str, fix: str) -> None:
-        self.result.add(self.filename, getattr(node, "lineno", 0), rule, severity, message, fix)
+        self.result.add(
+            self.filename,
+            getattr(node, "lineno", 0),
+            rule,
+            severity,
+            message,
+            fix,
+            dataflow=self._build_dataflow(node, rule),
+        )
 
 
 def scan_python_file(
