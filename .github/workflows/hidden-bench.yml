@@ -1,0 +1,42 @@
+name: Hidden security benchmark
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - "tests/fixtures/hidden_bench/**"
+      - "tests/bench_hidden.py"
+      - "tests/test_bench_hidden.py"
+      - "Makefile"
+      - ".github/workflows/hidden-bench.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  hidden-benchmark:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install CEDJSCAN and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[test]"
+      - name: Validate benchmark gate and fixture counts
+        run: pytest -q tests/test_bench_hidden.py
+      - name: Run hidden benchmark
+        run: make bench-hidden
+      - name: Upload hidden benchmark report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: cedjscan-hidden-benchmark
+          path: artifacts/hidden-bench.json
+          if-no-files-found: warn
+          retention-days: 30
