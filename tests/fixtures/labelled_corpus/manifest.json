@@ -87,6 +87,11 @@
       [
         "IDOR-001"
       ]
+    ],
+    "idor_filter_pk_delete.py": [
+      [
+        "IDOR-001"
+      ]
     ]
   },
   "clean": [
@@ -106,6 +111,9 @@
     "secret_key_environment_required.py",
     "secret_key_getenv_without_default.py",
     "idor_query_alias_owner_filter.py",
-    "idor_query_alias_chained_owner_filter.py"
+    "idor_query_alias_chained_owner_filter.py",
+    "idor_filter_pk_delete_owner.py",
+    "django_cookie_options_dict.py",
+    "redirect_relative_only.py"
   ]
 }
