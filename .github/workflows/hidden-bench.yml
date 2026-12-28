@@ -32,11 +32,13 @@ jobs:
         run: pytest -q tests/test_bench_hidden.py
       - name: Run hidden benchmark
         run: make bench-hidden
+      - name: Run source-shape variants
+        run: make bench-variants
       - name: Upload hidden benchmark report
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: cedjscan-hidden-benchmark
-          path: artifacts/hidden-bench.json
+          name: cedjscan-phase1-benchmark-reports
+          path: artifacts/*-report.json
           if-no-files-found: warn
           retention-days: 30
