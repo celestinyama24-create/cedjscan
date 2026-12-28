@@ -419,12 +419,6 @@
           "classification": "true_positive"
         },
         {
-          "rule": "COOKIE-001",
-          "path": "introduction/views.py",
-          "line": 1102,
-          "classification": "true_positive"
-        },
-        {
           "rule": "SEC-001",
           "path": "pygoat/settings.py",
           "line": 25,
