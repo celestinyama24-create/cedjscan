@@ -44,12 +44,16 @@ La feuille de route de référence est désormais `FEUILLE_DE_ROUTE_CEDJSCAN.md`
 - 0.1 REDIR-001 : quatre cas vulnérables détectés ; quatre cas sûrs non signalés. Les gardes qui rejettent toute destination avec un schéma ou une autorité et ne conservent que les chemins relatifs sont reconnus. `url_for` et `reverse` restent acceptés.
 - 0.2 COOKIE-001 : quatre cas vulnérables détectés ; aucun cas sûr signalé. Les options explicites dans un dictionnaire local transmis par `**options` sont résolues ; `delete_cookie` est ignoré.
 - 0.3 IDOR-001 : sept cas vulnérables détectés ; aucun cas sûr signalé. Couverture de `filter(pk=...).delete()`, `filter_by(...).delete()`, `get_object_or_404`, `get_or_404` suivi d'une écriture, filtres propriétaires multi-conditions, accès lié à `request.user` et route publique explicite.
-- Les six tests d'acceptation `tests/test_user_corpus.py` passent dans la suite complète. CI : 721 tests réussis et couverture 95,33 % sur Python 3.10, 3.11, 3.12, 3.13 et 3.14 ; analyse propre Flask/Django et benchmark de contrôle d'accès réussis.
-- Corpus labellisé enrichi de cas vulnérables/sûrs correspondants. README et CHANGELOG actualisés.
+- Les six tests d'acceptation `tests/test_user_corpus.py` passent dans la suite complète. CI : 725 tests réussis et couverture 95,33 % sur Python 3.10, 3.11, 3.12, 3.13 et 3.14 ; analyse propre Flask/Django et benchmark de contrôle d'accès réussis.
+- Corpus labellisé enrichi de cas vulnérables/sûrs correspondants. README et CHANGELOG actualisés. PR #227 fusionnée (commit `aa4393e7b1f7f566db5991b47936716dc4964bc9`).
 
 ## En cours
 
-- Phase 1 — mesurer honnêtement. Aucune tâche de la phase 1 n'est déclarée terminée.
+- Phase 1 — mesurer honnêtement.
+- 1.1 : corpus caché isolé en place (30 vulnérables / 30 sûrs, 7 familles) ; seuils initiaux rappel 75–80 % et zéro fausse alerte par famille. Les métriques effectives attendent l'exécution CI.
+- 1.2 : générateur de 35 variantes (5 par famille : alias d'import, variable intermédiaire, f-string, helper, méthode de classe) ; le rapport des variantes manquées attend l'exécution CI.
+- 1.3 : porte cachée et test de porte volontairement cassée ajoutés. Les mesures externes VulPy/PyGoat et le scan propre Requests restent à intégrer et valider.
+- Décision : le banc caché reste séparé du corpus de développement ; les résultats synthétiques sont des mesures de régression, pas une garantie de précision en production.
 
 ## Reste à faire
 
@@ -62,6 +66,8 @@ La feuille de route de référence est désormais `FEUILLE_DE_ROUTE_CEDJSCAN.md`
 
 ## SUITE
 
-1. Rester dans la phase 1 jusqu'à validation de 1.1, 1.2 et 1.3, y compris le test de la porte CI volontairement cassée.
-2. Générer et publier le tableau rappel/précision par famille dans le README ; seulement alors déclarer la phase 1 terminée.
-3. Ne commencer la phase 2 qu'après preuve de tous les critères de sortie de phase 1.
+1. Exécuter et valider `make bench-hidden` : 30 vulnérables / 30 sûrs, rappel et fausses alertes par famille, seuils respectés.
+2. Exécuter `make bench-variants` : cinq variantes par famille et rapport explicite des variantes manquées.
+3. Mesurer VulPy et PyGoat avec triage source des constats, puis mesurer le scan propre de Requests et le baseline Flask.
+4. Faire échouer le CI sur seuils manqués et sur une porte volontairement cassée.
+5. Générer et publier le tableau rappel/précision par famille dans le README ; seulement alors déclarer la phase 1 terminée.
