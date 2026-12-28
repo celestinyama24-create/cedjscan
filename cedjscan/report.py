@@ -29,7 +29,7 @@ def build_report(
     risk_level = highest or "aucun"
 
     payload: Dict[str, Any] = {
-        "schema_version": "1.3",
+        "schema_version": "1.4",
         "tool": "cedjscan",
         "version": __version__,
         "language": locale,
