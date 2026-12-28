@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-EXPERIMENTAL_RULES = frozenset({"IDOR-001", "DATA-001"})
+EXPERIMENTAL_RULES = frozenset({"IDOR-001", "DATA-001", "DB-001", "DB-002", "DB-003", "DB-004", "DB-005"})
 
 KNOWN_RULE_IDS = frozenset({
     "ARCHIVE-001", "CFG-001", "CFG-002", "CFG-003",
@@ -25,6 +25,11 @@ KNOWN_RULE_IDS = frozenset({
 LOW_CONFIDENCE_RULES = frozenset({
     "IDOR-001",
     "DATA-001",
+    "DB-001",
+    "DB-002",
+    "DB-003",
+    "DB-004",
+    "DB-005",
     "CSRF-001",
     "PARSE-001",
     "UPLOAD-002",
