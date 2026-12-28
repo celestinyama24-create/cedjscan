@@ -65,7 +65,7 @@ class _FunctionAnalysisMixin:
         )
         summaries: list[dict[str, object]] = []
         for index, argument in enumerate(arguments):
-            path_probe = self.__class__(self.filename, type(self.result)())  # type: ignore[call-arg]  # type: ignore[call-arg]
+            path_probe = self.__class__(self.filename, type(self.result)())  # type: ignore[call-arg]
             path_probe.module_aliases = self.module_aliases.copy()
             path_probe.imported_names = self.imported_names.copy()
             path_probe.function_taint_summaries = self.function_taint_summaries.copy()
