@@ -4,22 +4,21 @@ from __future__ import annotations
 import ast
 from .call_rules import _CallRulesMixin
 from .visitor_support import _VisitorSupportMixin
-from .result_models import Finding, ScanResult
-from .access_control import scan_access_control
-from .data_exposure import scan_sensitive_response_exposure
+from .result_models import Finding, ScanResult  # noqa: F401 - public compatibility re-export
+from .access_control import scan_access_control  # noqa: F401 - public compatibility re-export
+from .data_exposure import scan_sensitive_response_exposure  # noqa: F401 - public compatibility re-export
 from .rule_constants import (
     SEV_CRITICAL,
     SEV_HIGH,
     SEV_INFO,
     SEV_LOW,
     SEV_MEDIUM,
-    SQL_SINKS,
 )
-from .config_rules import _has_database_url_credentials, scan_config_file
-from .template_rules import scan_template_file
+from .config_rules import _has_database_url_credentials, scan_config_file  # noqa: F401 - public compatibility re-export
+from .template_rules import scan_template_file  # noqa: F401 - public compatibility re-export
 from .settings_rules import _SettingsRulesMixin
-from .upload_rules import _UploadRulesMixin, _flask_upload_size_limit_status
-from .taint_analysis import _TaintAnalysisMixin, _sql_expression_kind
+from .upload_rules import _UploadRulesMixin, _flask_upload_size_limit_status  # noqa: F401 - public compatibility re-export
+from .taint_analysis import _TaintAnalysisMixin, _sql_expression_kind  # noqa: F401 - public compatibility re-export
 from .class_analysis import _ClassAnalysisMixin
 from .function_analysis import _FunctionAnalysisMixin
 from .path_analysis import _PathAnalysisMixin
@@ -27,8 +26,6 @@ from .import_analysis import _ImportAnalysisMixin
 from .control_flow_analysis import _ControlFlowAnalysisMixin
 from .assignment_analysis import _AssignmentAnalysisMixin
 from .scan_pipeline import scan_directory as _scan_directory, scan_python_file as _scan_python_file
-from copy import deepcopy
-import re
 from pathlib import Path
 
 
