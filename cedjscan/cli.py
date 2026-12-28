@@ -10,6 +10,7 @@ from typing import List, Optional
 
 from . import __version__
 from .i18n import localize_finding, normalize_language, translate
+from .autofix import apply_fix_plan, build_fix_plan
 from .config import ConfigError, load_scan_config
 from .suppression import SuppressionError
 from .dependency_audit import (
@@ -88,6 +89,14 @@ def _main(argv: Optional[List[str]] = None) -> int:
     )
     parser.add_argument("--json", action="store_true", help="Sortie JSON")
     parser.add_argument(
+        "--fix", action="store_true",
+        help="Afficher un aperçu diff des corrections automatiques sûres.",
+    )
+    parser.add_argument(
+        "--apply", action="store_true",
+        help="Appliquer les corrections sûres proposées (requiert --fix).",
+    )
+    parser.add_argument(
         "--pdf", metavar="FICHIER",
         help="Enregistrer aussi le rapport au format PDF (nécessite cedjscan[pdf])",
     )
@@ -151,7 +160,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
     if args.web:
         if (args.path or args.json or args.pdf or args.sarif or args.baseline
                 or args.client or args.engagement or args.dependencies or args.history
-                or args.show_history or args.no_history or args.min_confidence is not None or args.fail_on is not None or args.config):
+                or args.show_history or args.no_history or args.min_confidence is not None or args.fail_on is not None or args.config or args.fix or args.apply):
             parser.error("--web ne se combine pas avec les options d'analyse ou d'historique.")
         try:
             from .web import run_web_server
@@ -169,7 +178,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
     if args.history and args.show_history:
         parser.error("--history et --show-history ne peuvent pas être utilisés ensemble.")
     if args.history or args.show_history:
-        if args.path or args.json or args.pdf or args.sarif or args.baseline or args.dependencies or args.no_history or args.min_confidence is not None or args.fail_on is not None or args.config:
+        if args.path or args.json or args.pdf or args.sarif or args.baseline or args.dependencies or args.no_history or args.min_confidence is not None or args.fail_on is not None or args.config or args.fix or args.apply:
             parser.error("Les commandes d'historique ne se combinent pas avec les options d'analyse.")
         try:
             if args.history:
@@ -182,6 +191,8 @@ def _main(argv: Optional[List[str]] = None) -> int:
             return EXIT_ERROR
         return EXIT_CLEAN
 
+    if args.apply and not args.fix:
+        parser.error("--apply nécessite aussi --fix.")
     if not args.path:
         parser.error("Indiquez un fichier ou répertoire à analyser.")
     root = Path(args.path)
@@ -199,6 +210,36 @@ def _main(argv: Optional[List[str]] = None) -> int:
 
     min_confidence = args.min_confidence or config.min_confidence
     fail_on = args.fail_on or config.fail_on
+
+    if args.fix:
+        result.filter_confidence(min_confidence)
+        try:
+            patches = build_fix_plan(result.findings)
+            if args.apply:
+                written = apply_fix_plan(patches)
+                if written:
+                    print(
+                        f"Corrections appliquées : {len(written)} fichier(s). "
+                        "Une nouvelle analyse est exécutée.",
+                        file=sys.stderr,
+                    )
+                    result = scan_directory(root, config=config)
+                    result.filter_confidence(min_confidence)
+                else:
+                    print("Aucune correction automatique sûre à appliquer.", file=sys.stderr)
+            elif patches:
+                print(
+                    "Aperçu des corrections sûres — aucun fichier n'a été modifié. "
+                    "Utilisez --fix --apply pour appliquer après vérification.",
+                    file=sys.stderr,
+                )
+                for patch in patches:
+                    print(patch.diff, file=sys.stderr, end="")
+            else:
+                print("Aucune correction automatique sûre proposée.", file=sys.stderr)
+        except OSError as exc:
+            print(f"Erreur lors de l'application des corrections : {exc}", file=sys.stderr)
+            return EXIT_ERROR
 
     dependency_audit_status: dict[str, object] | None = None
     dependency_audit_incomplete = False
