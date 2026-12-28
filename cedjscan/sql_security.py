@@ -194,6 +194,55 @@ def _line_in_statement(statement: _Statement, match: re.Match[str]) -> int:
     return statement.line + statement.sql[:match.start()].count("\n")
 
 
+def _without_literal_bodies(sql: str) -> str:
+    """Blank SQL string and dollar-quoted bodies while preserving offsets and lines."""
+    output: list[str] = []
+    index = 0
+    single = False
+    dollar_tag: str | None = None
+    while index < len(sql):
+        if dollar_tag is not None:
+            if sql.startswith(dollar_tag, index):
+                output.extend(" " for _ in dollar_tag)
+                index += len(dollar_tag)
+                dollar_tag = None
+                continue
+            char = sql[index]
+            output.append("\n" if char == "\n" else " ")
+            index += 1
+            continue
+        char = sql[index]
+        if single:
+            if char == "'" and index + 1 < len(sql) and sql[index + 1] == "'":
+                output.extend((" ", " "))
+                index += 2
+                continue
+            output.append("\n" if char == "\n" else " ")
+            if char == "'":
+                single = False
+            elif char == "\\" and index + 1 < len(sql):
+                output.append("\n" if sql[index + 1] == "\n" else " ")
+                index += 2
+                continue
+            index += 1
+            continue
+        if char == "'":
+            single = True
+            output.append(" ")
+            index += 1
+            continue
+        if char == "$":
+            match = re.match(r"\$[A-Za-z_][A-Za-z0-9_]*\$|\$\$", sql[index:])
+            if match:
+                dollar_tag = match.group(0)
+                output.extend(" " for _ in dollar_tag)
+                index += len(dollar_tag)
+                continue
+        output.append(char)
+        index += 1
+    return "".join(output)
+
+
 def _function_options(sql: str) -> str:
     """Remove a dollar-quoted function body before inspecting function options."""
     opening = re.search(r"\bAS\s+(\$[A-Za-z_][A-Za-z0-9_]*\$|\$\$)", sql, re.IGNORECASE)
@@ -218,19 +267,20 @@ def _parse_functions(statements: list[_Statement]) -> tuple[list[_Function], set
         re.IGNORECASE,
     )
     for statement in statements:
-        alter = alter_pattern.search(statement.sql)
+        analysis_sql = _without_literal_bodies(_function_options(statement.sql))
+        alter = alter_pattern.search(analysis_sql)
         if alter:
             schema = _normalize_identifier(alter.group("schema") or "public")
             name = _normalize_identifier(alter.group("name"))
             altered_search_path.add(f"{schema}.{name}")
             continue
 
-        match = create_pattern.search(statement.sql)
+        match = create_pattern.search(analysis_sql)
         if match is None:
             continue
         schema = _normalize_identifier(match.group("schema") or "public")
         name = _normalize_identifier(match.group("name"))
-        options = _function_options(statement.sql)
+        options = analysis_sql
         functions.append(
             _Function(
                 statement.path,
@@ -290,7 +340,7 @@ def _parse_grants(statements: list[_Statement]) -> list[_Grant]:
         re.IGNORECASE,
     )
     for statement in statements:
-        sql = statement.sql.strip()
+        sql = _without_literal_bodies(statement.sql).strip()
         default = default_pattern.search(sql)
         if default:
             schema = _normalize_identifier(default.group("schema"))
@@ -380,7 +430,8 @@ def _parse_tables_and_rls(
         re.IGNORECASE,
     )
     for statement in statements:
-        match = create_pattern.search(statement.sql)
+        analysis_sql = _without_literal_bodies(statement.sql)
+        match = create_pattern.search(analysis_sql)
         if match:
             schema = _normalize_identifier(match.group("schema") or "public")
             name = _normalize_identifier(match.group("name"))
@@ -389,7 +440,7 @@ def _parse_tables_and_rls(
                     f"{schema}.{name}",
                     _Table(statement.path, _line_in_statement(statement, match), f"{schema}.{name}"),
                 )
-        for rls_match in rls_pattern.finditer(statement.sql):
+        for rls_match in rls_pattern.finditer(analysis_sql):
             schema = _normalize_identifier(rls_match.group("schema") or "public")
             name = _normalize_identifier(rls_match.group("name"))
             rls_enabled.add(f"{schema}.{name}")
@@ -407,10 +458,11 @@ def _policy_findings(statements: list[_Statement], result: ScanResult) -> None:
         re.IGNORECASE,
     )
     for statement in statements:
-        match = policy_pattern.search(statement.sql)
-        if match is None or not open_predicate.search(statement.sql):
+        analysis_sql = _without_literal_bodies(statement.sql)
+        match = policy_pattern.search(analysis_sql)
+        if match is None or not open_predicate.search(analysis_sql):
             continue
-        options = statement.sql[match.end():]
+        options = analysis_sql[match.end():]
         role_match = re.search(
             r"\bTO\s+([\s\S]+?)(?=\bUSING\b|\bWITH\s+CHECK\b|$)",
             options,
@@ -423,8 +475,7 @@ def _policy_findings(statements: list[_Statement], result: ScanResult) -> None:
             f"{_normalize_identifier(match.group('schema'))}."
             f"{_normalize_identifier(match.group('table'))}"
         )
-        if _has_restrictive_policy(statement.sql):
-            continue
+        if _has_restrictive_policy(analysis_sql):            continue
         result.add(
             str(statement.path),
             _line_in_statement(statement, match),
