@@ -9,6 +9,7 @@ from .rule_constants import SEV_CRITICAL
 
 
 class _AssignmentAnalysisMixin:
+    _security_sensitive_assignment: bool
     def visit_Constant(self, node: ast.Constant) -> None:  # noqa: N802
         if isinstance(node.value, str) and _has_database_url_credentials(node.value):
             self._flag(
