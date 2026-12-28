@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import ast
 import json
-from collections import defaultdict
 from pathlib import Path
 
 from cedjscan.scanner import scan_directory
