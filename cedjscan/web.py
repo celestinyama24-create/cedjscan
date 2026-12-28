@@ -165,7 +165,7 @@ DASHBOARD_TEMPLATE = """
     <h2>{{ labels['web.security_findings'] }}</h2>
     {% for finding in report.get('findings', []) %}
       <article class="finding">
-        <h3>{{ finding.get('rule', labels['web.unknown_rule']) }} <span class="tag">{{ severity_labels.get(finding.get('severity'), finding.get('severity', labels['web.unspecified'])) }}</span></h3>
+        <h3>{{ finding.get('rule', labels['web.unknown_rule']) }} <span class="tag">{{ severity_labels.get(finding.get('severity'), finding.get('severity', labels['web.unspecified'])) }}</span> <span class="tag">{{ labels['web.confidence'] }}: {{ confidence_labels.get(finding.get('confidence', 'medium'), finding.get('confidence', 'medium')) }}</span></h3>
         <p><strong>{{ labels['web.location'] }} :</strong> <code>{{ finding.get('file', '-') }}{% if finding.get('line') %}:{{ finding.get('line') }}{% endif %}</code></p>
         <p>{{ finding.get('message', '-') }}</p>
         <p><strong>{{ labels['web.recommendation'] }} :</strong> {{ finding.get('fix', '-') }}</p>
@@ -279,7 +279,7 @@ DASHBOARD_TEMPLATE = """
 _WEB_KEYS = (
     "subtitle", "back", "detail_title", "target", "date", "identifier", "version",
     "findings_detected", "max_risk", "security_findings", "location", "recommendation",
-    "unknown_rule", "unspecified", "no_findings", "no_findings_detail", "scans_recorded",
+    "unknown_rule", "unspecified", "confidence", "no_findings", "no_findings_detail", "scans_recorded",
     "findings_last_scans", "high_risk_scans", "history_title", "col_date", "col_target",
     "col_risk", "col_findings", "col_report", "view", "no_scans", "first_scan", "footer",
     "language", "search", "search_placeholder", "filter_risk", "risk_all",
@@ -298,6 +298,10 @@ def _dashboard_context(language: str, endpoint: str, scan_id: Optional[str] = No
         risk: translate("web.risk." + risk, language)
         for risk in ("none", "critique", "haute", "moyenne", "faible", "info")
     }
+    confidence_labels = {
+        level: translate("confidence." + level, language)
+        for level in ("low", "medium", "high")
+    }
     risk_labels["aucun"] = risk_labels["none"]
     risk_labels["critical"] = risk_labels["critique"]
     risk_labels["high"] = risk_labels["haute"]
@@ -314,6 +318,7 @@ def _dashboard_context(language: str, endpoint: str, scan_id: Optional[str] = No
         "labels": labels,
         "severity_labels": severity_labels,
         "risk_labels": risk_labels,
+        "confidence_labels": confidence_labels,
         "language_urls": urls,
     }
 
