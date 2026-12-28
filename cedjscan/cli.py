@@ -98,6 +98,12 @@ def _main(argv: Optional[List[str]] = None) -> int:
         help="Rapport JSON d'un scan précédent : seuls les nouveaux constats sont signalés",
     )
     parser.add_argument(
+        "--min-confidence",
+        choices=("low", "medium", "high"),
+        default="low",
+        help="Niveau de confiance minimal à afficher (défaut : low).",
+    )
+    parser.add_argument(
         "--client", metavar="NOM", default="",
         help="Nom du client, inscrit dans le rapport (mode audit)",
     )
@@ -139,7 +145,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
     if args.web:
         if (args.path or args.json or args.pdf or args.sarif or args.baseline
                 or args.client or args.engagement or args.dependencies or args.history
-                or args.show_history or args.no_history):
+                or args.show_history or args.no_history or args.min_confidence != "low"):
             parser.error("--web ne se combine pas avec les options d'analyse ou d'historique.")
         try:
             from .web import run_web_server
@@ -244,6 +250,8 @@ def _main(argv: Optional[List[str]] = None) -> int:
                     "files_total": dependency_file_count,
                 }
 
+    result.filter_confidence(args.min_confidence)
+
     fixed_keys: list = []
     if args.baseline:
         from .baseline import diff_findings, load_baseline
@@ -256,6 +264,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
         result.findings = new_findings
 
     payload = build_report(result, target=str(root), client=args.client, engagement=args.engagement, language=args.language)
+    payload["filters"] = {"min_confidence": args.min_confidence}
     if dependency_audit_status is not None:
         payload["dependency_audit"] = dependency_audit_status
     if args.baseline:
