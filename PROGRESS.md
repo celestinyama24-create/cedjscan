@@ -27,9 +27,9 @@ Dernière mise à jour : 2026-12-28
 - PR #221 IDOR-001, PR #219 SEC-001, PR #223 validation runtime SSRF et revues source FastAPI/Flask/Django documentées.
 - Candidat SSRF Pingback XML-RPC de Zinnia toujours non confirmé dans l'application complète ; aucun changement de règle fondé sur une hypothèse non mesurée.
 
-## En cours
+## Phases terminées récemment
 
-### Phase 2 — gagner la confiance de l'utilisateur (en cours)
+### Phase 2 — gagner la confiance de l'utilisateur (terminée)
 - 2.1 Chemin de données ajouté à chaque constat : source → affectations/étapes → puits. Propagation des origines dans les alias locaux et affectations augmentées ; chemin de configuration générique pour les règles statiques.
 - Sortie texte, JSON (schéma 1.3) et SARIF 2.1.0 (`codeFlows/threadFlows`) exposent le chemin. Le schéma 1.2 est conservé pour les anciens rapports.
 - Dix cas de flux testés (SSRF direct/alias, SQLi direct/variable, PATH, REDIR, XSS, IDOR, CSRF et CFG) ; tests de conservation dans texte/JSON/SARIF.
