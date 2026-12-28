@@ -1,3 +1,6 @@
+## [Unreleased]
+- Phase 2.1 : chaque constat expose un chemin source → étapes → puits dans la sortie texte, le JSON (schéma 1.3) et SARIF 2.1.0 (`codeFlows/threadFlows`). Dix cas de flux et les trois formats de sortie sont testés ; le schéma 1.2 reste disponible pour les anciens rapports.
+- Validation Phase 2.1 : 745 tests réussis sur Python 3.10–3.14, couverture 95,61 % sur Python 3.12, ruff/mypy réussis et auto-analyse CEDJSCAN à zéro constat.
 # Changelog
 
 Toutes les modifications notables de CEDJSCAN sont consignées ici.
