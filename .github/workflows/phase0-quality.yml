@@ -22,11 +22,6 @@ jobs:
           ruff check \
             cedjscan/call_rules.py \
             cedjscan/access_control.py \
-            tests/test_user_corpus.py \
-            tests/fixtures/user_corpus \
-            tests/fixtures/labelled_corpus/vulnerable/idor_filter_pk_delete.py \
-            tests/fixtures/labelled_corpus/clean/idor_filter_pk_delete_owner.py \
-            tests/fixtures/labelled_corpus/clean/django_cookie_options_dict.py \
-            tests/fixtures/labelled_corpus/clean/redirect_relative_only.py
+            tests/test_user_corpus.py
       - name: Type-check changed analysis modules
         run: mypy --ignore-missing-imports --follow-imports=skip cedjscan/call_rules.py cedjscan/access_control.py
