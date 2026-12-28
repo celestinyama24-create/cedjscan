@@ -161,7 +161,7 @@ class _Visitor(_VisitorSupportMixin, _SettingsRulesMixin, _UploadRulesMixin, _Im
                 "kind": "source",
                 "label": ast.unparse(source)[:180],
                 "file": self.filename,
-                "line": getattr(source, "lineno", line),
+                "line": max(int(getattr(source, "lineno", line) or line), 1),
             }
             steps: list[dict[str, str | int]] = []
         else:
@@ -190,7 +190,7 @@ class _Visitor(_VisitorSupportMixin, _SettingsRulesMixin, _UploadRulesMixin, _Im
             "kind": "step",
             "label": f"{target_name} = {expression}",
             "file": self.filename,
-            "line": line,
+            "line": max(line, 1),
         })
         return origin, steps
 
@@ -228,7 +228,7 @@ class _Visitor(_VisitorSupportMixin, _SettingsRulesMixin, _UploadRulesMixin, _Im
                     "kind": "source",
                     "label": "Entrée de requête propagée par une fonction locale",
                     "file": self.filename,
-                    "line": sink_line,
+                    "line": max(sink_line, 1),
                 }
                 steps = [{
                     "kind": "step",
