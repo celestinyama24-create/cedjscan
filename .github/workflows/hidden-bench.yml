@@ -40,6 +40,6 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: cedjscan-phase1-benchmark-reports
-          path: artifacts/*-report.json
+          path: artifacts/*.json
           if-no-files-found: warn
           retention-days: 30
