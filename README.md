@@ -21,8 +21,8 @@ Les pages de détail conservent la langue du rapport enregistré par défaut, ma
 | `SQLI-001/002` | Critique | Injection SQL (f-string, concaténation, variable dans une requête, wrappers usuels `query_db`/`execute_query`/`run_query`) |
 | `SEC-001` | Critique | Secret codé en dur (mot de passe, clé API, token) |
 | `SEC-002` | Critique | Identifiants intégrés dans une URL de base de données |
-| `CMD-001/002` | Critique / Haute | Injection de commandes (`os.system`, `subprocess` avec `shell=True`, `os.popen`) |
-| `XSS-001/003/010` | Haute / Moyenne | XSS (`mark_safe`, réponses HTML Flask/Django contenant des données de requête, filtre `|safe`) |
+| `CMD-001/002/003` | Critique / Haute | Injection de commandes (`os.system`, `subprocess` avec `shell=True`, `os.popen`, `asyncio.create_subprocess_shell`) |
+| `XSS-001/002/003/010` | Haute / Moyenne | XSS/SSTI (`mark_safe`, `render_template_string` dynamique, réponses HTML contenant des données de requête, filtre `|safe`) |
 | `DESER-001/002` | Haute | Désérialisation non sûre (YAML non sûr, `pickle`, `dill`, `cloudpickle`, `joblib`, `shelve`, `torch.load` sans `weights_only=True`, `numpy.load` avec `allow_pickle=True`) |
 | `ARCHIVE-001` | Haute | Extraction TAR sans filtre `data` explicite ou avec `fully_trusted` (risque de traversée de chemins selon la version Python) |
 | `TMP-001` | Moyenne | Utilisation de `tempfile.mktemp()` sans création atomique du fichier (risque de course) |
@@ -32,6 +32,7 @@ Les pages de détail conservent la langue du rapport enregistré par défaut, ma
 | `REDIR-001` | Moyenne | Redirection dont la destination provient d'une donnée de requête ; reconnaît les allowlists d'hôtes, `url_has_allowed_host_and_scheme`, `url_for`/`reverse` et les gardes exigeant un chemin relatif (schéma et autorité absents) |
 | `XXE-001` | Haute | Activation explicite des entités externes SAX ou options dangereuses de `lxml.etree.XMLParser` |
 | `IDOR-001` | Moyenne (expérimental) | Accès ou mutation ORM via un identifiant contrôlé, notamment `filter(...).delete()`, `filter_by(...).delete()`, `get_object_or_404` et `get_or_404`, sans filtre propriétaire ni contrôle de permission reconnu ; candidat à vérifier, pas preuve d'IDOR |
+| `DATA-001` | Moyenne (candidat) | Ligne complète issue de `SELECT *` renvoyée par une route HTTP ; vérifier l'exposition de champs privés et le schéma de réponse |
 | `CSRF-001` | Moyenne | Vue Django décorée avec `csrf_exempt` (à vérifier selon les protections alternatives) |
 | `COOKIE-001` | Moyenne | Cookie de session/authentification créé notamment par `HttpResponse`/`JsonResponse.set_cookie()` Django sans attributs `Secure` et/ou `HttpOnly` explicites ; prend en compte les options transmises par `**dict` et ignore `delete_cookie` |
 | `COOKIE-002` | Moyenne | Cookie sensible avec `SameSite=None` sans `Secure` |
