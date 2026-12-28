@@ -53,6 +53,12 @@ def build_sarif(payload: Dict[str, Any]) -> Dict[str, Any]:
                 },
             }],
         }
+        from .rule_metadata import EXPERIMENTAL_RULES
+
+        result["properties"] = {
+            "confidence": finding.get("confidence", "medium"),
+            "experimental": rule_id in EXPERIMENTAL_RULES,
+        }
         flow = finding.get("dataflow") or []
         if flow:
             thread_locations = []
