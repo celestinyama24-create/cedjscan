@@ -5,12 +5,14 @@ import ast
 from pathlib import Path
 
 from .access_control import scan_access_control
+from .config import ScanConfig
 from .config_rules import scan_config_file
 from .data_exposure import scan_sensitive_response_exposure
 from .result_models import ScanResult
 from .rule_constants import SEV_INFO
 from .template_rules import scan_template_file
 from .upload_rules import _flask_upload_size_limit_status
+from .suppression import apply_suppressions
 
 
 def scan_python_file(
@@ -26,6 +28,7 @@ def scan_python_file(
         visitor_cls(str(path), result, external_function_taint_summaries).visit(tree)
         scan_sensitive_response_exposure(tree, str(path), result)
         scan_access_control(tree, str(path), result)
+        apply_suppressions(source, str(path), result, finding_start)
     except (SyntaxError, UnicodeError, RecursionError, MemoryError) as exc:
         # Un fichier pathologique ne doit ni interrompre le projet ni laisser
         # des résultats partiels qui pourraient être pris pour une analyse complète.
@@ -43,14 +46,22 @@ def scan_python_file(
         )
 
 
-def scan_directory(root: Path, visitor_cls: type[ast.NodeVisitor]) -> ScanResult:
+def scan_directory(
+    root: Path, visitor_cls: type[ast.NodeVisitor], config: ScanConfig | None = None
+) -> ScanResult:
     """Analyse un fichier unique ou récursivement un répertoire."""
     result = ScanResult()
+    config = config or ScanConfig()
     root = Path(root)
     # Refuser explicitement une racine symbolique : elle peut rediriger
     # l'analyse vers un fichier ou un répertoire extérieur au périmètre choisi.
     if root.is_symlink() or not root.exists():
-        return result
+        if config.enabled_rules:
+        result.findings = [
+            finding for finding in result.findings
+            if config.enabled_rules.get(finding.rule, True)
+        ]
+    return result
 
     directory_scan = root.is_dir()
     paths = [root] if root.is_file() else sorted(root.rglob("*"))
@@ -60,13 +71,10 @@ def scan_directory(root: Path, visitor_cls: type[ast.NodeVisitor]) -> ScanResult
             continue
         if not path.is_file():
             continue
-        parts = {part.lower() for part in path.parts}
-        if parts.intersection({
-            ".git", "node_modules", "venv", ".venv", "__pycache__",
-            ".tox", ".nox", ".mypy_cache", ".pytest_cache", ".ruff_cache",
-            ".cache", ".eggs", "build", "dist",
-        }):
-            continue
+        if directory_scan:
+            relative_parts = path.relative_to(root).parts
+            if any(part.lower() in config.exclude_dirs for part in relative_parts[:-1]):
+                continue
         if path.suffix.lower() == ".py":
             python_paths.append(path)
         elif path.suffix.lower() in {".html", ".htm", ".jinja", ".jinja2", ".j2"}:
