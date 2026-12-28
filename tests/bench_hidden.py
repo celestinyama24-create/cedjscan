@@ -97,21 +97,25 @@ def evaluate_hidden() -> dict:
             if observed_family in stats:
                 stats[observed_family]["false_alerts"] += 1
 
+    family_metrics: dict[str, dict[str, int | float]] = {}
     for family, values in stats.items():
         tp = values["true_positive"]
         fn = values["false_negative"]
         fp = values["false_alerts"]
-        values["recall"] = round(tp / (tp + fn), 4) if tp + fn else 0.0
-        values["precision"] = round(tp / (tp + fp), 4) if tp + fp else 0.0
-        values["false_alert_rate"] = (
-            round(fp / values["clean_cases"], 4) if values["clean_cases"] else 0.0
-        )
+        family_metrics[family] = {
+            **values,
+            "recall": round(tp / (tp + fn), 4) if tp + fn else 0.0,
+            "precision": round(tp / (tp + fp), 4) if tp + fp else 0.0,
+            "false_alert_rate": (
+                round(fp / values["clean_cases"], 4) if values["clean_cases"] else 0.0
+            ),
+        }
 
     return {
         "scope": "isolated synthetic benchmark; not a production accuracy guarantee",
         "vulnerable_cases": len(vulnerable),
         "clean_cases": len(clean),
-        "by_family": stats,
+        "by_family": family_metrics,
     }
 
 
