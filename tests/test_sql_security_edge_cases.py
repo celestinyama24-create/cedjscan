@@ -168,9 +168,9 @@ def test_sql_statement_with_literal_keywords_is_not_interpreted_as_policy_or_gra
         "SELECT 'CREATE POLICY open ON public.notes USING (true)';\n",
         encoding="utf-8",
     )
-    rules = {item.rule for item in sql_security.scan_sql_files.__globals__["ScanResult"]().findings}
-    assert not rules
-    assert not [item for item in sql_security.scan_sql_files([target], ScanResult()) or []]
+    result = ScanResult()
+    sql_security.scan_sql_files([target], result)
+    assert not [item for item in result.findings if item.rule in {"DB-001", "DB-002", "DB-003", "DB-004", "DB-005"}]
 
 
 def test_sql_lexer_unterminated_comment_and_string_do_not_crash():
