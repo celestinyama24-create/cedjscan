@@ -119,7 +119,7 @@ def test_policy_using_true_without_role_defaults_to_public(tmp_path):
 def test_sql_migration_scanning_is_deterministic_and_handles_83_files(tmp_path):
     for index in range(83):
         (tmp_path / f"migration_{index:03d}.sql").write_text(
-            f"CREATE TABLE public.table_{index} (id uuid primary key);\\n",
+            f"CREATE TABLE public.table_{index} (id uuid primary key);\n",
             encoding="utf-8",
         )
     started = time.perf_counter()
