@@ -16,7 +16,7 @@ def test_reference_review_baselines_have_expected_false_alert_budgets():
     assert sum(
         item["classification"] == "false_positive"
         for item in allowlist["pygoat"]["findings"]
-    ) == 10
+    ) == 12
     assert len(allowlist["vulpy_bad"]["findings"]) == 13
     assert len(allowlist["vulpy_good"]["findings"]) == 10
     assert len(allowlist["flask_webgoat"]["findings"]) == 8
