@@ -21,7 +21,7 @@ def test_report_schema_is_valid_json_and_declares_contract():
     }
     finding = schema["properties"]["findings"]["items"]
     assert set(finding["required"]) == {
-        "file", "line", "rule", "severity", "message", "fix", "dataflow",
+        "file", "line", "rule", "severity", "message", "fix", "dataflow", "dataflow",
     }
 
 
