@@ -16,6 +16,21 @@ def test_every_active_rule_has_at_least_five_generated_variants():
     )
 
 
+def test_variant_registry_covers_all_active_rule_ids():
+    expected = {
+        "SQLI-001", "SQLI-002", "CMD-001", "CMD-002", "CMD-003",
+        "XSS-001", "XSS-002", "XSS-003", "XSS-010", "SSRF-001",
+        "REDIR-001", "COOKIE-001", "COOKIE-002", "COOKIE-003", "COOKIE-004",
+        "IDOR-001", "SEC-001", "SEC-002", "CRYPTO-001", "CRYPTO-002",
+        "DESER-001", "DESER-002", "EVAL-001", "EVAL-002", "JWT-001",
+        "JWT-002", "ARCHIVE-001", "TMP-001", "PATH-001", "XXE-001",
+        "CSRF-001", "TLS-001", "TLS-002", "TLS-003", "CFG-001",
+        "CFG-002", "CFG-003", "UPLOAD-001", "UPLOAD-002", "UPLOAD-003",
+        "PARSE-001", "DEP-001", "DATA-001",
+    }
+    assert {rule for rules in RULES.values() for rule in rules} == expected
+
+
 def test_variant_report_lists_missed_variants_for_every_active_rule():
     report = evaluate_variants()
     expected_rule_ids = {rule for rules in RULES.values() for rule in rules}
