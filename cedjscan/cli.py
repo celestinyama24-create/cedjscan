@@ -179,7 +179,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
 
     result = scan_directory(root)
 
-    dependency_audit_status = None
+    dependency_audit_status: dict[str, object] | None = None
     dependency_audit_incomplete = False
     if args.dependencies:
         requirement_files = find_requirement_files(root)
