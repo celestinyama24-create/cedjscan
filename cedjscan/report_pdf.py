@@ -131,6 +131,8 @@ def export_pdf(report: Dict[str, Any], destination: str) -> Path:
                 [para(translate("report.file_line", language)),
                  para(str(finding.get("file", "-")) + ":" + str(finding.get("line", "-")))],
                 [para(translate("report.description", language)), para(finding.get("message", "-"))],
+                [para(translate("report.confidence", language)),
+                 para(translate("confidence." + str(finding.get("confidence", "medium")), language))],
                 [para(translate("report.recommendation", language)), para(finding.get("fix", "-"))],
             ]
             # Keep each finding's title attached to its details. Long descriptions
