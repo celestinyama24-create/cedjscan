@@ -231,11 +231,37 @@ def _parse_functions(statements: list[_Statement]) -> tuple[list[_Function], set
     return functions, altered_search_path
 
 
+def _split_targets(value: str) -> list[str]:
+    targets: list[str] = []
+    buffer: list[str] = []
+    depth = 0
+    quoted = False
+    index = 0
+    while index < len(value):
+        char = value[index]
+        if char == '"' and (index == 0 or value[index - 1] != "\\"):
+            quoted = not quoted
+        elif not quoted and char == "(":
+            depth += 1
+        elif not quoted and char == ")":
+            depth = max(0, depth - 1)
+        if char == "," and depth == 0 and not quoted:
+            targets.append("".join(buffer).strip())
+            buffer = []
+        else:
+            buffer.append(char)
+        index += 1
+    tail = "".join(buffer).strip()
+    if tail:
+        targets.append(tail)
+    return targets
+
+
 def _parse_grants(statements: list[_Statement]) -> list[_Grant]:
     grants: list[_Grant] = []
     grant_pattern = re.compile(
         r"\bGRANT\s+(?P<privileges>[\s\S]+?)\s+ON\s+"
-        r"(?P<kind>TABLE|ALL\s+TABLES|FUNCTION|ALL\s+FUNCTIONS)\s+"
+        r"(?:(?P<kind>ALL\s+TABLES|ALL\s+FUNCTIONS|TABLE|FUNCTION)\s+)?"
         r"(?P<target>[\s\S]+?)\s+TO\s+(?P<roles>[\s\S]+)$",
         re.IGNORECASE,
     )
@@ -267,12 +293,21 @@ def _parse_grants(statements: list[_Statement]) -> list[_Grant]:
         match = grant_pattern.search(sql)
         if match is None:
             continue
-        kind = re.sub(r"\s+", " ", match.group("kind")).upper()
+        kind = re.sub(r"\s+", " ", match.group("kind") or "TABLE").upper()
         target_kind = "function" if "FUNCTION" in kind else "table"
-        targets = [item.strip() for item in match.group("target").split(",")]
-        for target in targets:
+        for target in _split_targets(match.group("target")):
             if kind.startswith("ALL "):
-                normalized_target = target
+                normalized_target = " ".join(target.lower().split())
+            elif target_kind == "function":
+                qualified = re.match(rf"({_QUALIFIED})\s*\(", target, re.IGNORECASE)
+                if qualified is None:
+                    continue
+                name_match = re.match(_QUALIFIED, target, re.IGNORECASE)
+                if name_match is None:
+                    continue
+                schema = _normalize_identifier(name_match.group("schema") or "public")
+                name = _normalize_identifier(name_match.group("name"))
+                normalized_target = f"{schema}.{name}"
             else:
                 qualified = re.match(_QUALIFIED, target, re.IGNORECASE)
                 if qualified is None:
