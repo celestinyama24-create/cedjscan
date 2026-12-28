@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 
 from cedjscan.cli import main
+from cedjscan.report import build_report
+from cedjscan.sarif import build_sarif
 from cedjscan.result_models import ScanResult
 from cedjscan.rule_metadata import confidence_for
 
@@ -12,6 +14,10 @@ def test_experimental_rules_are_never_high_confidence():
     result.add("app.py", 10, "IDOR-001", "moyenne", "candidate", "review", confidence="high")
     result.add("app.py", 20, "DATA-001", "moyenne", "candidate", "review", confidence="high")
     assert [finding.confidence for finding in result.findings] == ["low", "low"]
+    sarif = build_sarif(build_report(result))
+    properties = {item["ruleId"]: item["properties"] for item in sarif["runs"][0]["results"]}
+    assert properties["IDOR-001"]["experimental"] is True
+    assert properties["DATA-001"]["confidence"] == "low"
 
 
 def test_confidence_uses_evidence_not_severity():
