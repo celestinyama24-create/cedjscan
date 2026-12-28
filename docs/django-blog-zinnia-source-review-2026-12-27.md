@@ -46,3 +46,25 @@ Dans `zinnia/tests/test_pingback.py`, le test remplace `zinnia.xmlrpc.pingback.u
 Cette revue ajoute un candidat SSRF important sur une entrée XML-RPC qui n'est pas nécessairement représentée par les sources de taint HTTP usuelles du scanner. Il faut vérifier si CEDJSCAN le signale ; si ce n'est pas le cas, étudier séparément la modélisation des paramètres XML-RPC avant toute modification de règle.
 
 Aucune règle de détection n'a été modifiée. Aucun résultat de cette revue ne constitue une mesure statistique de précision/rappel ni une certification de sécurité du projet examiné.
+
+
+## Validation complémentaire — 2026-12-28
+
+### Comportement réseau en laboratoire local
+
+Un test isolé avec urllib.request.urlopen() a démarré un serveur HTTP éphémère lié exclusivement à 127.0.0.1, puis a demandé son URL locale. Résultat : réponse HTTP 200 et corps LOCAL-LAB-ONLY. Le serveur a été arrêté immédiatement après le test. Aucun réseau externe, service interne réel ou métadonnée cloud n'a été contacté.
+
+Cette expérience confirme uniquement que urlopen() peut atteindre une destination loopback lorsqu'on lui passe cette URL. Elle ne reproduit pas l'application Django complète, son routage XML-RPC, ni les dépendances et paramètres exacts de Zinnia ; le candidat SSRF reste donc à confirmer dans l'environnement complet.
+
+### Vérification du chemin de taint CEDJSCAN
+
+L'inspection du code actuel de cedjscan/function_analysis.py, cedjscan/taint_analysis.py et cedjscan/call_rules.py montre que les paramètres sont sondés individuellement, puis que les résumés de taint sont propagés lors d'appels locaux. La reconnaissance explicite des paramètres Pydantic est limitée aux gestionnaires de routes FastAPI. Le gestionnaire pingback_ping(source, target) de Zinnia est une fonction décorée XML-RPC, pas une route FastAPI et ne lit pas un objet request reconnu par les sources usuelles du scanner.
+
+Cela constitue un indice statique sérieux d'un faux négatif possible pour ce motif XML-RPC. Ce n'est pas un résultat de scan : l'exécutable CEDJSCAN n'a pas été lancé sur l'arborescence Zinnia, car l'environnement de travail ne peut pas cloner/télécharger les dépôts GitHub dans son runtime. Aucune règle n'a été modifiée sur la base de cette seule analyse.
+
+### Conclusion actualisée
+
+- Comportement de urlopen() vers loopback : reproduit dans un laboratoire local minimal.
+- Vulnérabilité de l'endpoint Zinnia complet : toujours candidate, pas confirmée en runtime applicatif.
+- Détection CEDJSCAN : faux négatif plausible selon le chemin de taint examiné, mais non mesuré empiriquement.
+- Suite nécessaire : exécuter le scanner sur le snapshot complet dans un environnement local autorisé, puis créer des fixtures XML-RPC vulnérables et sûres avant toute évolution de détection.
