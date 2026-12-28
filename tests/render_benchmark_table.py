@@ -55,6 +55,18 @@ def render(
         lines.append(
             f"| {family} | {values['detected']} | {values['tested']} | {missed} |"
         )
+    lines += [
+        "",
+        "#### Par identifiant de règle",
+        "",
+        "| Règle | Détectées | Testées | Variantes manquées |",
+        "|---|---:|---:|---|",
+    ]
+    for rule, values in variants["by_rule"].items():
+        missed = ", ".join(values["missed"]) if values["missed"] else "aucune"
+        lines.append(
+            f"| {rule} | {values['detected']} | {values['tested']} | {missed} |"
+        )
 
     lines += [
         "",
