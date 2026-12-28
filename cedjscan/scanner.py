@@ -80,7 +80,7 @@ class _Visitor(_VisitorSupportMixin, _SettingsRulesMixin, _UploadRulesMixin, _Im
         self.http_client_types: dict[str, str] = {}
         self.http_client_attrs: dict[str, str] = {}
         self.class_http_client_attrs: dict[str, dict[str, str]] = {}
-        self._security_sensitive_assignment = False
+        self._security_sensitive_assignment: bool = False
         self._active_function: ast.FunctionDef | ast.AsyncFunctionDef | None = None
 
     _REQUEST_FIELDS = {
