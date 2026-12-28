@@ -27,9 +27,9 @@ Dernière mise à jour : 2026-12-28
 - PR #221 IDOR-001, PR #219 SEC-001, PR #223 validation runtime SSRF et revues source FastAPI/Flask/Django documentées.
 - Candidat SSRF Pingback XML-RPC de Zinnia toujours non confirmé dans l'application complète ; aucun changement de règle fondé sur une hypothèse non mesurée.
 
-## En cours
+## Phases terminées récemment
 
-### Phase 2 — gagner la confiance de l'utilisateur (en cours)
+### Phase 2 — gagner la confiance de l'utilisateur (terminée)
 - 2.1 Chemin de données ajouté à chaque constat : source → affectations/étapes → puits. Propagation des origines dans les alias locaux et affectations augmentées ; chemin de configuration générique pour les règles statiques.
 - Sortie texte, JSON (schéma 1.3) et SARIF 2.1.0 (`codeFlows/threadFlows`) exposent le chemin. Le schéma 1.2 est conservé pour les anciens rapports.
 - Dix cas de flux testés (SSRF direct/alias, SQLi direct/variable, PATH, REDIR, XSS, IDOR, CSRF et CFG) ; tests de conservation dans texte/JSON/SARIF.
@@ -45,11 +45,18 @@ Dernière mise à jour : 2026-12-28
 - Dossiers `tests`, `test` et `fixtures` exclus par défaut ; les scans ciblant explicitement un dossier de tests restent possibles. Aucun changement des règles de détection.
 - CI Phase 2.3 : 762 tests réussis sur Python 3.10 à 3.14 ; couverture 95,24 % sur Python 3.12 ; ruff et mypy réussis ; auto-analyse à zéro constat ; corpus labellisé, scans propres Flask/Django/Requests, banc caché, benchmark de contrôle d'accès et scans de référence réussis.
 
-**Phase 2.4 non commencée** : corrections simples en aperçu diff, application uniquement avec `--apply`.
+### Phase 2.4 — corrections automatiques prudentes (terminée)
+- `--fix` génère un diff en aperçu sans écrire dans le projet ; le diff est envoyé sur stderr pour préserver le JSON.
+- `--fix --apply` écrit seulement les correctifs prévus et vérifiés par une nouvelle analyse ; `--apply` seul est refusé.
+- Correctifs vérifiés : YAML direct vers `safe_load/safe_load_all` ou `SafeLoader` ; `verify=False` vers `True` ; cookies sensibles avec ajout/activation de `secure=True` et `httponly=True` ; f-string SQL simple paramétrée avec `?` uniquement si le pilote SQLite et la connexion sont reconnus sans réaffectation.
+- Les expressions SQL complexes, concaténations, dialectes inconnus, alias d'import YAML non reconnus et options de cookie dynamiques ne sont pas modifiés automatiquement. Aucun changement de règle de détection.
+- Les correctifs sont validés par un scan sur copie temporaire avant aperçu ou application ; les fichiers UTF-8 avec BOM sont préservés.
+- CI Phase 2.4 : 800 tests réussis sur Python 3.10 à 3.14 ; couverture 95,17 % sur Python 3.12 ; ruff/mypy réussis ; auto-analyse à zéro constat ; bancs caché/référence, accès, scans propres et garde de performance des 83 fichiers réussis.
+
+**Phase 2 terminée. Phase suivante : 3.1 — audit SQL Postgres/Supabase.**
 
 ## Reste à faire
 
-- Phase 2.4 : proposer les corrections simples en aperçu diff par défaut ; n'appliquer qu'avec `--apply` et tester le code corrigé.
 - Phase 3 : règles SQL Postgres/Supabase ; Android/Flutter ; secrets avec entropie et corpus 40/40 ; audit intégré des dépendances avec cache hors ligne.
 - Phase 4 : cache par empreinte ; parallélisme déterministe ; `--changed-since` ; banc CI 100 000 lignes sous 30 s et seuil de régression de 20 %.
 - Phase 5 : règles pilotées par YAML ; fuzzing 10 000 entrées ; ruff/mypy et complexité ; SECURITY.md, CONTRIBUTING.md et documentation de chaque règle.
@@ -65,5 +72,6 @@ Dernière mise à jour : 2026-12-28
 
 ## SUITE
 
-1. Phase 2.3 : implémenter les commentaires d'ignorance avec raison obligatoire et `cedjscan.toml`, en excluant les dossiers de tests par défaut.
-2. Phase 2.4 : proposer les corrections simples en aperçu diff par défaut ; n'appliquer qu'avec `--apply` et tester le code corrigé.
+1. Phase 3.1 : analyser les migrations SQL Postgres/Supabase ; créer 8 cas vulnérables et 8 sûrs ; vérifier les migrations CedjVendo sans fausse alerte sur ses 8 tables.
+2. Phase 3.2 : analyser les configurations Android/Flutter et ajouter six cas vulnérables et six sûrs.
+3. Phase 3.3 : améliorer la détection des secrets avec entropie, exclusions et corpus 40/40 ; examiner l'option d'historique Git.

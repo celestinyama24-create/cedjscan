@@ -1,4 +1,8 @@
 ## [Unreleased]
+- Phase 2.4 : `--fix` génère un aperçu diff sans modifier les fichiers ; `--fix --apply` applique uniquement les corrections vérifiées puis relance le scan. `--apply` seul est refusé.
+- Correctifs prudents : YAML non sûr vers `safe_load`/`SafeLoader`, TLS `verify=False` vers `True`, cookies sensibles avec `secure=True`/`httponly=True`, et f-string SQL simple convertie en requête paramétrée uniquement pour une connexion SQLite reconnue.
+- Les correctifs non sûrs ou ambigus sont refusés ; aucune règle de détection n'a été modifiée.
+- Validation Phase 2.4 : 800 tests réussis sur Python 3.10–3.14, couverture 95,17 % sur Python 3.12, ruff/mypy réussis et auto-analyse à zéro constat.
 - Phase 2.3 : commentaires d'ignorance ciblés avec raison obligatoire, règle connue et cible vérifiée ; une directive retire exactement un constat correspondant et les directives mal formées, inconnues ou obsolètes sont refusées.
 - Configuration `cedjscan.toml` : dossiers exclus (tests exclus par défaut), inclusion explicite des tests, activation/désactivation des règles, seuils de confiance et de gravité ; validation stricte et priorité des options CLI. Ajout de `--config` et compatibilité TOML Python 3.10.
 - Validation Phase 2.3 : 762 tests réussis sur Python 3.10–3.14, couverture 95,24 % sur Python 3.12, ruff/mypy réussis, auto-analyse à zéro constat, bancs caché/référence et benchmark d'accès réussis.
