@@ -262,12 +262,26 @@ pytest
 |---|---:|---:|---|
 | SQLI | 5 | 5 | aucune |
 | CMD | 5 | 5 | aucune |
-| XSS | 4 | 5 | intermediate |
+| XSS | 5 | 5 | aucune |
 | SSRF | 5 | 5 | aucune |
 | REDIR | 5 | 5 | aucune |
 | COOKIE | 5 | 5 | aucune |
 | IDOR | 3 | 5 | import_alias, helper |
-| SEC | 1 | 5 | import_alias, intermediate, f_string, helper |
+| SEC | 5 | 5 | aucune |
+| CRYPTO | 5 | 5 | aucune |
+| DESER | 5 | 5 | aucune |
+| EVAL | 4 | 5 | import_alias |
+| JWT | 4 | 5 | intermediate |
+| ARCHIVE | 3 | 5 | intermediate, helper |
+| TMP | 5 | 5 | aucune |
+| PATH | 5 | 5 | aucune |
+| XXE | 4 | 5 | intermediate |
+| CSRF | 4 | 5 | intermediate |
+| TLS | 5 | 5 | aucune |
+| CFG | 5 | 5 | aucune |
+| UPLOAD | 4 | 5 | import_alias |
+| PARSE | 5 | 5 | aucune |
+| DEP | 5 | 5 | aucune |
 
 #### Par identifiant de règle
 
@@ -277,14 +291,42 @@ pytest
 | SQLI-002 | 2 | 5 | import_alias, f_string, class_method |
 | CMD-001 | 2 | 5 | intermediate, f_string, class_method |
 | CMD-002 | 3 | 5 | import_alias, helper |
-| XSS-001 | 3 | 5 | intermediate, f_string |
-| XSS-002 | 1 | 5 | import_alias, intermediate, helper, class_method |
-| XSS-003 | 0 | 5 | import_alias, intermediate, f_string, helper, class_method |
+| XSS-001 | 2 | 5 | intermediate, f_string, class_method |
+| XSS-003 | 2 | 5 | import_alias, f_string, helper |
+| XSS-010 | 5 | 5 | aucune |
 | SSRF-001 | 5 | 5 | aucune |
 | REDIR-001 | 5 | 5 | aucune |
 | COOKIE-001 | 5 | 5 | aucune |
+| COOKIE-002 | 5 | 5 | aucune |
+| COOKIE-003 | 5 | 5 | aucune |
+| COOKIE-004 | 5 | 5 | aucune |
 | IDOR-001 | 3 | 5 | import_alias, helper |
 | SEC-001 | 1 | 5 | import_alias, intermediate, f_string, helper |
+| SEC-002 | 5 | 5 | aucune |
+| CRYPTO-001 | 5 | 5 | aucune |
+| CRYPTO-002 | 3 | 5 | intermediate, helper |
+| DESER-001 | 5 | 5 | aucune |
+| DESER-002 | 5 | 5 | aucune |
+| EVAL-001 | 4 | 5 | import_alias |
+| EVAL-002 | 4 | 5 | import_alias |
+| JWT-001 | 4 | 5 | intermediate |
+| JWT-002 | 3 | 5 | intermediate, f_string |
+| ARCHIVE-001 | 3 | 5 | intermediate, helper |
+| TMP-001 | 5 | 5 | aucune |
+| PATH-001 | 5 | 5 | aucune |
+| XXE-001 | 4 | 5 | intermediate |
+| CSRF-001 | 4 | 5 | intermediate |
+| TLS-001 | 4 | 5 | intermediate |
+| TLS-002 | 5 | 5 | aucune |
+| TLS-003 | 3 | 5 | intermediate, helper |
+| CFG-001 | 3 | 5 | intermediate, f_string |
+| CFG-002 | 5 | 5 | aucune |
+| CFG-003 | 4 | 5 | f_string |
+| UPLOAD-001 | 3 | 5 | import_alias, helper |
+| UPLOAD-002 | 2 | 5 | import_alias, intermediate, helper |
+| UPLOAD-003 | 4 | 5 | import_alias |
+| PARSE-001 | 5 | 5 | aucune |
+| DEP-001 | 5 | 5 | aucune |
 
 ### Références publiques — revue manuelle
 
