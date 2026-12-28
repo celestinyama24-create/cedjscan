@@ -3,7 +3,7 @@
 Dernière mise à jour : 2026-12-27
 
 ## Fait
-- Revue source Django Blog Zinnia documentée (`Fantomas42/django-blog-zinnia`, snapshot `881101a9d1d455b2fc581d6f4ae0947cdd8126c6`) : candidat SSRF fort dans `zinnia/xmlrpc/pingback.py` où l'argument XML-RPC distant `source` est transmis directement à `urlopen()` sans validation visible des schémas, IP ou redirections. La fonction Pingback est enregistrée et l'exposition dépend de l'activation XML-RPC. Les tests remplacent `urlopen` par un faux opener limité au domaine de test. Analyse statique uniquement ; aucune exploitation/runtime, aucun changement de règle.
+- Revue source Django Blog Zinnia documentée (`Fantomas42/django-blog-zinnia`, snapshot `881101a9d1d455b2fc581d6f4ae0947cdd8126c6`) : candidat SSRF Pingback XML-RPC dans `pingback_ping(source, target)`, avec transmission directe de `source` à `urlopen()` sans validation visible. Le 2026-12-28, un test minimal confirme que `urllib.request.urlopen()` atteint un serveur éphémère lié uniquement à `127.0.0.1` (HTTP 200). Cela ne teste pas l'application Django complète. L'inspection du taint CEDJSCAN suggère un faux négatif possible pour les paramètres XML-RPC ; aucun scan de Zinnia n'a été exécuté et aucune règle n'a été modifiée.
 - Validation du déclenchement de release par tag de préversion : tag distant `v0.1.1rc1` pointant vers le commit `e5d56c9a8f3979ede774f5a58efadc237f10f814`.
 - Workflow GitHub Actions `Release artifacts` exécuté automatiquement sur l'événement push du tag (run #3, ID `52147772199`) : succès. Vérifications du tag/version, construction wheel + sdist, installation en environnement propre, génération SHA-256 et téléversement des artefacts toutes réussies.
 - Artefact `cedjscan-e5d56c9a8f3979ede774f5a58efadc237f10f814` téléversé (ID `17991561707`, 240 035 octets), disponible jusqu'au 2027-03-27. Aucune publication PyPI ni GitHub Release publique.
@@ -36,7 +36,7 @@ Dernière mise à jour : 2026-12-27
 - Validation des extractions `path_analysis.py`, `import_analysis.py`, `control_flow_analysis.py`, `assignment_analysis.py`, `function_analysis.py`, `class_analysis.py` et `taint_analysis.py` : seuil de couverture de 95 % maintenu ; détails historiques conservés dans le changelog.
 
 ## En cours
-- Candidat SSRF XML-RPC de Django Blog Zinnia à confirmer en laboratoire local : la revue source est documentée, mais aucun test runtime du projet n'a été exécuté. Vérifier aussi si CEDJSCAN le signale comme source d'entrée XML-RPC.
+- Candidat SSRF XML-RPC de Django Blog Zinnia : comportement de `urlopen()` vers loopback reproduit dans un laboratoire minimal, mais application complète non testée. Faux négatif CEDJSCAN plausible d'après l'inspection statique du taint XML-RPC ; exécution réelle du scanner sur le snapshot encore nécessaire.
 - La revue manuelle source de projets publics progresse, mais la précision globale sur applications réelles reste à mesurer ; les résultats du corpus synthétique ne prouvent pas l'absence de faux positifs en production.
 - Le candidat REDIR-001 du Flask Microblog reste à valider dans un navigateur/runtime autorisé ; la tentative locale a été bloquée par la politique du navigateur et ne permet aucune conclusion d'exploitabilité.
 
@@ -46,7 +46,7 @@ Dernière mise à jour : 2026-12-27
 - Préparer une première livraison client après validation technique, documentaire et contractuelle.
 
 ## SUITE
-1. Confirmer en laboratoire local isolé le candidat SSRF Pingback XML-RPC de Django Blog Zinnia et mesurer si CEDJSCAN le détecte ; ne pas contacter de réseau interne réel.
+1. Exécuter CEDJSCAN sur le snapshot Zinnia dans un environnement local autorisé ; mesurer le résultat XML-RPC avec fixtures vulnérables et sûres avant tout changement de règle.
 2. Répéter le test navigateur REDIR-001 dans un environnement autorisé ; le test DNS rebinding SSRF est reproduit pour le motif de code examiné, sans prouver une attaque sur un service déployé.
 3. Continuer la revue manuelle de projets réels et consigner les limites observées.
 4. Préparer les conditions contractuelles de distribution commerciale avant toute remise à un client.
