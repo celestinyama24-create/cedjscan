@@ -1,4 +1,7 @@
 ## [Unreleased]
+- Phase 2.3 : commentaires d'ignorance ciblés avec raison obligatoire, règle connue et cible vérifiée ; une directive retire exactement un constat correspondant et les directives mal formées, inconnues ou obsolètes sont refusées.
+- Configuration `cedjscan.toml` : dossiers exclus (tests exclus par défaut), inclusion explicite des tests, activation/désactivation des règles, seuils de confiance et de gravité ; validation stricte et priorité des options CLI. Ajout de `--config` et compatibilité TOML Python 3.10.
+- Validation Phase 2.3 : 762 tests réussis sur Python 3.10–3.14, couverture 95,24 % sur Python 3.12, ruff/mypy réussis, auto-analyse à zéro constat, bancs caché/référence et benchmark d'accès réussis.
 - Phase 2.2 : confiance `high/medium/low` par constat, distincte de la sévérité ; `IDOR-001` et `DATA-001` expérimentales sont plafonnées à `low`. Nouveau filtre CLI `--min-confidence`, métadonnées JSON 1.4, propriétés SARIF, affichage PDF et tableau de bord. Schémas 1.2/1.3 conservés.
 - Validation Phase 2.2 : 750 tests réussis sur Python 3.10–3.14, couverture 95,60 % sur Python 3.12, ruff/mypy et auto-analyse propres.
 - Phase 2.1 : chaque constat expose un chemin source → étapes → puits dans la sortie texte, le JSON (schéma 1.3) et SARIF 2.1.0 (`codeFlows/threadFlows`). Dix cas de flux et les trois formats de sortie sont testés ; le schéma 1.2 reste disponible pour les anciens rapports.

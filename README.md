@@ -87,6 +87,40 @@ cedjscan ./mon-projet --min-confidence high
 
 Les niveaux de confiance figurent dans la sortie texte, le JSON (schéma 1.4), SARIF, le rapport PDF et le tableau de bord local.
 
+## Ignorances ciblées et configuration du projet
+
+Une alerte peut être ignorée avec une raison obligatoire. Un commentaire seul sur la ligne précédente cible la prochaine ligne de code ; un commentaire en fin de ligne cible cette même ligne.
+
+```python
+# cedjscan: ignore[SQLI-001] Faux positif confirmé : la valeur est constante ici.
+run_query()
+```
+
+Chaque directive retire **une seule** alerte correspondant à la règle et à la ligne ciblée. Une raison absente, un identifiant inconnu ou une directive devenue sans cible est refusé.
+
+CEDJSCAN charge automatiquement `cedjscan.toml` à la racine du projet ; utiliser `--config chemin/cedjscan.toml` pour en choisir un autre.
+
+```toml
+[scan]
+exclude_dirs = ["generated", "vendor"]
+include_tests = false
+
+[rules]
+"IDOR-001" = true
+"SQLI-001" = true
+"SSRF-001" = false
+
+[thresholds]
+min_confidence = "medium"
+fail_on = "haute"
+```
+
+Les dossiers `tests`, `test`, `fixtures`, environnements virtuels, caches, `.git`, `build` et `dist` sont exclus par défaut. `exclude_dirs` ajoute des exclusions ; `include_tests = true` réintègre les dossiers de tests. Une règle définie à `false` est désactivée. Les seuils du fichier sont remplacés par les options CLI explicites.
+
+```bash
+cedjscan ./mon-projet --config cedjscan.toml
+```
+
 ## Compatibilité et distribution
 
 La version courante prend en charge Python **3.10 à 3.14**. Python 3.9 n'est plus inclus dans la matrice de prise en charge. Les distributions source et wheel sont construites et validées dans la CI sur chaque version annoncée. Le paquet conserve sa licence propriétaire, déclarée avec l'identifiant SPDX `LicenseRef-Proprietary` et le fichier `LICENSE`.

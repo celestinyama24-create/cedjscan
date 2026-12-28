@@ -3,21 +3,24 @@ from __future__ import annotations
 
 import ast
 from pathlib import Path
+from typing import Any
 
 from .access_control import scan_access_control
+from .config import ScanConfig
 from .config_rules import scan_config_file
 from .data_exposure import scan_sensitive_response_exposure
 from .result_models import ScanResult
 from .rule_constants import SEV_INFO
 from .template_rules import scan_template_file
 from .upload_rules import _flask_upload_size_limit_status
+from .suppression import apply_suppressions
 
 
 def scan_python_file(
     path: Path,
     result: ScanResult,
     external_function_taint_summaries: dict[tuple[str, str], list[dict[str, object]]] | None,
-    visitor_cls: type[ast.NodeVisitor],
+    visitor_cls: type[Any],
 ) -> None:
     finding_start = len(result.findings)
     try:
@@ -26,6 +29,7 @@ def scan_python_file(
         visitor_cls(str(path), result, external_function_taint_summaries).visit(tree)
         scan_sensitive_response_exposure(tree, str(path), result)
         scan_access_control(tree, str(path), result)
+        apply_suppressions(source, str(path), result, finding_start)
     except (SyntaxError, UnicodeError, RecursionError, MemoryError) as exc:
         # Un fichier pathologique ne doit ni interrompre le projet ni laisser
         # des résultats partiels qui pourraient être pris pour une analyse complète.
@@ -43,9 +47,12 @@ def scan_python_file(
         )
 
 
-def scan_directory(root: Path, visitor_cls: type[ast.NodeVisitor]) -> ScanResult:
+def scan_directory(
+    root: Path, visitor_cls: type[Any], config: ScanConfig | None = None
+) -> ScanResult:
     """Analyse un fichier unique ou récursivement un répertoire."""
     result = ScanResult()
+    config = config or ScanConfig()
     root = Path(root)
     # Refuser explicitement une racine symbolique : elle peut rediriger
     # l'analyse vers un fichier ou un répertoire extérieur au périmètre choisi.
@@ -60,13 +67,10 @@ def scan_directory(root: Path, visitor_cls: type[ast.NodeVisitor]) -> ScanResult
             continue
         if not path.is_file():
             continue
-        parts = {part.lower() for part in path.parts}
-        if parts.intersection({
-            ".git", "node_modules", "venv", ".venv", "__pycache__",
-            ".tox", ".nox", ".mypy_cache", ".pytest_cache", ".ruff_cache",
-            ".cache", ".eggs", "build", "dist",
-        }):
-            continue
+        if directory_scan:
+            relative_parts = path.relative_to(root).parts
+            if any(part.lower() in config.exclude_dirs for part in relative_parts[:-1]):
+                continue
         if path.suffix.lower() == ".py":
             python_paths.append(path)
         elif path.suffix.lower() in {".html", ".htm", ".jinja", ".jinja2", ".j2"}:
@@ -123,4 +127,9 @@ def scan_directory(root: Path, visitor_cls: type[ast.NodeVisitor]) -> ScanResult
             "Aucune déclaration de limite Flask MAX_CONTENT_LENGTH n'a été repérée dans les fichiers Python analysés pour ce téléversement.",
             "Définir une limite positive avec app.config['MAX_CONTENT_LENGTH'] (par exemple en octets) et appliquer également une limite au niveau du serveur ou du proxy. Une protection externe peut déjà exister ; vérifiez la configuration complète du déploiement.",
         )
+    if config.enabled_rules:
+        result.findings = [
+            finding for finding in result.findings
+            if config.enabled_rules.get(finding.rule, True)
+        ]
     return result

@@ -10,6 +10,8 @@ from typing import List, Optional
 
 from . import __version__
 from .i18n import localize_finding, normalize_language, translate
+from .config import ConfigError, load_scan_config
+from .suppression import SuppressionError
 from .dependency_audit import (
     DependencyAuditBatchError,
     DependencyAuditError,
@@ -100,8 +102,12 @@ def _main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument(
         "--min-confidence",
         choices=("low", "medium", "high"),
-        default="low",
-        help="Niveau de confiance minimal à afficher (défaut : low).",
+        default=None,
+        help="Niveau de confiance minimal à afficher (priorité sur cedjscan.toml).",
+    )
+    parser.add_argument(
+        "--config", metavar="FICHIER", type=Path,
+        help="Fichier cedjscan.toml à utiliser (détection automatique à la racine sinon).",
     )
     parser.add_argument(
         "--client", metavar="NOM", default="",
@@ -116,7 +122,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
         help="Auditer requirements et les lockfiles PEP 751 avec pip-audit",
     )
     parser.add_argument(
-        "--fail-on", default="haute", choices=SEVERITY_ORDER + ("critical", "high", "medium", "low"),
+        "--fail-on", default=None, choices=SEVERITY_ORDER + ("critical", "high", "medium", "low", "none"),
         help="Sévérité minimale qui fait échouer le scan (défaut : haute/high).",
     )
     parser.add_argument("--web", action="store_true", help="Lancer le tableau de bord web local")
@@ -145,7 +151,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
     if args.web:
         if (args.path or args.json or args.pdf or args.sarif or args.baseline
                 or args.client or args.engagement or args.dependencies or args.history
-                or args.show_history or args.no_history or args.min_confidence != "low"):
+                or args.show_history or args.no_history or args.min_confidence is not None or args.fail_on is not None or args.config):
             parser.error("--web ne se combine pas avec les options d'analyse ou d'historique.")
         try:
             from .web import run_web_server
@@ -163,7 +169,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
     if args.history and args.show_history:
         parser.error("--history et --show-history ne peuvent pas être utilisés ensemble.")
     if args.history or args.show_history:
-        if args.path or args.json or args.pdf or args.sarif or args.baseline or args.dependencies or args.no_history or args.min_confidence != "low":
+        if args.path or args.json or args.pdf or args.sarif or args.baseline or args.dependencies or args.no_history or args.min_confidence is not None or args.fail_on is not None or args.config:
             parser.error("Les commandes d'historique ne se combinent pas avec les options d'analyse.")
         try:
             if args.history:
@@ -184,7 +190,15 @@ def _main(argv: Optional[List[str]] = None) -> int:
     if not root.is_file() and not root.is_dir():
         parser.error(translate("cli.path_unsupported", args.language, path=root))
 
-    result = scan_directory(root)
+    try:
+        config = load_scan_config(root, args.config)
+        result = scan_directory(root, config=config)
+    except (ConfigError, SuppressionError) as exc:
+        print(str(exc), file=sys.stderr)
+        return EXIT_ERROR
+
+    min_confidence = args.min_confidence or config.min_confidence
+    fail_on = args.fail_on or config.fail_on
 
     dependency_audit_status: dict[str, object] | None = None
     dependency_audit_incomplete = False
@@ -250,7 +264,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
                     "files_total": dependency_file_count,
                 }
 
-    result.filter_confidence(args.min_confidence)
+    result.filter_confidence(min_confidence)
 
     fixed_keys: list = []
     if args.baseline:
@@ -264,7 +278,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
         result.findings = new_findings
 
     payload = build_report(result, target=str(root), client=args.client, engagement=args.engagement, language=args.language)
-    payload["filters"] = {"min_confidence": args.min_confidence}
+    payload["filters"] = {"min_confidence": min_confidence}
     if dependency_audit_status is not None:
         payload["dependency_audit"] = dependency_audit_status
     if args.baseline:
@@ -326,8 +340,8 @@ def _main(argv: Optional[List[str]] = None) -> int:
         )
 
     severity_aliases = {"critical": "critique", "high": "haute", "medium": "moyenne", "low": "faible"}
-    threshold = SEVERITY_ORDER.index(severity_aliases.get(args.fail_on, args.fail_on))
-    should_fail = any(
+    threshold = None if fail_on == "none" else SEVERITY_ORDER.index(severity_aliases.get(fail_on, fail_on))
+    should_fail = threshold is not None and any(
         finding.severity in SEVERITY_ORDER[:threshold + 1]
         for finding in result.findings
     )

@@ -9,6 +9,19 @@ from collections.abc import Mapping, Sequence
 
 EXPERIMENTAL_RULES = frozenset({"IDOR-001", "DATA-001"})
 
+KNOWN_RULE_IDS = frozenset({
+    "ARCHIVE-001", "CFG-001", "CFG-002", "CFG-003",
+    "CMD-001", "CMD-002", "CMD-003",
+    "COOKIE-001", "COOKIE-002", "COOKIE-003", "COOKIE-004",
+    "CRYPTO-001", "CRYPTO-002", "CSRF-001", "DATA-001", "DEP-001",
+    "DESER-001", "DESER-002", "EVAL-001", "EVAL-002", "IDOR-001",
+    "JWT-001", "JWT-002", "PARSE-001", "PATH-001", "REDIR-001",
+    "SEC-001", "SEC-002", "SQLI-001", "SQLI-002", "SSRF-001",
+    "TLS-001", "TLS-002", "TLS-003", "TMP-001",
+    "UPLOAD-001", "UPLOAD-002", "UPLOAD-003",
+    "XSS-001", "XSS-002", "XSS-003", "XSS-010", "XXE-001",
+})
+
 LOW_CONFIDENCE_RULES = frozenset({
     "IDOR-001",
     "DATA-001",
