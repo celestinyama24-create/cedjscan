@@ -57,6 +57,7 @@ def _iter_statements(path: Path, source: str) -> list[_Statement]:
     index = 0
     line = 1
     start_line = 1
+    statement_started = False
     single = False
     double = False
     line_comment = False
@@ -141,11 +142,17 @@ def _iter_statements(path: Path, source: str) -> list[_Statement]:
             index += 2
             continue
         if char == "'":
+            if not statement_started:
+                start_line = line
+                statement_started = True
             single = True
             buffer.append(char)
             index += 1
             continue
         if char == '"':
+            if not statement_started:
+                start_line = line
+                statement_started = True
             double = True
             buffer.append(char)
             index += 1
@@ -153,6 +160,9 @@ def _iter_statements(path: Path, source: str) -> list[_Statement]:
         if char == "$":
             match = re.match(r"\$[A-Za-z_][A-Za-z0-9_]*\$|\$\$", source[index:])
             if match:
+                if not statement_started:
+                    start_line = line
+                    statement_started = True
                 dollar_tag = match.group(0)
                 buffer.append(dollar_tag)
                 index += len(dollar_tag)
@@ -162,11 +172,13 @@ def _iter_statements(path: Path, source: str) -> list[_Statement]:
             if sql:
                 statements.append(_Statement(path, start_line, sql))
             buffer = []
+            statement_started = False
             index += 1
-            line += 0
-            start_line = line
             continue
 
+        if not statement_started and not char.isspace():
+            start_line = line
+            statement_started = True
         buffer.append(char)
         if char == "\n":
             line += 1
@@ -259,9 +271,14 @@ def _split_targets(value: str) -> list[str]:
 
 def _parse_grants(statements: list[_Statement]) -> list[_Grant]:
     grants: list[_Grant] = []
-    grant_pattern = re.compile(
+    kinded_pattern = re.compile(
         r"\bGRANT\s+(?P<privileges>[\s\S]+?)\s+ON\s+"
-        r"(?:(?P<kind>ALL\s+TABLES|ALL\s+FUNCTIONS|TABLE|FUNCTION)\s+)?"
+        r"(?P<kind>ALL\s+TABLES|ALL\s+FUNCTIONS|TABLE|FUNCTION)\s+"
+        r"(?P<target>[\s\S]+?)\s+TO\s+(?P<roles>[\s\S]+)$",
+        re.IGNORECASE,
+    )
+    plain_pattern = re.compile(
+        r"\bGRANT\s+(?P<privileges>[\s\S]+?)\s+ON\s+"
         r"(?P<target>[\s\S]+?)\s+TO\s+(?P<roles>[\s\S]+)$",
         re.IGNORECASE,
     )
@@ -282,7 +299,7 @@ def _parse_grants(statements: list[_Statement]) -> list[_Grant]:
                 _Grant(
                     statement.path,
                     statement.line,
-                    f"ALL {kind} IN SCHEMA {schema}",
+                    f"all {kind.lower()} in schema {schema}",
                     _parse_privileges(default.group("privileges")),
                     _parse_roles(default.group("roles")),
                     "table" if kind == "TABLES" else "function",
@@ -290,10 +307,14 @@ def _parse_grants(statements: list[_Statement]) -> list[_Grant]:
             )
             continue
 
-        match = grant_pattern.search(sql)
+        match = kinded_pattern.search(sql)
+        kind = "TABLE"
+        if match is not None:
+            kind = re.sub(r"\s+", " ", match.group("kind")).upper()
+        else:
+            match = plain_pattern.search(sql)
         if match is None:
             continue
-        kind = re.sub(r"\s+", " ", match.group("kind") or "TABLE").upper()
         target_kind = "function" if "FUNCTION" in kind else "table"
         for target in _split_targets(match.group("target")):
             if kind.startswith("ALL "):
