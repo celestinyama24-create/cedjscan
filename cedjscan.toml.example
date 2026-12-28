@@ -1,0 +1,19 @@
+# Exemple de configuration CEDJSCAN.
+# Copier ce fichier sous le nom cedjscan.toml à la racine du projet.
+
+[scan]
+# Ces dossiers s'ajoutent aux exclusions par défaut.
+exclude_dirs = ["generated", "vendor"]
+# Les dossiers tests/test/fixtures sont exclus par défaut.
+# Mettre true pour les inclure dans l'analyse.
+include_tests = false
+
+[rules]
+# false désactive une règle ; true la conserve.
+"IDOR-001" = true
+"DATA-001" = true
+"SQLI-001" = true
+
+[thresholds]
+min_confidence = "low"
+fail_on = "haute"
