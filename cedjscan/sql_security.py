@@ -475,7 +475,8 @@ def _policy_findings(statements: list[_Statement], result: ScanResult) -> None:
             f"{_normalize_identifier(match.group('schema'))}."
             f"{_normalize_identifier(match.group('table'))}"
         )
-        if _has_restrictive_policy(analysis_sql):            continue
+        if _has_restrictive_policy(analysis_sql):
+            continue
         result.add(
             str(statement.path),
             _line_in_statement(statement, match),
