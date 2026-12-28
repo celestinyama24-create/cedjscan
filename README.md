@@ -55,6 +55,20 @@ Les pages de détail conservent la langue du rapport enregistré par défaut, ma
 
 Le diagnostic `PARSE-001` est informatif : il signale un fichier Python, template ou configuration illisible, mal formé ou impossible à analyser (syntaxe, encodage ou limites de ressources). Il ne représente pas une vulnérabilité confirmée, mais indique qu'une partie du code n'a pas été couverte. Le scan continue sur les autres fichiers.
 
+## Flux de données dans les constats
+
+Chaque constat inclut un chemin structuré **source → étapes → puits**. La sortie texte affiche ce chemin, le rapport JSON le conserve dans `dataflow` (schéma 1.3), et SARIF 2.1.0 l'expose dans `codeFlows/threadFlows`.
+
+Exemple simplifié pour une destination HTTP contrôlée par la requête :
+
+```text
+source : request.args.get('url')       app.py:10
+étape  : url = request.args.get('url') app.py:10
+puits  : requests.get(url)             app.py:11
+```
+
+Les étapes contiennent le type (`source`, `step`, `sink`), le libellé, le fichier et la ligne. Pour les règles de configuration sans flux utilisateur, le rapport relie la déclaration de configuration au constat. Les propagations par fonctions locales peuvent être résumées ; ce chemin explique l'analyse statique et ne constitue pas une preuve d'exploitabilité. Le schéma JSON 1.2 est conservé pour la compatibilité des anciens rapports.
+
 ## Compatibilité et distribution
 
 La version courante prend en charge Python **3.10 à 3.14**. Python 3.9 n'est plus inclus dans la matrice de prise en charge. Les distributions source et wheel sont construites et validées dans la CI sur chaque version annoncée. Le paquet conserve sa licence propriétaire, déclarée avec l'identifiant SPDX `LicenseRef-Proprietary` et le fichier `LICENSE`.

@@ -11,6 +11,7 @@ CATALOGS: dict[str, dict[str, str]] = {
     "en": {
         "cli.no_findings": "No findings detected by the current CEDJSCAN rules.",
         "cli.fix": "Recommended fix",
+        "cli.dataflow": "Data flow",
         "cli.total": "Total: {count} finding(s) — {summary}",
         "cli.history_empty": "No scans recorded in: {directory}",
         "cli.history_title": "CEDJSCAN history — {count} scan(s)",
@@ -105,6 +106,7 @@ CATALOGS: dict[str, dict[str, str]] = {
     "fr": {
         "cli.no_findings": "Aucun constat détecté par les règles actuelles de CEDJSCAN.",
         "cli.fix": "Correctif recommandé",
+        "cli.dataflow": "Flux de données",
         "cli.total": "Total : {count} constat(s) — {summary}",
         "cli.history_empty": "Aucune analyse enregistrée dans : {directory}",
         "cli.history_title": "Historique CEDJSCAN — {count} analyse(s)",
@@ -261,9 +263,11 @@ def localize_finding(finding: Any, language: str | None = None) -> dict[str, Any
             "severity": finding.severity,
             "message": finding.message,
             "fix": finding.fix,
+            "dataflow": getattr(finding, "dataflow", []),
         }
         get_value = item.get
 
+    item.setdefault("dataflow", [])
     if normalize_language(language) == "fr":
         return item
 
@@ -301,5 +305,5 @@ def localize_finding(finding: Any, language: str | None = None) -> dict[str, Any
 
 
 # Register additional complete locales without coupling translations to scanner rules.
-from . import i18n_extra as _i18n_extra
+from . import i18n_extra as _i18n_extra  # noqa: E402 - late locale registration avoids import cycle
 _i18n_extra.install(globals())

@@ -7,21 +7,21 @@ from secuscan.scanner import ScanResult, SEV_CRITICAL
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCHEMA_PATH = ROOT / "schemas" / "report-1.2.schema.json"
+SCHEMA_PATH = ROOT / "schemas" / "report-1.3.schema.json"
 
 
 def test_report_schema_is_valid_json_and_declares_contract():
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
 
     assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
-    assert schema["properties"]["schema_version"] == {"const": "1.2"}
+    assert schema["properties"]["schema_version"] == {"const": "1.3"}
     assert set(schema["required"]) == {
         "schema_version", "tool", "version", "language",
         "target", "generated_at", "summary", "findings",
     }
     finding = schema["properties"]["findings"]["items"]
     assert set(finding["required"]) == {
-        "file", "line", "rule", "severity", "message", "fix",
+        "file", "line", "rule", "severity", "message", "fix", "dataflow", "dataflow",
     }
 
 

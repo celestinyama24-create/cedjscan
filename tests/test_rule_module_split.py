@@ -67,9 +67,12 @@ def test_scanner_reexports_result_models_from_dedicated_module():
     assert scanner.ScanResult is result_models.ScanResult
     result = scanner.ScanResult()
     result.add("app.py", 12, "TEST-001", "low", "message", "fix")
-    assert result.findings[0] == result_models.Finding(
-        "app.py", 12, "TEST-001", "low", "message", "fix"
+    finding = result.findings[0]
+    assert finding == result_models.Finding(
+        "app.py", 12, "TEST-001", "low", "message", "fix", finding.dataflow
     )
+    assert finding.dataflow[0]["kind"] == "source"
+    assert finding.dataflow[-1]["kind"] == "sink"
     assert result.counts_by_severity == {"low": 1}
 
 

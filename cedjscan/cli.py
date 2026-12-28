@@ -37,6 +37,10 @@ def _print_text(result, language: str = "en") -> None:
         severity = translate(f"severity.{item['severity']}", language)
         print(f"[{severity.upper():8}] {location}  {item['rule']}")
         print(f"           {item['message']}")
+        flow = item.get("dataflow") or []
+        if flow:
+            labels = " → ".join(str(step.get("label", "")) for step in flow)
+            print(f"           {translate('cli.dataflow', language)} : {labels}")
         print(f"           {translate('cli.fix', language)} : {item['fix']}")
         print()
     counts = result.counts_by_severity
@@ -175,7 +179,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
 
     result = scan_directory(root)
 
-    dependency_audit_status = None
+    dependency_audit_status: dict[str, object] | None = None
     dependency_audit_incomplete = False
     if args.dependencies:
         requirement_files = find_requirement_files(root)

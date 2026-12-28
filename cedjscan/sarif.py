@@ -37,7 +37,7 @@ def build_sarif(payload: Dict[str, Any]) -> Dict[str, Any]:
     results = []
     for finding in findings:
         rule_id = finding.get("rule", "UNKNOWN")
-        results.append({
+        result = {
             "ruleId": rule_id,
             "ruleIndex": rule_indexes[rule_id],
             "level": SEVERITY_TO_LEVEL.get(finding.get("severity", ""), "note"),
@@ -52,7 +52,25 @@ def build_sarif(payload: Dict[str, Any]) -> Dict[str, Any]:
                     "region": {"startLine": max(int(finding.get("line") or 1), 1)},
                 },
             }],
-        })
+        }
+        flow = finding.get("dataflow") or []
+        if flow:
+            thread_locations = []
+            for step in flow:
+                step_file = str(step.get("file") or finding.get("file", "")).replace("\\", "/")
+                step_line = max(int(step.get("line") or finding.get("line") or 1), 1)
+                thread_locations.append({
+                    "location": {
+                        "physicalLocation": {
+                            "artifactLocation": {"uri": step_file},
+                            "region": {"startLine": step_line},
+                        },
+                        "message": {"text": str(step.get("label", ""))},
+                    },
+                    "kinds": [str(step.get("kind", "step"))],
+                })
+            result["codeFlows"] = [{"threadFlows": [{"locations": thread_locations}]}]
+        results.append(result)
 
     return {
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",

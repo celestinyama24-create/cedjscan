@@ -9,6 +9,7 @@ CATALOG_TRANSLATIONS = {
     "es": {
         "cli.no_findings": "Las reglas actuales de CEDJSCAN no han detectado hallazgos.",
         "cli.fix": "Corrección recomendada",
+        "cli.dataflow": "Flujo de datos",
         "cli.total": "Total: {count} hallazgo(s) — {summary}",
         "cli.history_empty": "No hay análisis registrados en: {directory}",
         "cli.history_title": "Historial de CEDJSCAN — {count} análisis",
@@ -103,6 +104,7 @@ CATALOG_TRANSLATIONS = {
     "de": {
         "cli.no_findings": "Die aktuellen CEDJSCAN-Regeln haben keine Befunde erkannt.",
         "cli.fix": "Empfohlene Behebung",
+        "cli.dataflow": "Datenfluss",
         "cli.total": "Gesamt: {count} Befund(e) — {summary}",
         "cli.history_empty": "Keine Scans gespeichert unter: {directory}",
         "cli.history_title": "CEDJSCAN-Verlauf — {count} Scan(s)",

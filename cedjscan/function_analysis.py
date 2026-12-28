@@ -9,6 +9,7 @@ from .taint_analysis import _sql_expression_kind
 
 
 class _FunctionAnalysisMixin:
+    _active_function: ast.FunctionDef | ast.AsyncFunctionDef | None
     def visit_Module(self, node: ast.Module) -> None:  # noqa: N802
         """Prépare les imports et les résumés locaux avant l'analyse du module."""
         # Les imports de premier niveau doivent être connus même si une fonction
@@ -64,7 +65,7 @@ class _FunctionAnalysisMixin:
         )
         summaries: list[dict[str, object]] = []
         for index, argument in enumerate(arguments):
-            path_probe = self.__class__(self.filename, type(self.result)())
+            path_probe = self.__class__(self.filename, type(self.result)())  # type: ignore[call-arg]
             path_probe.module_aliases = self.module_aliases.copy()
             path_probe.imported_names = self.imported_names.copy()
             path_probe.function_taint_summaries = self.function_taint_summaries.copy()
@@ -77,7 +78,7 @@ class _FunctionAnalysisMixin:
                 if finding.rule in {"SSRF-001", "PATH-001", "REDIR-001"}
             ]
 
-            sql_probe = self.__class__(self.filename, type(self.result)())
+            sql_probe = self.__class__(self.filename, type(self.result)())  # type: ignore[call-arg]
             sql_probe.module_aliases = self.module_aliases.copy()
             sql_probe.imported_names = self.imported_names.copy()
             sql_probe.function_taint_summaries = self.function_taint_summaries.copy()
@@ -128,12 +129,12 @@ class _FunctionAnalysisMixin:
         summaries: list[dict[str, object]] = []
         arguments = list(node.args.posonlyargs) + list(node.args.args) + list(node.args.kwonlyargs)
         for index, argument in enumerate(arguments):
-            path_probe = self.__class__(self.filename, type(self.result)())
+            path_probe = self.__class__(self.filename, type(self.result)())  # type: ignore[call-arg]
             path_probe.module_aliases = self.module_aliases.copy()
             path_probe.imported_names = self.imported_names.copy()
             path_probe.function_return_summaries = self.function_return_summaries.copy()
             path_probe.untrusted_path_names.add(argument.arg)
-            sql_probe = self.__class__(self.filename, type(self.result)())
+            sql_probe = self.__class__(self.filename, type(self.result)())  # type: ignore[call-arg]
             sql_probe.module_aliases = self.module_aliases.copy()
             sql_probe.imported_names = self.imported_names.copy()
             sql_probe.function_return_summaries = self.function_return_summaries.copy()
@@ -222,7 +223,7 @@ class _FunctionAnalysisMixin:
                     )
                 ) else "concaténation/formatage"
                 summaries.append({"index": index, "name": argument.arg, "path_tainted": path_tainted, "sql_tainted": sql_tainted, "sql_constructed": sql_constructed, "sql_kind": sql_kind, "container_items": container_items, "container_passthrough": container_passthrough})
-        direct = self.__class__(self.filename, type(self.result)())
+        direct = self.__class__(self.filename, type(self.result)())  # type: ignore[call-arg]
         direct.module_aliases = self.module_aliases.copy()
         direct.imported_names = self.imported_names.copy()
         direct.function_return_summaries = self.function_return_summaries.copy()
@@ -256,7 +257,7 @@ class _FunctionAnalysisMixin:
     def _scope_snapshot(self) -> dict[str, object]:
         """Copie les états locaux afin qu'une fonction n'empoisonne pas l'analyse d'une autre."""
         names = (
-            "dynamic_sql_names", "dynamic_sql_container_items", "known_sql_container_keys", "module_aliases", "imported_names",
+            "dynamic_sql_names", "dataflow_sources", "dataflow_steps", "dynamic_sql_container_items", "known_sql_container_keys", "module_aliases", "imported_names",
             "static_template_names", "unsafe_template_names",
             "untrusted_path_names", "pathlib_path_names", "upload_file_names",
             "uploaded_files_collection_names", "unsafe_upload_filename_names",
@@ -285,6 +286,8 @@ class _FunctionAnalysisMixin:
         }
         for name in names:
             self.dynamic_sql_names.pop(name, None)
+            self.dataflow_sources.pop(name, None)
+            self.dataflow_steps.pop(name, None)
             self.dynamic_sql_container_items.pop(name, None)
             self.known_sql_container_keys.pop(name, None)
             self.module_aliases.pop(name, None)

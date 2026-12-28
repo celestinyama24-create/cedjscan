@@ -9,6 +9,7 @@ from .rule_constants import SEV_CRITICAL
 
 
 class _AssignmentAnalysisMixin:
+    _security_sensitive_assignment: bool
     def visit_Constant(self, node: ast.Constant) -> None:  # noqa: N802
         if isinstance(node.value, str) and _has_database_url_credentials(node.value):
             self._flag(
@@ -36,6 +37,8 @@ class _AssignmentAnalysisMixin:
         is_uploaded_files_collection = self._is_uploaded_files_collection(node.value)
         is_unsafe_upload_filename = self._contains_unsafe_upload_filename(node.value)
         for target in node.targets:
+            if isinstance(target, (ast.Name, ast.Attribute)):
+                self._store_dataflow_binding(target, node.value, node.lineno, is_untrusted_path)
             if isinstance(target, ast.Subscript):
                 container = target.value
                 key = self._constant_container_key(target)
@@ -184,6 +187,10 @@ class _AssignmentAnalysisMixin:
         if node.value is not None:
             self._check_django_security_setting(node.target, node.value, node)
             self._check_django_cookie_setting(node.target, node.value, node)
+            if isinstance(node.target, (ast.Name, ast.Attribute)):
+                self._store_dataflow_binding(
+                    node.target, node.value, node.lineno, self._contains_request_path(node.value)
+                )
             if isinstance(node.target, ast.Name):
                 name = node.target.id
                 container_items = self._container_sql_items(node.value)
@@ -298,6 +305,10 @@ class _AssignmentAnalysisMixin:
                         if "f-string" in {previous_kind, added_kind}
                         else "concaténation/formatage"
                     )
+        if isinstance(node.target, (ast.Name, ast.Attribute)):
+            key = node.target.id if isinstance(node.target, ast.Name) else ast.unparse(node.target)
+            if self._contains_request_path(node.value) or key in self.dataflow_sources:
+                self._extend_dataflow_binding(node.target, node.value, node.lineno)
         if isinstance(node.target, ast.Name):
             if self._contains_request_path(node.value) or node.target.id in self.untrusted_path_names:
                 self.untrusted_path_names.add(node.target.id)
