@@ -154,10 +154,10 @@ def test_missing_explicit_config_is_rejected(tmp_path):
         load_scan_config(tmp_path, tmp_path / "missing.toml")
 
 
+
 def test_rule_can_be_disabled_and_tests_can_be_included(tmp_path):
     (tmp_path / "cedjscan.toml").write_text(
-        '[scan]\\ninclude_tests = true\\n'
-        '[rules]\\n"SSRF-001" = false\\n',
+        '[scan]\ninclude_tests = true\n',
         encoding="utf-8",
     )
     tests_dir = tmp_path / "tests"
@@ -165,6 +165,7 @@ def test_rule_can_be_disabled_and_tests_can_be_included(tmp_path):
     (tests_dir / "test_app.py").write_text(SSRF_SOURCE, encoding="utf-8")
     result = scan_directory(tmp_path, config=load_scan_config(tmp_path))
     assert len([item for item in result.findings if item.rule == "SSRF-001"]) == 1
+
     config_path = tmp_path / "cedjscan.toml"
     config_path.write_text('[rules]\n"SSRF-001" = false\n', encoding="utf-8")
     disabled = scan_directory(tmp_path, config=load_scan_config(tmp_path))
@@ -173,10 +174,10 @@ def test_rule_can_be_disabled_and_tests_can_be_included(tmp_path):
 
 def test_config_rejects_non_string_thresholds_and_unknown_keys(tmp_path):
     config_path = tmp_path / "cedjscan.toml"
-    config_path.write_text('[thresholds]\\nmin_confidence = []\\n', encoding="utf-8")
+    config_path.write_text('[thresholds]\nmin_confidence = []\n', encoding="utf-8")
     with pytest.raises(ConfigError, match="min_confidence"):
         load_scan_config(tmp_path)
-    config_path.write_text('[scan]\\nunknown_option = true\\n', encoding="utf-8")
+    config_path.write_text('[scan]\nunknown_option = true\n', encoding="utf-8")
     with pytest.raises(ConfigError, match="Clés"):
         load_scan_config(tmp_path)
 
@@ -184,7 +185,7 @@ def test_config_rejects_non_string_thresholds_and_unknown_keys(tmp_path):
 def test_malformed_ignore_directive_is_rejected(tmp_path):
     target = tmp_path / "malformed.py"
     target.write_text(
-        "# cedjscan: ignore[SSRF-001]\\nvalue = 1\\n",
+        "# cedjscan: ignore SSRF-001 reviewed\nvalue = 1\n",
         encoding="utf-8",
     )
     with pytest.raises(SuppressionError, match="mal formée"):
