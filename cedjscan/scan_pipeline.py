@@ -56,12 +56,7 @@ def scan_directory(
     # Refuser explicitement une racine symbolique : elle peut rediriger
     # l'analyse vers un fichier ou un répertoire extérieur au périmètre choisi.
     if root.is_symlink() or not root.exists():
-        if config.enabled_rules:
-        result.findings = [
-            finding for finding in result.findings
-            if config.enabled_rules.get(finding.rule, True)
-        ]
-    return result
+        return result
 
     directory_scan = root.is_dir()
     paths = [root] if root.is_file() else sorted(root.rglob("*"))
@@ -131,4 +126,9 @@ def scan_directory(
             "Aucune déclaration de limite Flask MAX_CONTENT_LENGTH n'a été repérée dans les fichiers Python analysés pour ce téléversement.",
             "Définir une limite positive avec app.config['MAX_CONTENT_LENGTH'] (par exemple en octets) et appliquer également une limite au niveau du serveur ou du proxy. Une protection externe peut déjà exister ; vérifiez la configuration complète du déploiement.",
         )
+    if config.enabled_rules:
+        result.findings = [
+            finding for finding in result.findings
+            if config.enabled_rules.get(finding.rule, True)
+        ]
     return result
