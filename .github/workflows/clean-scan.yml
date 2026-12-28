@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   scan-clean-examples:
-    name: Scan clean Flask and Django examples (expect zero findings)
+    name: Scan clean Flask, Django and Requests baselines
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
@@ -31,7 +31,13 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install .
-      - name: Scan clean Flask and Django examples
+      - name: Retrieve pinned Requests source (no execution)
+        run: |
+          git init /tmp/requests
+          git -C /tmp/requests remote add origin https://github.com/psf/requests.git
+          git -C /tmp/requests fetch --depth 1 origin 411597aec6a58dd07c89e27edfd3c092fc5a9cb8
+          git -C /tmp/requests checkout --detach FETCH_HEAD
+      - name: Scan clean Flask and Django examples and Requests
         shell: bash
         run: |
           mkdir -p artifacts
@@ -46,6 +52,14 @@ jobs:
               exit "$scan_status"
             fi
           done
+          set +e
+          secuscan /tmp/requests/src/requests --json --no-history --fail-on info > artifacts/requests-report.json
+          requests_status=$?
+          set -e
+          if [ "$requests_status" -gt 1 ]; then
+            echo "CEDJSCAN failed on Requests with exit code $requests_status"
+            exit "$requests_status"
+          fi
           python - <<'PY'
           import json
           import os
@@ -55,22 +69,43 @@ jobs:
               ("Flask", Path("artifacts/clean_app.py-report.json")),
               ("Flask patterns", Path("artifacts/clean_flask_patterns-report.json")),
               ("Django", Path("artifacts/clean_django-report.json")),
+              ("Requests", Path("artifacts/requests-report.json")),
           ]
           lines = ["## CEDJSCAN — clean application baseline", ""]
           for framework, report_path in reports:
               report = json.loads(report_path.read_text(encoding="utf-8"))
               findings = report.get("findings", [])
-              if findings:
-                  for finding in findings:
+              if framework == "Requests":
+                  severe = [
+                      finding for finding in findings
+                      if str(finding.get("severity", "")).lower() in {"high", "critical"}
+                  ]
+                  for finding in severe:
                       print(
-                          f"{framework}: {finding.get('rule')} "
+                          f"Requests severe: {finding.get('rule')} "
                           f"{finding.get('file')}:{finding.get('line')} "
                           f"{finding.get('message')}"
                       )
-                  raise SystemExit(
-                      f"Clean {framework} example produced {len(findings)} finding(s)"
+                  if severe:
+                      raise SystemExit(
+                          f"Requests produced {len(severe)} high/critical finding(s)"
+                      )
+                  lines.append(
+                      f"- Requests: **0 high/critical findings — PASS** "
+                      f"({len(findings)} lower-severity candidate(s))"
                   )
-              lines.append(f"- {framework}: **0 findings — PASS**")
+              else:
+                  if findings:
+                      for finding in findings:
+                          print(
+                              f"{framework}: {finding.get('rule')} "
+                              f"{finding.get('file')}:{finding.get('line')} "
+                              f"{finding.get('message')}"
+                          )
+                      raise SystemExit(
+                          f"Clean {framework} example produced {len(findings)} finding(s)"
+                      )
+                  lines.append(f"- {framework}: **0 findings — PASS**")
           Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text(
               "\n".join(lines) + "\n", encoding="utf-8"
           )
