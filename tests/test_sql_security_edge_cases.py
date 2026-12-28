@@ -27,7 +27,8 @@ CREATE TABLE public.last (id int)
     statements = sql_security._iter_statements(Path("migration.sql"), source)
     assert [item.line for item in statements] == [5, 9, 10, 12]
     assert len(statements) == 4
-    assert all("CREATE POLICY" not in item.sql for item in statements)
+    assert "CREATE POLICY" in statements[1].sql
+    assert "CREATE POLICY" not in sql_security._without_literal_bodies(statements[1].sql)
 
 
 def test_sql_literal_blanker_preserves_lines_and_removes_single_and_dollar_strings():
