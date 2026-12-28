@@ -256,7 +256,7 @@ class _FunctionAnalysisMixin:
     def _scope_snapshot(self) -> dict[str, object]:
         """Copie les états locaux afin qu'une fonction n'empoisonne pas l'analyse d'une autre."""
         names = (
-            "dynamic_sql_names", "dynamic_sql_container_items", "known_sql_container_keys", "module_aliases", "imported_names",
+            "dynamic_sql_names", "dataflow_sources", "dataflow_steps", "dynamic_sql_container_items", "known_sql_container_keys", "module_aliases", "imported_names",
             "static_template_names", "unsafe_template_names",
             "untrusted_path_names", "pathlib_path_names", "upload_file_names",
             "uploaded_files_collection_names", "unsafe_upload_filename_names",
@@ -285,6 +285,8 @@ class _FunctionAnalysisMixin:
         }
         for name in names:
             self.dynamic_sql_names.pop(name, None)
+            self.dataflow_sources.pop(name, None)
+            self.dataflow_steps.pop(name, None)
             self.dynamic_sql_container_items.pop(name, None)
             self.known_sql_container_keys.pop(name, None)
             self.module_aliases.pop(name, None)
