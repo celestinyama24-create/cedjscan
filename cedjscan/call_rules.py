@@ -455,6 +455,22 @@ class _CallRulesMixin:
                     if negated and branch_rejects(statement.body, destination_name):
                         return True
 
+            # A relative-only guard must reject either an explicit scheme or
+            # an authority (netloc). Requiring both checks joined by OR avoids
+            # accepting the unsafe "scheme AND netloc" condition.
+            test_attributes = {
+                item.attr for item in ast.walk(statement.test)
+                if isinstance(item, ast.Attribute)
+            }
+            if (
+                isinstance(statement.test, ast.BoolOp)
+                and isinstance(statement.test.op, ast.Or)
+                and {"scheme", "netloc"} <= test_attributes
+                and refers_to_destination(statement.test)
+                and branch_rejects(statement.body, destination_name)
+            ):
+                return True
+
             for comparison in (
                 item for item in ast.walk(statement.test) if isinstance(item, ast.Compare)
             ):
@@ -523,19 +539,51 @@ class _CallRulesMixin:
             secure = False
             httponly = False
             samesite_none = False
+
+            def option_from_expression(expression: ast.AST, option: str) -> ast.AST | None:
+                if isinstance(expression, ast.Dict):
+                    for key, value in zip(expression.keys, expression.values):
+                        if isinstance(key, ast.Constant) and key.value == option:
+                            return value
+                if isinstance(expression, ast.Name):
+                    function = getattr(self, "_active_function", None)
+                    if function is not None:
+                        for statement in function.body:
+                            if isinstance(statement, ast.Assign) and expression.id in {
+                                target.id for target in statement.targets if isinstance(target, ast.Name)
+                            } and isinstance(statement.value, ast.Dict):
+                                return option_from_expression(statement.value, option)
+                            if (
+                                isinstance(statement, ast.AnnAssign)
+                                and isinstance(statement.target, ast.Name)
+                                and statement.target.id == expression.id
+                                and isinstance(statement.value, ast.Dict)
+                            ):
+                                return option_from_expression(statement.value, option)
+                return None
+
+            option_values: dict[str, ast.AST] = {}
             for keyword in node.keywords:
                 if keyword.arg in {"key", "name"}:
                     cookie_key = keyword.value
-                elif keyword.arg == "secure":
-                    secure = isinstance(keyword.value, ast.Constant) and keyword.value.value is True
-                elif keyword.arg == "httponly":
-                    httponly = isinstance(keyword.value, ast.Constant) and keyword.value.value is True
-                elif keyword.arg == "samesite":
-                    samesite_none = (
-                        isinstance(keyword.value, ast.Constant)
-                        and isinstance(keyword.value.value, str)
-                        and keyword.value.value.lower() == "none"
-                    )
+                elif keyword.arg is not None:
+                    option_values[keyword.arg] = keyword.value
+                else:
+                    for option in ("secure", "httponly", "samesite"):
+                        resolved = option_from_expression(keyword.value, option)
+                        if resolved is not None:
+                            option_values[option] = resolved
+
+            secure_value = option_values.get("secure")
+            httponly_value = option_values.get("httponly")
+            samesite_value = option_values.get("samesite")
+            secure = isinstance(secure_value, ast.Constant) and secure_value.value is True
+            httponly = isinstance(httponly_value, ast.Constant) and httponly_value.value is True
+            samesite_none = (
+                isinstance(samesite_value, ast.Constant)
+                and isinstance(samesite_value.value, str)
+                and samesite_value.value.lower() == "none"
+            )
             if isinstance(cookie_key, ast.Constant) and isinstance(cookie_key.value, str):
                 cookie_name = cookie_key.value.lower()
                 sensitive_cookie = any(
