@@ -114,8 +114,8 @@ def test_manifest_provider_permission_and_launcher_activity_are_accepted(tmp_pat
         '<category android:name="android.intent.category.LAUNCHER" />'
         '<data android:scheme="https" android:host="example.org" />'
         '</intent-filter></activity>'
-        '<activity android:name=".WebActivity" android:exported="true" ' +
-            'android:permission="com.example.permission.WEB">'
+        '<activity android:name=".WebActivity" android:exported="true" '
+        'android:permission="com.example.permission.WEB">'
         '<intent-filter><data android:scheme="https" android:host="example.org" />'
         '</intent-filter></activity>'
         '</application></manifest>',
