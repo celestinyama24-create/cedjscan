@@ -1,4 +1,9 @@
 ## [Unreleased]
+- Phase 3.1 : analyse des migrations PostgreSQL/Supabase multi-fichiers ; règles expérimentales DB-001 à DB-005 pour tables publiques sans RLS exposées, politiques RLS ouvertes, SECURITY DEFINER sans search_path, grants d'écriture anon/public et fonctions SECURITY DEFINER explicitement exposées.
+- Les règles DB restent plafonnées à confiance `low` ; les chaînes SQL et corps dollar-quoted ne sont pas interprétés comme des instructions. Les tables privées et grants authenticated/service_role ne sont pas signalés.
+- Corpus SQL : 8 cas vulnérables et 8 sûrs ; tests des états RLS entre migrations, grants explicites/par défaut, signatures de fonctions, commentaires, chaînes, politiques restrictives et performance sur 83 fichiers.
+- Validation réelle CedjVendo : snapshot `gestion-stock@20fd4514831deafd90c86964ef3fb79832eb9976`, 23 migrations, 10 tables publiques toutes RLS-enabled, zéro DB-001..DB-005 (run `52391730112` réussi).
+- Validation Phase 3.1 : 822 tests réussis sur Python 3.10–3.14, couverture 95,17 % sur Python 3.12, ruff/mypy et auto-analyse propres.
 - Phase 2.4 : `--fix` génère un aperçu diff sans modifier les fichiers ; `--fix --apply` applique uniquement les corrections vérifiées puis relance le scan. `--apply` seul est refusé.
 - Correctifs prudents : YAML non sûr vers `safe_load`/`SafeLoader`, TLS `verify=False` vers `True`, cookies sensibles avec `secure=True`/`httponly=True`, et f-string SQL simple convertie en requête paramétrée uniquement pour une connexion SQLite reconnue.
 - Les correctifs non sûrs ou ambigus sont refusés ; aucune règle de détection n'a été modifiée.

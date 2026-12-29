@@ -1,7 +1,7 @@
 # CEDJSCAN
 
-Analyseur statique de sécurité (SAST) pour les applications web **Python / Django / Flask**.
-Il lit votre code source sans l'exécuter et signale les failles courantes, avec sévérité, ligne et correctif recommandé.
+Analyseur statique de sécurité (SAST) pour les applications web **Python / Django / Flask** et les migrations **PostgreSQL / Supabase**.
+Il lit le code et les migrations SQL sans les exécuter et signale les failles courantes, avec sévérité, ligne et correctif recommandé.
 
 ### Tableau de bord web
 
@@ -33,6 +33,11 @@ Les pages de détail conservent la langue du rapport enregistré par défaut, ma
 | `XXE-001` | Haute | Activation explicite des entités externes SAX ou options dangereuses de `lxml.etree.XMLParser` |
 | `IDOR-001` | Moyenne (expérimental) | Accès ou mutation ORM via un identifiant contrôlé, notamment `filter(...).delete()`, `filter_by(...).delete()`, `get_object_or_404` et `get_or_404`, sans filtre propriétaire ni contrôle de permission reconnu ; candidat à vérifier, pas preuve d'IDOR |
 | `DATA-001` | Moyenne (expérimental) | Ligne complète issue de `SELECT *` renvoyée par une route HTTP ; vérifier l'exposition de champs privés et le schéma de réponse |
+| `DB-001` | Haute (expérimental) | Table du schéma public sans RLS alors qu'un droit explicite anon/public est accordé |
+| `DB-002` | Haute (expérimental) | Politique RLS permissive `USING (true)` ou `WITH CHECK (true)` applicable à anon/public |
+| `DB-003` | Haute (expérimental) | Fonction PostgreSQL `SECURITY DEFINER` sans `SET search_path` dans sa définition ou via `ALTER FUNCTION` |
+| `DB-004` | Haute (expérimental) | Privilèges d'écriture larges accordés à anon/public lorsque RLS est absent ou qu'une politique publique est ouverte |
+| `DB-005` | Moyenne (expérimental) | Fonction `SECURITY DEFINER` du schéma public explicitement exécutable par anon/public |
 | `CSRF-001` | Moyenne | Vue Django décorée avec `csrf_exempt` (à vérifier selon les protections alternatives) |
 | `COOKIE-001` | Moyenne | Cookie de session/authentification créé notamment par `HttpResponse`/`JsonResponse.set_cookie()` Django sans attributs `Secure` et/ou `HttpOnly` explicites ; prend en compte les options transmises par `**dict` et ignore `delete_cookie` |
 | `COOKIE-002` | Moyenne | Cookie sensible avec `SameSite=None` sans `Secure` |
@@ -53,7 +58,7 @@ Les pages de détail conservent la langue du rapport enregistré par défaut, ma
 | `EVAL-001/002` | Haute | `eval()` / `exec()` |
 | `DEP-001` | Haute | Dépendance Python avec vulnérabilité connue (via pip-audit) |
 
-Le diagnostic `PARSE-001` est informatif : il signale un fichier Python, template ou configuration illisible, mal formé ou impossible à analyser (syntaxe, encodage ou limites de ressources). Il ne représente pas une vulnérabilité confirmée, mais indique qu'une partie du code n'a pas été couverte. Le scan continue sur les autres fichiers.
+Le diagnostic `PARSE-001` est informatif : il signale un fichier Python, SQL, template ou configuration illisible, mal formé ou impossible à analyser (syntaxe, encodage ou limites de ressources). Il ne représente pas une vulnérabilité confirmée, mais indique qu'une partie du code n'a pas été couverte. Le scan continue sur les autres fichiers.
 
 ## Flux de données dans les constats
 

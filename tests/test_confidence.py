@@ -13,11 +13,15 @@ def test_experimental_rules_are_never_high_confidence():
     result = ScanResult()
     result.add("app.py", 10, "IDOR-001", "moyenne", "candidate", "review", confidence="high")
     result.add("app.py", 20, "DATA-001", "moyenne", "candidate", "review", confidence="high")
-    assert [finding.confidence for finding in result.findings] == ["low", "low"]
+    for index, rule in enumerate(("DB-001", "DB-002", "DB-003", "DB-004", "DB-005"), 30):
+        result.add("schema.sql", index, rule, "haute", "candidate", "review", confidence="high")
+    assert [finding.confidence for finding in result.findings] == ["low"] * 7
     sarif = build_sarif(build_report(result))
     properties = {item["ruleId"]: item["properties"] for item in sarif["runs"][0]["results"]}
     assert properties["IDOR-001"]["experimental"] is True
     assert properties["DATA-001"]["confidence"] == "low"
+    assert all(properties[f"DB-00{index}"]["confidence"] == "low" for index in range(1, 6))
+    assert all(properties[f"DB-00{index}"]["experimental"] is True for index in range(1, 6))
 
 
 def test_confidence_uses_evidence_not_severity():

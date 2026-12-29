@@ -14,6 +14,7 @@ from .rule_constants import SEV_INFO
 from .template_rules import scan_template_file
 from .upload_rules import _flask_upload_size_limit_status
 from .suppression import apply_suppressions
+from .sql_security import scan_sql_files
 
 
 def scan_python_file(
@@ -62,6 +63,7 @@ def scan_directory(
     directory_scan = root.is_dir()
     paths = [root] if root.is_file() else sorted(root.rglob("*"))
     python_paths = []
+    sql_paths = []
     for path in paths:
         if directory_scan and path.is_symlink():
             continue
@@ -73,6 +75,8 @@ def scan_directory(
                 continue
         if path.suffix.lower() == ".py":
             python_paths.append(path)
+        elif path.suffix.lower() == ".sql":
+            sql_paths.append(path)
         elif path.suffix.lower() in {".html", ".htm", ".jinja", ".jinja2", ".j2"}:
             scan_template_file(path, result)
         elif (
@@ -127,6 +131,8 @@ def scan_directory(
             "Aucune déclaration de limite Flask MAX_CONTENT_LENGTH n'a été repérée dans les fichiers Python analysés pour ce téléversement.",
             "Définir une limite positive avec app.config['MAX_CONTENT_LENGTH'] (par exemple en octets) et appliquer également une limite au niveau du serveur ou du proxy. Une protection externe peut déjà exister ; vérifiez la configuration complète du déploiement.",
         )
+    if sql_paths:
+        scan_sql_files(sql_paths, result)
     if config.enabled_rules:
         result.findings = [
             finding for finding in result.findings
