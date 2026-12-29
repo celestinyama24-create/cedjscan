@@ -153,3 +153,16 @@ def test_dart_local_http_and_unreadable_file_handling(tmp_path, monkeypatch):
 
     monkeypatch.setattr(Path, "read_text", unreadable)
     assert any(item.rule == "PARSE-001" for item in scan_directory(target).findings)
+
+
+def test_unprotected_exported_activity_without_custom_scheme_is_reported(tmp_path):
+    target = tmp_path / "AndroidManifest.xml"
+    target.write_text(
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
+        '<application android:allowBackup="false">'
+        '<activity android:name=".InternalActivity" android:exported="true" />'
+        '</application></manifest>',
+        encoding="utf-8",
+    )
+    result = scan_directory(target)
+    assert "ANDROID-002" in {item.rule for item in result.findings}
