@@ -68,14 +68,14 @@ def scan_android_manifest(path: Path, result: ScanResult) -> None:
             and any(_attr(category, "name") == "android.intent.category.LAUNCHER" for category in intent_filter.findall("category"))
             for intent_filter in intent_filters
         )
-        if not permission and component.tag in {"service", "receiver", "provider"}:
+        if not permission and (component.tag in {"service", "receiver", "provider"} or (component.tag in {"activity", "activity-alias"} and not is_launcher)):
             name = _attr(component, "name") or component.tag
             result.add(
                 str(path), _line_for(source, name), "ANDROID-002", SEV_HIGH,
                 f"Composant Android exporté sans permission de protection ({name}).",
                 "Restreindre l'export avec android:exported=\"false\" ou exiger une permission adaptée aux appelants autorisés.",
             )
-        if component.tag == "activity" and not is_launcher and not permission:
+        if component.tag in {"activity", "activity-alias"} and not is_launcher:
             for intent_filter in intent_filters:
                 for data in intent_filter.findall("data"):
                     scheme = (_attr(data, "scheme") or "").lower()
@@ -103,7 +103,6 @@ def _without_dart_comments(source: str) -> str:
     index = 0
     quote: str | None = None
     triple = False
-    raw_prefix = False
     while index < len(source):
         if quote is not None:
             if triple and source.startswith(quote * 3, index):
