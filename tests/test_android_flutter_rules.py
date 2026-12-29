@@ -130,7 +130,7 @@ def test_dart_comment_lexer_handles_block_comments_triple_strings_and_escaped_qu
     target.write_text(
         '/* http://ignored.example.invalid */\n'
         'const text = """a // remains in string""";\n'
-        'const escaped = "quote: \\\\" // comment ends here\n'
+        "const escaped = 'quote: \\' ok'; // comment ends here\n"
         'const api = "http://api.example.net";\n',
         encoding="utf-8",
     )
