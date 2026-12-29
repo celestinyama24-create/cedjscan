@@ -86,3 +86,69 @@ def test_experimental_android_rules_are_low_confidence():
     ):
         result.add("AndroidManifest.xml", index, rule, "haute", "test", "review", confidence="high")
     assert {finding.confidence for finding in result.findings} == {"low"}
+
+
+def test_manifest_without_application_and_non_exported_components_are_ignored(tmp_path):
+    target = tmp_path / "AndroidManifest.xml"
+    target.write_text("<manifest><uses-sdk /></manifest>", encoding="utf-8")
+    assert not scan_directory(target).findings
+    target.write_text(
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
+        '<application><meta-data android:name="x" android:value="y" />'
+        '<service android:name=".PrivateService" android:exported="false" />'
+        '</application></manifest>',
+        encoding="utf-8",
+    )
+    assert not scan_directory(target).findings
+
+
+def test_manifest_provider_permission_and_launcher_activity_are_accepted(tmp_path):
+    target = tmp_path / "AndroidManifest.xml"
+    target.write_text(
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
+        '<application android:allowBackup="false">'
+        '<provider android:name=".SafeProvider" android:exported="true" '
+        'android:readPermission="com.example.READ" />'
+        '<activity android:name=".MainActivity" android:exported="true">'
+        '<intent-filter><action android:name="android.intent.action.MAIN" />'
+        '<category android:name="android.intent.category.LAUNCHER" />'
+        '<data android:scheme="https" android:host="example.org" />'
+        '</intent-filter></activity>'
+        '<activity android:name=".WebActivity" android:exported="true">'
+        '<intent-filter><data android:scheme="https" android:host="example.org" />'
+        '</intent-filter></activity>'
+        '</application></manifest>',
+        encoding="utf-8",
+    )
+    result = scan_directory(target)
+    assert not [item for item in result.findings if item.rule.startswith("ANDROID-")]
+
+
+def test_dart_comment_lexer_handles_block_comments_triple_strings_and_escaped_quotes(tmp_path):
+    target = tmp_path / "comments.dart"
+    target.write_text(
+        '/* http://ignored.example.invalid */\n'
+        'const text = """a // remains in string""";\n'
+        'const escaped = "quote: \\\\" // comment ends here\n'
+        'const api = "http://api.example.net";\n',
+        encoding="utf-8",
+    )
+    result = scan_directory(target)
+    findings = [item for item in result.findings if item.rule == "ANDROID-003"]
+    assert len(findings) == 1
+    assert findings[0].line == 4
+
+
+def test_dart_local_http_and_unreadable_file_handling(tmp_path, monkeypatch):
+    target = tmp_path / "local.dart"
+    target.write_text('const local = "http://localhost:8080";\n', encoding="utf-8")
+    assert not scan_directory(target).findings
+    original = Path.read_text
+
+    def unreadable(path, *args, **kwargs):
+        if path == target:
+            raise OSError("permission denied")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", unreadable)
+    assert any(item.rule == "PARSE-001" for item in scan_directory(target).findings)
