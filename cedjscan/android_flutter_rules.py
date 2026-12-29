@@ -68,7 +68,16 @@ def scan_android_manifest(path: Path, result: ScanResult) -> None:
             and any(_attr(category, "name") == "android.intent.category.LAUNCHER" for category in intent_filter.findall("category"))
             for intent_filter in intent_filters
         )
-        if not permission and (component.tag in {"service", "receiver", "provider"} or (component.tag in {"activity", "activity-alias"} and not is_launcher)):
+        custom_scheme = any(
+            (_attr(data, "scheme") or "").lower() not in {"", "http", "https"}
+            and not _attr(data, "host")
+            for intent_filter in intent_filters
+            for data in intent_filter.findall("data")
+        )
+        if not permission and (
+            component.tag in {"service", "receiver", "provider"}
+            or (component.tag in {"activity", "activity-alias"} and not is_launcher and not custom_scheme)
+        ):
             name = _attr(component, "name") or component.tag
             result.add(
                 str(path), _line_for(source, name), "ANDROID-002", SEV_HIGH,
