@@ -15,7 +15,15 @@ EXPECTED = {
 
 def test_six_vulnerable_android_flutter_cases_are_detected():
     for filename, rule in EXPECTED.items():
-        result = scan_directory(FIXTURES / "vulnerable" / filename)
+        source = FIXTURES / "vulnerable" / filename
+        if source.suffix == ".xml":
+            import tempfile
+            with tempfile.TemporaryDirectory() as directory:
+                target = Path(directory) / "AndroidManifest.xml"
+                target.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+                result = scan_directory(target)
+        else:
+            result = scan_directory(source)
         observed = {finding.rule for finding in result.findings}
         assert rule in observed, (filename, sorted(observed))
 
@@ -25,7 +33,14 @@ def test_six_safe_android_flutter_cases_produce_no_android_findings():
         "ANDROID-001", "ANDROID-002", "ANDROID-003", "ANDROID-004", "ANDROID-005"
     }
     for path in sorted((FIXTURES / "clean").iterdir()):
-        result = scan_directory(path)
+        if path.suffix == ".xml":
+            import tempfile
+            with tempfile.TemporaryDirectory() as directory:
+                target = Path(directory) / "AndroidManifest.xml"
+                target.write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+                result = scan_directory(target)
+        else:
+            result = scan_directory(path)
         observed = {finding.rule for finding in result.findings}
         assert not observed.intersection(android_rules), (path.name, sorted(observed))
 
