@@ -1,0 +1,1 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application><activity android:name=".OpenActivity" android:exported="true"><intent-filter><data android:scheme="cedjapp" /></intent-filter></activity></application></manifest>
