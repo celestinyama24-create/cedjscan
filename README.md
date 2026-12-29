@@ -38,6 +38,11 @@ Les pages de détail conservent la langue du rapport enregistré par défaut, ma
 | `DB-003` | Haute (expérimental) | Fonction PostgreSQL `SECURITY DEFINER` sans `SET search_path` dans sa définition ou via `ALTER FUNCTION` |
 | `DB-004` | Haute (expérimental) | Privilèges d'écriture larges accordés à anon/public lorsque RLS est absent ou qu'une politique publique est ouverte |
 | `DB-005` | Moyenne (expérimental) | Fonction `SECURITY DEFINER` du schéma public explicitement exécutable par anon/public |
+| `ANDROID-001` | Moyenne (expérimental) | Sauvegarde Android activée ou laissée à la valeur par défaut dans `AndroidManifest.xml` |
+| `ANDROID-002` | Haute (expérimental) | Composant Android exporté sans permission de protection |
+| `ANDROID-003` | Haute (expérimental) | Trafic HTTP autorisé dans le manifeste ou URL HTTP codée en dur dans Dart |
+| `ANDROID-004` | Moyenne (expérimental) | Deep link avec schéma personnalisé sans hôte restrictif dans une activité exportée |
+| `ANDROID-005` | Haute (expérimental) | Valeur sensible enregistrée dans `SharedPreferences` |
 | `CSRF-001` | Moyenne | Vue Django décorée avec `csrf_exempt` (à vérifier selon les protections alternatives) |
 | `COOKIE-001` | Moyenne | Cookie de session/authentification créé notamment par `HttpResponse`/`JsonResponse.set_cookie()` Django sans attributs `Secure` et/ou `HttpOnly` explicites ; prend en compte les options transmises par `**dict` et ignore `delete_cookie` |
 | `COOKIE-002` | Moyenne | Cookie sensible avec `SameSite=None` sans `Secure` |
@@ -82,7 +87,7 @@ La confiance décrit la solidité de l'indice statique ; elle est distincte de l
 - **medium** : motif crédible, mais une partie du contexte d'exécution reste à confirmer.
 - **low** : heuristique, information contextuelle ou règle expérimentale.
 
-Les règles expérimentales `IDOR-001` et `DATA-001` sont plafonnées à `low`, même si un appelant demande explicitement `high`. Par défaut, `low` affiche tous les constats.
+Les règles expérimentales `IDOR-001`, `DATA-001`, `DB-001` à `DB-005` et `ANDROID-001` à `ANDROID-005` sont plafonnées à `low`, même si un appelant demande explicitement `high`. Par défaut, `low` affiche tous les constats.
 
 Filtrer les constats moins certains :
 
