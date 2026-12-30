@@ -27,7 +27,7 @@ from secuscan.dependency_audit import (
 FLASK_0122 = {
     "id": "PYSEC-2018-66",
     "aliases": ["CVE-2018-1000656", "GHSA-562c-5r94-xh97"],
-    "summary": "Flask before 0.12.3 can consume excessive memory when parsing incorrectly encoded JSON.",
+    "details": "The Pallets Project flask version Before 0.12.3 contains a CWE-20: Improper Input Validation vulnerability in flask that can result in Large amount of memory usage possibly leading to denial of service. This attack appear to be exploitable via Attacker provides JSON data in incorrect encoding. This vulnerability appears to have been fixed in 0.12.3.",
     "affected": [{
         "package": {"name": "flask", "ecosystem": "PyPI"},
         "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}, {"fixed": "0.12.3"}]}],
