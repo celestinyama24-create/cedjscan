@@ -1,4 +1,6 @@
 ## [Unreleased]
+- Phase 4.1 terminée : cache local automatique par empreinte SHA-256 de chaque fichier, version du moteur et résumés des modules importés ; invalidation des consommateurs dépendants, groupe de migrations SQL et écritures atomiques.
+- Seconde analyse inchangée validée sous 10 % du temps de la première ; 937 tests sur Python 3.10–3.14, couverture de 95,39 % à 95,43 %, 12 contrôles CI réussis.
 - Phase 3.4 terminée : audit intégré des dépendances PyPI par l'API OSV, sans exécutable `pip-audit` externe ; prise en charge des fichiers `requirements*.txt` épinglés et des lockfiles PEP 751.
 - Cache OSV local par paquet/version avec fraîcheur de sept jours ; mode `--dependencies-offline`, avertissement en cas de cache périmé et échec explicite lorsqu'une entrée manque. Ajout de `--dependency-cache-dir`.
 - Validation Flask 0.12.2 : avis `PYSEC-2018-66` / `CVE-2018-1000656`, corrigé à partir de Flask 0.12.3. CI : 927 tests sur Python 3.10–3.14, couverture minimale 95,34 %, 12 contrôles réussis.
