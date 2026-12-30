@@ -79,9 +79,11 @@ def default_cache_dir() -> Path:
     if override:
         return Path(override).expanduser() / "osv"
     if os.name == "nt":
-        base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local"))
+        local_app_data = os.environ.get("LOCALAPPDATA")
+        base = Path(local_app_data) if local_app_data else Path.home() / "AppData" / "Local"
         return base / "CEDJSCAN" / "cache" / "osv"
-    base = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
+    xdg_cache_home = os.environ.get("XDG_CACHE_HOME")
+    base = Path(xdg_cache_home).expanduser() if xdg_cache_home else Path.home() / ".cache"
     return base / "cedjscan" / "osv"
 
 
