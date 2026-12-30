@@ -7,7 +7,7 @@ from secuscan.scanner import scan_directory
 
 ALPHABET = "A7b9C2d4E6f8G1h3J5k0LmNqPrStUvWxYz"
 def _payload(seed: int, length: int = 40) -> str:
-    return "".join(ALPHABET[(index * 7 + seed * 11) % len(ALPHABET)] for index in range(length))
+    return "".join(ALPHABET[(index * 11 + seed * 7) % len(ALPHABET)] for index in range(length))
 
 
 def _positive_corpus() -> list[str]:
