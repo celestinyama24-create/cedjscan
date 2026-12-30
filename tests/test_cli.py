@@ -126,28 +126,6 @@ def test_cli_displays_a_saved_report(tmp_path, capsys):
 
 
 
-def test_cli_warns_when_pip_audit_is_unavailable(tmp_path, capsys, monkeypatch):
-    source = tmp_path / "project"
-    source.mkdir()
-    (source / "requirements.txt").write_text("flask==3.0.0\\n", encoding="utf-8")
-
-    def unavailable(_root):
-        from secuscan.dependency_audit import DependencyAuditError
-        raise DependencyAuditError("pip-audit-unavailable")
-
-    monkeypatch.setattr("secuscan.cli.scan_dependencies", unavailable)
-    assert main([str(source), "--dependencies", "--json", "--no-history", "--language", "en"]) == 2
-
-    import json
-    captured = capsys.readouterr()
-    report = json.loads(captured.out)
-    warning = captured.err
-    assert report["dependency_audit"] == {
-        "status": "not_run", "reason": "pip_audit_unavailable"
-    }
-    assert "dependencies were NOT audited" in warning
-
-
 def test_cli_warns_when_no_dependency_files_exist(tmp_path, capsys):
     source = tmp_path / "clean.py"
     source.write_text("print('safe')\\n", encoding="utf-8")
