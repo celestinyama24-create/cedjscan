@@ -69,11 +69,11 @@ Dernière mise à jour : 2026-12-28
 - Limites documentées : valeurs Android résolues depuis les ressources, validation dynamique des routes de deep link, alias indirects de SharedPreferences et analyse interprocédurale Dart ne sont pas couverts. Les règles restent expérimentales.
 - CI Phase 3.2 : 833 tests réussis sur Python 3.10 à 3.14 ; couverture 95,32 % sur Python 3.12 ; module Android/Flutter à 100 % ; ruff/mypy, auto-analyse, corpus, scans propres, banc caché/référence et benchmark d'accès réussis.
 
-**Phases 2, 3.1 et 3.2 terminées. Phase suivante : 3.3 — secrets avec entropie et historique Git.**
+**Phases 2, 3.1 et 3.2 terminées. Phase 3.3 en cours : secrets avec entropie, exclusions, corpus 40/40 et décision sur l'historique Git.**
 
 ## Reste à faire
 
-- Phase 3.3 : détection des secrets avec entropie, exclusions et corpus 40/40 ; examiner l'option d'historique Git.
+- Phase 3.3 (en cours) : signatures Telegram/Stripe/GitHub/JWT, détection d'entropie et exclusions ajoutées ; corpus synthétique 40/40 ajouté. Reste à valider la précision par CI et décider/implémenter l'option d'historique Git.
 - Phase 3.4 : audit intégré des dépendances avec cache hors ligne.
 - Phase 4 : cache par empreinte ; parallélisme déterministe ; `--changed-since` ; banc CI 100 000 lignes sous 30 s et seuil de régression de 20 %.
 - Phase 5 : règles pilotées par YAML ; fuzzing 10 000 entrées ; ruff/mypy et complexité ; SECURITY.md, CONTRIBUTING.md et documentation de chaque règle.
@@ -89,5 +89,5 @@ Dernière mise à jour : 2026-12-28
 
 ## SUITE
 
-1. Phase 3.3 : améliorer la détection des secrets avec entropie, exclusions et corpus 40/40 ; examiner l'option d'historique Git.
+1. Phase 3.3 : terminer la validation du corpus 40/40, mesurer précision/rappel, ajouter ou documenter l'option d'historique Git, puis vérifier CI complète.
 2. Phase 3.4 : audit intégré des dépendances avec cache hors ligne.
