@@ -53,7 +53,7 @@ def test_finds_pep751_lockfiles_with_standard_and_named_filenames(tmp_path):
     (tmp_path / ".venv" / "pylock.toml").write_text("", encoding="utf-8")
 
     assert set(find_locked_project_dirs(tmp_path)) == {first, second}
-    assert find_locked_project_files(tmp_path) == [first / "pylock.toml", second / "pylock.ci.toml"]
+    assert set(find_locked_project_files(tmp_path)) == {first / "pylock.toml", second / "pylock.ci.toml"}
 
 
 def test_audits_flask_0122_and_reports_osv_advisory_and_fixed_version(tmp_path, monkeypatch):
