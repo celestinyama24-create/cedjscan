@@ -248,7 +248,11 @@ def scan_directory(
         if _valid_summary_cache(entry):
             summary = entry["summary"]
             imports = entry["imports"]
-            upload_status = tuple(entry["upload_status"])
+            upload_status = (
+                entry["upload_status"][0],
+                entry["upload_status"][1],
+                entry["upload_status"][2],
+            )
         else:
             summary = {}
             imports = []
