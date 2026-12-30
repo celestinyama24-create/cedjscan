@@ -22,7 +22,7 @@ def scan_git_history(root: Path, result: ScanResult) -> int:
     try:
         completed = subprocess.run(
             [
-                "git", "-C", str(root), "log", "--all", "--max-count=500",
+                "git", "-C", str(root), "log", "--all", "--patch", "--max-count=500",
                 "--format=", "--no-ext-diff", "--no-color", "--unified=0", "--",
             ],
             check=False,
