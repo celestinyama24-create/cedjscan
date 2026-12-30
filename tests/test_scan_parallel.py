@@ -64,7 +64,7 @@ def test_four_worker_scan_is_at_least_twice_as_fast_for_large_independent_files(
     template_line = "<article><p>{{ account.profile.display_name }}</p></article>\n"
     for index in range(80):
         (project / f"page_{index:03}.html").write_text(
-            template_line * 9000, encoding="utf-8"
+            template_line * 15000, encoding="utf-8"
         )
 
     started = time.perf_counter()
