@@ -119,6 +119,9 @@ def test_optional_git_history_scan_finds_removed_secret_without_printing_it(tmp_
     target.write_text(f"opaque_value = '{token}'\n", encoding="utf-8")
     subprocess.run(["git", "-C", str(tmp_path), "add", "settings.py"], check=True)
     subprocess.run(["git", "-C", str(tmp_path), "commit", "-m", "temporary credential"], check=True, capture_output=True)
+    target.write_text("value = 'safe-example'\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "settings.py"], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "commit", "-m", "remove exposed credential"], check=True, capture_output=True)
 
     result = ScanResult()
     assert scan_git_history(tmp_path, result) >= 1
