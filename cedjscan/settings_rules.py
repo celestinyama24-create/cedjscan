@@ -16,14 +16,11 @@ class _SettingsRulesMixin:
         secret = value.value.strip()
         if len(secret) < 4 or re.match(r"https?://", secret, re.IGNORECASE):
             return False
-        if re.fullmatch(
-            r"(?:your[_ -].*|change[_ -]?me|replace[_ -].*|placeholder|example|<.*>|\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_]*)",
-            secret,
-            re.IGNORECASE,
-        ):
+        if PLACEHOLDER.fullmatch(secret):
+            return False
+        if len(secret) >= 32 and not _usable_candidate(secret):
             return False
         return True
-
     @classmethod
     def _secret_fallback_value(cls, value: ast.AST) -> ast.Constant | None:
         """Return only a literal fallback in common environment-secret idioms."""
