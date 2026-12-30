@@ -18,7 +18,7 @@ from .scanner import SEV_HIGH
 
 try:
     import tomllib
-except ImportError:  # Python 3.10
+except ImportError:  # pragma: no cover - exercised by the Python 3.10 test matrix
     import tomli as tomllib  # type: ignore[no-redef]
 
 
@@ -73,12 +73,12 @@ class DependencyAuditResult(ScanResult):
     warnings: list[str] = field(default_factory=list)
 
 
-def default_cache_dir() -> Path:
+def default_cache_dir(*, system: str | None = None) -> Path:
     """Return the platform cache location, overridable for tests and managed installs."""
     override = os.environ.get("CEDJSCAN_CACHE_DIR")
     if override:
         return Path(override).expanduser() / "osv"
-    if os.name == "nt":
+    if (system or os.name) == "nt":
         local_app_data = os.environ.get("LOCALAPPDATA")
         base = Path(local_app_data) if local_app_data else Path.home() / "AppData" / "Local"
         return base / "CEDJSCAN" / "cache" / "osv"
