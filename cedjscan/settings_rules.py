@@ -5,6 +5,7 @@ import ast
 import re
 
 from .rule_constants import SECRET_NAMES, SEV_CRITICAL, SEV_MEDIUM
+from .secret_detection import PLACEHOLDER, _usable_candidate
 
 
 class _SettingsRulesMixin:
@@ -230,7 +231,7 @@ class _SettingsRulesMixin:
         if not SECRET_NAMES.fullmatch(name) or not isinstance(value, ast.Constant):
             return
         secret_value = value.value
-        if isinstance(secret_value, str) and len(secret_value) >= 4 and not re.match(r"https?://", secret_value):
+        if isinstance(secret_value, str) and self._usable_secret_literal(value):
             self._flag(
                 node, "SEC-001", SEV_CRITICAL,
                 f"Secret codé en dur dans la clé de dictionnaire « {name} ».",
