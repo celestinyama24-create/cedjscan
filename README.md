@@ -61,7 +61,7 @@ Les pages de détail conservent la langue du rapport enregistré par défaut, ma
 | `CFG-002` | Moyenne | Paramètres Django de transport et d'hôtes affaiblis (`ALLOWED_HOSTS=['*']`, HSTS nul, redirection HTTPS ou nosniff désactivés) |
 | `CFG-003` | Moyenne | Politiques Django de référent et d'isolation inter-origines explicitement affaiblies |
 | `EVAL-001/002` | Haute | `eval()` / `exec()` |
-| `DEP-001` | Haute | Dépendance Python avec vulnérabilité connue (via pip-audit) |
+| `DEP-001` | Haute | Dépendance PyPI avec vulnérabilité connue (base OSV) |
 
 Le diagnostic `PARSE-001` est informatif : il signale un fichier Python, SQL, template ou configuration illisible, mal formé ou impossible à analyser (syntaxe, encodage ou limites de ressources). Il ne représente pas une vulnérabilité confirmée, mais indique qu'une partie du code n'a pas été couverte. Le scan continue sur les autres fichiers.
 
@@ -239,14 +239,21 @@ cedjscan ./mon-projet --dependencies
 # Générer les rapports JSON et PDF
 cedjscan ./mon-projet --json --pdf rapport.pdf
 
+# Réutiliser le cache OSV sans réseau
+cedjscan ./mon-projet --dependencies --dependencies-offline
+
+# Choisir un dossier de cache OSV
+cedjscan ./mon-projet --dependencies --dependency-cache-dir ./cache-osv
+
 # Faire échouer la commande dès une faille de sévérité moyenne
 cedjscan ./mon-projet --dependencies --fail-on moyenne
 ```
 
-CEDJSCAN recherche récursivement les fichiers `requirements*.txt` et les audite avec `pip-audit`. Il prend également en charge les fichiers de verrouillage standard PEP 751 (`pylock.*.toml`) via le mode `pip-audit --locked`.
-L'audit interroge les bases publiques de vulnérabilités et nécessite une connexion Internet. Les dépendances du projet analysé ne sont pas installées ni exécutées par CEDJSCAN.
+CEDJSCAN lit les versions exactes épinglées dans `requirements*.txt` et les fichiers de verrouillage PEP 751 (`pylock.toml` et `pylock.*.toml`). Il interroge directement l'API publique OSV ; aucun exécutable ni paquet `pip-audit` externe n'est requis. Les dépendances analysées ne sont ni installées ni exécutées.
 
-Les fichiers `poetry.lock`, `Pipfile.lock` (Pipenv) et `uv.lock` ne sont pas lus directement par `pip-audit` et ne sont donc pas annoncés comme pris en charge. Pour ces gestionnaires, exportez les dépendances vers un fichier compatible `requirements.txt` avant l'audit.
+Les réponses OSV sont mises en cache localement pendant sept jours par défaut. Après une première analyse en ligne, `--dependencies --dependencies-offline` réutilise ce cache sans effectuer de requête réseau. Si le cache est périmé, CEDJSCAN l'indique clairement et conserve les résultats disponibles ; sans entrée de cache en mode hors ligne, l'audit échoue au lieu d'annoncer un résultat propre. `--dependency-cache-dir` permet de choisir le dossier du cache. Les exigences non épinglées et les directives d'inclusion non résolues sont signalées comme ignorées.
+
+Les fichiers `poetry.lock`, `Pipfile.lock` (Pipenv) et `uv.lock` ne sont pas encore pris en charge directement. Pour ces gestionnaires, exportez les dépendances vers un fichier compatible `requirements.txt` ou utilisez un lockfile PEP 751.
 
 La sortie JSON produit un rapport versionné contenant la cible, la date UTC de génération, le nombre total de constats, leur répartition par sévérité, le niveau de risque le plus élevé observé et le détail des constats avec leurs correctifs. Le niveau de risque reprend la sévérité la plus élevée trouvée ; CEDJSCAN ne calcule pas de score numérique arbitraire. Le contrat du rapport 1.2 est décrit dans `docs/report-format.md` et formalisé par `schemas/report-1.2.schema.json`.
 
@@ -329,7 +336,7 @@ L'identifiant de chaque analyse est affiché après le scan. L'historique conser
 
 - L'analyse du code repose sur des règles statiques et une analyse partielle et conservative des flux de données : propagation locale, branches, helpers, certains attributs d'instances et appels directs à des fonctions importées entre modules sont suivis lorsque leur résumé statique est disponible. Il ne s'agit pas d'une analyse complète de programme ; les appels indirects complexes, imports dynamiques et chaînes de wrappers non résolues peuvent échapper à l'analyse.
 - L'audit des dépendances prend en charge `requirements*.txt` et les fichiers PEP 751 `pylock.*.toml`. Les formats natifs `poetry.lock`, `Pipfile.lock` et `uv.lock` ne sont pas pris en charge directement.
-- La sévérité DEP-001 est fixée à « haute » car le format JSON standard de pip-audit ne fournit pas toujours une sévérité CVSS exploitable. L'identifiant de vulnérabilité et les versions corrigées sont affichés lorsqu'ils sont disponibles.
+- La sévérité DEP-001 est fixée à « haute » pour ne pas sous-estimer un avis OSV ; l'identifiant, un alias CVE et les versions corrigées sont affichés lorsqu'ils sont disponibles.
 - Les constats doivent être vérifiés par un humain avant toute décision de mise en production.
 
 - La règle SSRF couvre plusieurs formes d'appels reconnues à `requests` (y compris `requests.api`), `httpx`, `urllib.request`, `aiohttp`, `urllib3` (`request` et `urlopen` sur `PoolManager`) ainsi que `http.client` et les sockets. Elle suit aussi les paramètres contaminés transmis à des fonctions importées entre modules lorsque leur résumé est disponible ; les wrappers indirects ou dynamiques peuvent encore échapper à l'analyse. Le constat ne prouve pas à lui seul l'absence de validation d'hôte ou de redirection.
