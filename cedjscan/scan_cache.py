@@ -15,11 +15,11 @@ CACHE_SCHEMA_VERSION = 1
 CACHE_ENGINE_VERSION = "0.1.0-phase4.1"
 
 
-def default_scan_cache_dir() -> Path:
+def default_scan_cache_dir(*, system: str | None = None) -> Path:
     override = os.environ.get("CEDJSCAN_SCAN_CACHE_DIR")
     if override:
         return Path(override).expanduser()
-    if os.name == "nt":
+    if (system or os.name) == "nt":
         local_app_data = os.environ.get("LOCALAPPDATA")
         base = Path(local_app_data) if local_app_data else Path.home() / "AppData" / "Local"
         return base / "CEDJSCAN" / "cache" / "scans"
