@@ -84,9 +84,17 @@ Dernière mise à jour : 2026-12-30
 - Cas de validation Flask `0.12.2` : avis OSV `PYSEC-2018-66`, alias `CVE-2018-1000656`, version corrigée `0.12.3`. Les erreurs réseau/cache sont conservées comme états `not_run`, `partial` ou `failed`, jamais transformées en audit propre.
 - CI Phase 3.4 : 927 tests réussis sur Python 3.10 à 3.14 ; couverture de 95,34 % à 95,39 % selon la version ; ruff/mypy, auto-analyse, banc caché, scans de référence, baselines propres et benchmark de contrôle d'accès réussis (12 contrôles).
 - Limites : seuls les packages PyPI à version exacte sont interrogés ; la couverture dépend des avis publiés dans OSV et le cache hors ligne ne peut pas connaître les avis publiés après sa dernière actualisation.
+### Phase 4.1 — cache par empreinte (terminée)
+- Cache activé par défaut, une entrée par fichier ; empreinte SHA-256 du contenu et version du moteur.
+- Cache également les résumés de fonctions Python et les listes d'import ; l'empreinte d'un consommateur inclut les résumés des modules importés, de sorte qu'un changement de résumé invalide le consommateur concerné.
+- Résultats Python, fichiers indépendants et groupe de migrations SQL réutilisés ; écritures JSON atomiques, cache illisible/corrompu ignoré et erreur de cache non bloquante.
+- Validation : test de seconde analyse inchangée sous 10 % du temps de la première ; 937 tests réussis sur Python 3.10–3.14, couverture 95,39–95,43 %, ruff/mypy et 12 contrôles CI réussis.
+
 ## Reste à faire
 
-- Phase 4 : cache par empreinte ; parallélisme déterministe ; `--changed-since` ; banc CI 100 000 lignes sous 30 s et seuil de régression de 20 %.
+- Phase 4.2 (prochaine) : analyse parallèle par fichier, ordre déterministe et gain d'au moins 2× sur quatre cœurs, avec sortie identique au mode séquentiel.
+- Phase 4.3 : `--changed-since <git-ref>` ; analyser les fichiers modifiés et leurs dépendants.
+- Phase 4.4 : banc CI de 100 000 lignes sous 30 s ; alerte de régression à +20 %.
 - Phase 5 : règles pilotées par YAML ; fuzzing 10 000 entrées ; ruff/mypy et complexité ; SECURITY.md, CONTRIBUTING.md et documentation de chaque règle.
 - Phase 6 : GitHub Action et hook pre-commit ; commentaires PR différentiels ; publication PyPI avec publication de confiance ; rapport client PDF de trois pages maximum.
 
@@ -100,7 +108,6 @@ Dernière mise à jour : 2026-12-30
 
 ## SUITE
 
-1. Phase 4.1 : cache par empreinte de fichier et de ses dépendances de résumé ; deuxième analyse d'un projet inchangé sous 10 % du temps de la première.
-2. Phase 4.2 : analyse parallèle par fichier, ordre déterministe ; gain d'au moins 2× sur quatre cœurs avec sortie identique au mode séquentiel.
-3. Phase 4.3 : `--changed-since <git-ref>` ; analyser les fichiers modifiés et leurs dépendants.
-4. Phase 4.4 : banc CI de 100 000 lignes sous 30 secondes ; alerte de régression à +20 %.
+1. Phase 4.2 : analyse parallèle par fichier, ordre déterministe ; gain d'au moins 2× sur quatre cœurs avec sortie identique au mode séquentiel.
+2. Phase 4.3 : `--changed-since <git-ref>` ; analyser les fichiers modifiés et leurs dépendants.
+3. Phase 4.4 : banc CI de 100 000 lignes sous 30 secondes ; alerte de régression à +20 %.
