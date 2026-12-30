@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-Dernière mise à jour : 2026-12-28
+Dernière mise à jour : 2026-12-30
 
 ## Fait
 
@@ -77,9 +77,15 @@ Dernière mise à jour : 2026-12-28
 - Option `--git-history` : analyse des ajouts des 500 derniers commits des références locales ; limites strictes de 30 secondes et 8 Mio, cette dernière appliquée pendant la lecture en flux. Teste aussi un secret ajouté puis retiré dans un commit ultérieur et le refus d'un historique dépassant la limite. Les valeurs secrètes ne sont jamais affichées dans les constats.
 - Limites : les résultats du corpus synthétique ne garantissent pas la précision sur des dépôts de production ; les secrets qui ne correspondent ni aux signatures ni à une affectation sensible de forte entropie peuvent ne pas être détectés. L'analyse Git est locale et ne récupère pas les branches distantes non présentes.
 - CI Phase 3.3 : 918 tests réussis sur Python 3.10 à 3.14 ; couverture 95,10 % sur Python 3.12 (95,15 % sur Python 3.10) ; ruff/mypy, auto-analyse sans constat, corpus labellisé, scans propres Flask/Django/Requests, banc caché, scans de référence et benchmark de contrôle d'accès réussis.
+### Phase 3.4 — audit intégré des dépendances (terminée)
+- Remplacement de l'appel externe `pip-audit` par des requêtes natives à l'API publique OSV pour l'écosystème PyPI (`POST /v1/query`), avec pagination et normalisation PEP 503 des noms.
+- Manifestes pris en charge : `requirements*.txt` avec versions exactes et lockfiles PEP 751 `pylock.toml` / `pylock.*.toml`. Les dépendances non épinglées et directives d'inclusion non résolues sont signalées comme ignorées ; `poetry.lock`, `Pipfile.lock` et `uv.lock` restent hors périmètre.
+- Cache local par paquet/version, fraîcheur de 7 jours ; `--dependencies-offline` n'effectue aucune requête réseau, utilise les entrées périmées avec avertissement et refuse de déclarer un résultat propre si une entrée manque. `--dependency-cache-dir` permet de choisir le cache.
+- Cas de validation Flask `0.12.2` : avis OSV `PYSEC-2018-66`, alias `CVE-2018-1000656`, version corrigée `0.12.3`. Les erreurs réseau/cache sont conservées comme états `not_run`, `partial` ou `failed`, jamais transformées en audit propre.
+- CI Phase 3.4 : 927 tests réussis sur Python 3.10 à 3.14 ; couverture de 95,34 % à 95,39 % selon la version ; ruff/mypy, auto-analyse, banc caché, scans de référence, baselines propres et benchmark de contrôle d'accès réussis (12 contrôles).
+- Limites : seuls les packages PyPI à version exacte sont interrogés ; la couverture dépend des avis publiés dans OSV et le cache hors ligne ne peut pas connaître les avis publiés après sa dernière actualisation.
 ## Reste à faire
 
-- Phase 3.4 (prochaine) : audit intégré des dépendances avec cache hors ligne.
 - Phase 4 : cache par empreinte ; parallélisme déterministe ; `--changed-since` ; banc CI 100 000 lignes sous 30 s et seuil de régression de 20 %.
 - Phase 5 : règles pilotées par YAML ; fuzzing 10 000 entrées ; ruff/mypy et complexité ; SECURITY.md, CONTRIBUTING.md et documentation de chaque règle.
 - Phase 6 : GitHub Action et hook pre-commit ; commentaires PR différentiels ; publication PyPI avec publication de confiance ; rapport client PDF de trois pages maximum.
@@ -94,4 +100,7 @@ Dernière mise à jour : 2026-12-28
 
 ## SUITE
 
-1. Phase 3.4 : audit intégré des dépendances avec cache hors ligne.
+1. Phase 4.1 : cache par empreinte de fichier et de ses dépendances de résumé ; deuxième analyse d'un projet inchangé sous 10 % du temps de la première.
+2. Phase 4.2 : analyse parallèle par fichier, ordre déterministe ; gain d'au moins 2× sur quatre cœurs avec sortie identique au mode séquentiel.
+3. Phase 4.3 : `--changed-since <git-ref>` ; analyser les fichiers modifiés et leurs dépendants.
+4. Phase 4.4 : banc CI de 100 000 lignes sous 30 secondes ; alerte de régression à +20 %.

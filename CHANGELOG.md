@@ -1,4 +1,8 @@
 ## [Unreleased]
+- Phase 3.4 terminée : audit intégré des dépendances PyPI par l'API OSV, sans exécutable `pip-audit` externe ; prise en charge des fichiers `requirements*.txt` épinglés et des lockfiles PEP 751.
+- Cache OSV local par paquet/version avec fraîcheur de sept jours ; mode `--dependencies-offline`, avertissement en cas de cache périmé et échec explicite lorsqu'une entrée manque. Ajout de `--dependency-cache-dir`.
+- Validation Flask 0.12.2 : avis `PYSEC-2018-66` / `CVE-2018-1000656`, corrigé à partir de Flask 0.12.3. CI : 927 tests sur Python 3.10–3.14, couverture minimale 95,34 %, 12 contrôles réussis.
+
 - Phase 3.3 terminée : détection textuelle des jetons Telegram, Stripe (live/test), GitHub (classiques et fine-grained) et JWT, et des valeurs à forte entropie dans un contexte sensible ; exclusions pour placeholders, URL et valeurs faibles ; les valeurs secrètes ne sont jamais reproduites dans les constats.
 - Corpus SEC-001 : 40 chaînes positives et 40 négatives ; 40/40 détectées et 40/40 ignorées respectivement (100 % précision/rappel sur le corpus synthétique uniquement). Aucune clé de production n'est utilisée.
 - Option `--git-history` : analyse locale des ajouts dans les 500 derniers commits ; délai de 30 secondes et plafond de 8 Mio appliqué en lecture en flux ; tests de secrets supprimés et de dépassement de limite.

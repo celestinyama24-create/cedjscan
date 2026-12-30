@@ -1,6 +1,9 @@
 """Tests de l'interface en ligne de commande CEDJSCAN."""
 
 import json
+from datetime import datetime, timedelta, timezone
+
+import pytest
 
 from secuscan.cli import main
 
@@ -121,28 +124,6 @@ def test_cli_displays_a_saved_report(tmp_path, capsys):
     report = json.loads(capsys.readouterr().out)
     assert report["target"] == str(source)
 
-
-
-def test_cli_warns_when_pip_audit_is_unavailable(tmp_path, capsys, monkeypatch):
-    source = tmp_path / "project"
-    source.mkdir()
-    (source / "requirements.txt").write_text("flask==3.0.0\\n", encoding="utf-8")
-
-    def unavailable(_root):
-        from secuscan.dependency_audit import DependencyAuditError
-        raise DependencyAuditError("pip-audit-unavailable")
-
-    monkeypatch.setattr("secuscan.cli.scan_dependencies", unavailable)
-    assert main([str(source), "--dependencies", "--json", "--no-history", "--language", "en"]) == 2
-
-    import json
-    captured = capsys.readouterr()
-    report = json.loads(captured.out)
-    warning = captured.err
-    assert report["dependency_audit"] == {
-        "status": "not_run", "reason": "pip_audit_unavailable"
-    }
-    assert "dependencies were NOT audited" in warning
 
 
 def test_cli_warns_when_no_dependency_files_exist(tmp_path, capsys):
@@ -381,3 +362,47 @@ def test_main_handles_broken_pipe(monkeypatch):
             raise OSError("already closed")
     monkeypatch.setattr(cli.sys, "stdout", BrokenStdout())
     assert cli.main([]) == cli.EXIT_CLEAN
+
+
+def test_cli_dependency_offline_reports_stale_cache_warning_in_json(tmp_path, capsys):
+    from secuscan.dependency_audit import _cache_path, _write_cache
+
+    (tmp_path / "requirements.txt").write_text("flask==0.12.2\n", encoding="utf-8")
+    cache = tmp_path / "cache"
+    path = _cache_path(cache, "flask", "0.12.2")
+    _write_cache(path, [])
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["fetched_at"] = (datetime.now(timezone.utc) - timedelta(days=9)).isoformat()
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    exit_code = main([
+        str(tmp_path), "--dependencies", "--dependencies-offline",
+        "--dependency-cache-dir", str(cache), "--json", "--no-history",
+    ])
+    captured = capsys.readouterr()
+    report = json.loads(captured.out)
+
+    assert exit_code == 0
+    assert report["dependency_audit"]["status"] == "completed"
+    assert any("Cache OSV périmé" in item for item in report["dependency_audit"]["warnings"])
+    assert "Cache OSV périmé" in captured.err
+
+
+def test_cli_offline_without_cache_is_not_reported_as_clean(tmp_path, capsys):
+    (tmp_path / "requirements.txt").write_text("flask==0.12.2\n", encoding="utf-8")
+
+    exit_code = main([
+        str(tmp_path), "--dependencies", "--dependencies-offline",
+        "--dependency-cache-dir", str(tmp_path / "empty-cache"),
+        "--json", "--no-history",
+    ])
+    report = json.loads(capsys.readouterr().out)
+
+    assert exit_code == 2
+    assert report["dependency_audit"]["status"] == "not_run"
+    assert report["dependency_audit"]["reason"] == "offline_cache_missing"
+
+
+def test_cli_rejects_offline_dependency_flag_without_dependency_audit():
+    with pytest.raises(SystemExit):
+        main(["--dependencies-offline"])
