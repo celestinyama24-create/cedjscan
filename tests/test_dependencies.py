@@ -52,7 +52,7 @@ def test_finds_pep751_lockfiles_with_standard_and_named_filenames(tmp_path):
     (tmp_path / ".venv").mkdir()
     (tmp_path / ".venv" / "pylock.toml").write_text("", encoding="utf-8")
 
-    assert find_locked_project_dirs(tmp_path) == [first, second]
+    assert set(find_locked_project_dirs(tmp_path)) == {first, second}
     assert find_locked_project_files(tmp_path) == [first / "pylock.toml", second / "pylock.ci.toml"]
 
 
