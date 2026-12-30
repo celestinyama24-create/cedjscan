@@ -1,6 +1,7 @@
 """Tests de l'audit OSV intégré et de son cache hors ligne."""
 import json
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
@@ -421,7 +422,7 @@ def test_dependency_audit_deduplicates_queries_but_reports_each_manifest(tmp_pat
 
 def test_fixed_versions_and_vulnerability_message_handle_sparse_osv_record(tmp_path):
     from secuscan.dependency_audit import _add_vulnerabilities
-    from secuscan.result_models import ScanResult
+    from cedjscan.result_models import ScanResult
 
     record = {
         "id": "PYSEC-TEST-0002",
