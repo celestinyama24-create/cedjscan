@@ -25,11 +25,6 @@ def _has_database_url_credentials(value: str) -> bool:
 CONFIG_SECRET_LINE = re.compile(
     r"""^\s*(?:export\s+)?(?P<key>"[^"]+"|'[^']+'|[A-Za-z_][A-Za-z0-9_-]*)\s*(?P<separator>=|:)\s*(?P<value>.*?)\s*$"""
 )
-PLACEHOLDER_SECRET = re.compile(
-    r"^(?:your[_ -].*|change[_ -]?me|replace[_ -].*|placeholder|example|<.*>|\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_]*)$",
-    re.IGNORECASE,
-)
-
 
 def _config_secret_value(raw_value: str) -> str | None:
     """Retourne une valeur de secret exploitable, sans commentaires ni placeholders."""
