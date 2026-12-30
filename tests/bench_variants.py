@@ -5,7 +5,6 @@ import argparse
 import json
 import tempfile
 from pathlib import Path
-from unittest.mock import patch
 
 from cedjscan.scanner import scan_directory
 
