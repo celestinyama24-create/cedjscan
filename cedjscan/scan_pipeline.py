@@ -33,7 +33,7 @@ def scan_python_file(
     external_function_taint_summaries: dict[tuple[str, str], list[dict[str, object]]] | None,
     visitor_cls: type[Any],
     source: str | None = None,
-    tree: ast.AST | None = None,
+    tree: ast.Module | None = None,
 ) -> None:
     finding_start = len(result.findings)
     try:
@@ -66,7 +66,7 @@ def _module_name(path: Path, root: Path, directory_scan: bool) -> str:
     return module[:-9] if module.endswith(".__init__") else module
 
 
-def _imports_from_tree(tree: ast.AST) -> list[str]:
+def _imports_from_tree(tree: ast.Module) -> list[str]:
     modules: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -245,14 +245,14 @@ def scan_directory(
             fingerprint = None
         entry = cache.load(key, fingerprint) if cache is not None and fingerprint else None
         tree: ast.AST | None = None
-        if _valid_summary_cache(entry):
-            summary = entry["summary"]
-            imports = entry["imports"]
+        if entry is not None and _valid_summary_cache(entry):
+            summary = _summary_from_cache(entry["summary"]) or {}
+            imports_value = entry.get("imports")
+            imports = imports_value if isinstance(imports_value, list) else []
+            upload_value = entry.get("upload_status")
             upload_status = (
-                entry["upload_status"][0],
-                entry["upload_status"][1],
-                entry["upload_status"][2],
-            )
+                upload_value[0], upload_value[1], upload_value[2]
+            ) if isinstance(upload_value, list) else (False, False, None)
         else:
             summary = {}
             imports = []
