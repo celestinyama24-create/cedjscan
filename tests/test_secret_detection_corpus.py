@@ -1,0 +1,98 @@
+from pathlib import Path
+
+import pytest
+
+from secuscan.scanner import scan_directory
+
+
+ALPHABET = "A7b9C2d4E6f8G1h3J5k0LmNqPrStUvWxYz"
+def _payload(seed: int, length: int = 40) -> str:
+    return "".join(ALPHABET[(index * 7 + seed * 11) % len(ALPHABET)] for index in range(length))
+
+
+def _positive_corpus() -> list[str]:
+    samples = []
+    for index in range(10):
+        samples.append(f"bot_ref_{index} = '12345678:{_payload(index)}'")
+    for index in range(10):
+        samples.append(f"stripe_ref_{index} = 'sk_live_{_payload(index + 10, 28)}'")
+    for index in range(10):
+        samples.append(f"gh_ref_{index} = 'ghp_{_payload(index + 20)}'")
+    for index in range(5):
+        samples.append(
+            f"jwt_ref_{index} = 'eyJ{_payload(index, 16)}.{_payload(index + 2, 18)}.{_payload(index + 4, 18)}'"
+        )
+    for index in range(5):
+        samples.append(f"credential_blob_{index} = '{_payload(index + 30, 48)}'")
+    return samples
+
+
+def _negative_corpus() -> list[str]:
+    return [
+        "BOT_TOKEN=your_bot_token_here",
+        "STRIPE_SECRET=sk_live_example",
+        "GITHUB_TOKEN=ghp_example",
+        "API_KEY=change_me",
+        "PASSWORD=replace-this-value",
+        "TOKEN=\${TOKEN}",
+        "SECRET_KEY=$SECRET_KEY",
+        "credential='placeholder'",
+        "api_key='dummy-value'",
+        "bot_token='12345678:short'",
+        "stripe_ref='sk_live_1234567890'",
+        "github_ref='ghp_1234567890'",
+        "jwt_ref='eyJabc.def.ghi'",
+        "endpoint='https://example.test/api/token'",
+        "callback_url='https://service.test/token'",
+        "token_url='https://service.test/token'",
+        "username='celestin'",
+        "tokenizer='bert'",
+        "session_name='frontend-session'",
+        "client_id='public-client-id'",
+        "access_key_id='public-access-key-id'",
+        "jwt_algorithm='HS256'",
+        "secret_name='example'",
+        "password=''",
+        "password=None",
+        "api_key=api_key",
+        "token=os.getenv('TOKEN')",
+        "credential='a' * 64",
+        "secret='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'",
+        "password='11111111111111111111111111111111'",
+        "token='your-secret-key-here'",
+        "api_key='replace_me_with_a_real_key'",
+        "stripe_key='sk_test_example'",
+        "github_pat='github_pat_example'",
+        "bot_token='00000000:example'",
+        "jwt='eyJhbGciOiJub25lIn0.e30.signature'",
+        "documentation='Authorization: Bearer example-token'",
+        "hash='0123456789abcdef0123456789abcdef'",
+        "public_key='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA'",
+        "message='This is ordinary application configuration text.'",
+    ]
+
+
+@pytest.mark.parametrize("source", _positive_corpus())
+def test_detects_synthetic_provider_tokens_and_high_entropy_secrets(tmp_path: Path, source: str):
+    target = tmp_path / "sample.py"
+    target.write_text(source + "\n", encoding="utf-8")
+    result = scan_directory(target)
+    assert any(item.rule == "SEC-001" for item in result.findings)
+
+
+@pytest.mark.parametrize("source", _negative_corpus())
+def test_ignores_examples_placeholders_and_non_secrets(tmp_path: Path, source: str):
+    target = tmp_path / "sample.py"
+    target.write_text(source + "\n", encoding="utf-8")
+    result = scan_directory(target)
+    assert not any(item.rule == "SEC-001" for item in result.findings)
+
+
+def test_secret_finding_never_reproduces_token_value(tmp_path: Path):
+    token = "ghp_" + _payload(3)
+    target = tmp_path / "sample.py"
+    target.write_text(f"opaque = '{token}'\n", encoding="utf-8")
+    result = scan_directory(target)
+    finding = next(item for item in result.findings if item.rule == "SEC-001")
+    assert token not in finding.message
+    assert token not in finding.fix
