@@ -155,7 +155,7 @@ def test_stale_cache_is_used_with_warning_if_osv_is_unavailable(tmp_path, monkey
 
 def test_unpinned_requirements_are_reported_as_skipped(tmp_path, monkeypatch):
     (tmp_path / "requirements.txt").write_text(
-        "flask>=0.12\nrequests~=2.0\nurllib3\n", encoding="utf-8"
+        "flask>=0.12\nrequests~=2.0\nurllib3\n-r child.txt\n-c constraints.txt\n-e .\nlegacy==1.*\n", encoding="utf-8"
     )
 
     def unexpected_fetch(*args, **kwargs):
@@ -165,7 +165,7 @@ def test_unpinned_requirements_are_reported_as_skipped(tmp_path, monkeypatch):
     result = scan_dependencies(tmp_path, cache_dir=tmp_path / "cache")
 
     assert result.findings == []
-    assert any("3 dépendance(s) non épinglée(s)" in warning for warning in result.warnings)
+    assert any("6 dépendance(s) non épinglée(s)" in warning for warning in result.warnings)
 
 
 def test_batch_error_preserves_successful_package_findings(tmp_path, monkeypatch):
