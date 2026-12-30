@@ -425,9 +425,10 @@ def test_cli_passes_explicit_worker_count_to_scanner(tmp_path, monkeypatch, caps
     assert calls == [1]
 
 
-def test_cli_rejects_non_positive_worker_count(tmp_path):
-    with pytest.raises(SystemExit):
-        main([str(tmp_path), "--workers", "0"])
+def test_cli_rejects_worker_count_outside_one_to_four(tmp_path):
+    for count in ("0", "5"):
+        with pytest.raises(SystemExit):
+            main([str(tmp_path), "--workers", count])
 
 
 def test_cli_rejects_worker_count_for_history_command():
