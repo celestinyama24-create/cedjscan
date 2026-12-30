@@ -21,6 +21,7 @@ class _SettingsRulesMixin:
         if len(secret) >= 32 and not _usable_candidate(secret):
             return False
         return True
+
     @classmethod
     def _secret_fallback_value(cls, value: ast.AST) -> ast.Constant | None:
         """Return only a literal fallback in common environment-secret idioms."""
