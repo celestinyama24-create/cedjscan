@@ -67,9 +67,9 @@ Le diagnostic `PARSE-001` est informatif : il signale un fichier Python, SQL, te
 
 ## Détection des secrets
 
-La règle `SEC-001` combine les noms de variables sensibles déjà reconnus avec des signatures de jetons Telegram, Stripe, GitHub et JWT, ainsi qu'une mesure d'entropie de Shannon pour les longues valeurs affectées à des noms de secrets. Les valeurs détectées ne sont jamais recopiées dans le message ou le correctif du constat.
+La règle `SEC-001` combine les noms de variables sensibles déjà reconnus avec des signatures de jetons Telegram, Stripe, GitHub et JWT, ainsi qu'une mesure d'entropie de Shannon pour les longues valeurs affectées à des noms de secrets. Les valeurs détectées ne sont jamais recopiées dans le message ou le correctif du constat. L'option `--git-history` analyse aussi les lignes ajoutées dans les 500 derniers commits accessibles par les références locales ; elle est bornée à 30 secondes et 8 Mio de diff.
 
-Les exemples, placeholders, variables d'environnement, URL et chaînes trop courtes ou de faible entropie sont exclus. Le corpus de validation utilise des chaînes synthétiques ressemblant à des jetons ; il ne contient aucune clé réelle et ne permet pas de conclure à la précision sur des secrets de production. Les détections par signature et entropie restent des indices statiques à vérifier et à révoquer en cas d'exposition.
+Les exemples, placeholders, variables d'environnement, URL et chaînes trop courtes ou de faible entropie sont exclus. Le corpus de validation utilise des chaînes synthétiques ressemblant à des jetons ; il ne contient aucune clé réelle et ne permet pas de conclure à la précision sur des secrets de production. Les détections par signature et entropie restent des indices statiques à vérifier et à révoquer en cas d'exposition. Pour inclure l'historique local : `cedjscan ./mon-depot --git-history`. Cette option ne contacte aucun serveur distant et n'analyse que les références Git présentes localement.
 
 ## Flux de données dans les constats
 
