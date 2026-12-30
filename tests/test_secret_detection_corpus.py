@@ -19,12 +19,14 @@ def _positive_corpus() -> list[str]:
         samples.append(f"bot_ref_{index} = '12345678:{_payload(index)}'")
     for index in range(10):
         samples.append(f"stripe_ref_{index} = 'sk_live_{_payload(index + 10, 28)}'")
-    for index in range(10):
+    for index in range(6):
         samples.append(f"gh_ref_{index} = 'ghp_{_payload(index + 20)}'")
     for index in range(5):
         samples.append(
             f"jwt_ref_{index} = 'eyJ{_payload(index, 16)}.{_payload(index + 2, 18)}.{_payload(index + 4, 18)}'"
         )
+    for index in range(4):
+        samples.append(f"AWS_SECRET_ACCESS_KEY_{index} = '{_payload(index + 25)}'")
     for index in range(5):
         samples.append(f"credential_blob_{index} = '{_payload(index + 30, 48)}'")
     return samples
