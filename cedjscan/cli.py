@@ -144,6 +144,10 @@ def _main(argv: Optional[List[str]] = None) -> int:
         help="Analyser aussi les lignes ajoutées dans les 500 derniers commits Git (dépôt local uniquement).",
     )
     parser.add_argument(
+        "--workers", type=int, default=None, metavar="N",
+        help="Nombre de processus d’analyse (défaut : automatique, maximum 4). Utilisez 1 pour le mode séquentiel.",
+    )
+    parser.add_argument(
         "--fail-on", default=None, choices=SEVERITY_ORDER + ("critical", "high", "medium", "low", "none"),
         help="Sévérité minimale qui fait échouer le scan (défaut : haute/high).",
     )
@@ -168,12 +172,14 @@ def _main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--version", action="version", version=f"cedjscan {__version__}")
     args = parser.parse_args(argv)
 
+    if args.workers is not None and args.workers < 1:
+        parser.error("--workers doit être supérieur ou égal à 1.")
     if not 1 <= args.port <= 65535:
         parser.error("--port doit être compris entre 1 et 65535.")
     if args.web:
         if (args.path or args.json or args.pdf or args.sarif or args.baseline
                 or args.client or args.engagement or args.dependencies or args.dependencies_offline or args.dependency_cache_dir or args.git_history or args.history
-                or args.show_history or args.no_history or args.min_confidence is not None or args.fail_on is not None or args.config or args.fix or args.apply):
+                or args.show_history or args.no_history or args.workers is not None or args.min_confidence is not None or args.fail_on is not None or args.config or args.fix or args.apply):
             parser.error("--web ne se combine pas avec les options d'analyse ou d'historique.")
         try:
             from .web import run_web_server
@@ -196,7 +202,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
     if args.history and args.show_history:
         parser.error("--history et --show-history ne peuvent pas être utilisés ensemble.")
     if args.history or args.show_history:
-        if args.path or args.json or args.pdf or args.sarif or args.baseline or args.dependencies or args.no_history or args.min_confidence is not None or args.fail_on is not None or args.config or args.fix or args.apply:
+        if args.path or args.json or args.pdf or args.sarif or args.baseline or args.dependencies or args.no_history or args.workers is not None or args.min_confidence is not None or args.fail_on is not None or args.config or args.fix or args.apply:
             parser.error("Les commandes d'historique ne se combinent pas avec les options d'analyse.")
         try:
             if args.history:
@@ -226,7 +232,11 @@ def _main(argv: Optional[List[str]] = None) -> int:
 
     try:
         config = load_scan_config(root, args.config)
-        result = scan_directory(root, config=config)
+        result = (
+            scan_directory(root, config=config)
+            if args.workers is None
+            else scan_directory(root, config=config, workers=args.workers)
+        )
         if args.git_history:
             history_count = scan_git_history(root, result)
             print(f"Historique Git : {history_count} constat(s) supplémentaire(s).", file=sys.stderr)
@@ -249,7 +259,11 @@ def _main(argv: Optional[List[str]] = None) -> int:
                         "Une nouvelle analyse est exécutée.",
                         file=sys.stderr,
                     )
-                    result = scan_directory(root, config=config)
+                    result = (
+                        scan_directory(root, config=config)
+                        if args.workers is None
+                        else scan_directory(root, config=config, workers=args.workers)
+                    )
                     result.filter_confidence(min_confidence)
                 else:
                     print("Aucune correction automatique sûre à appliquer.", file=sys.stderr)
