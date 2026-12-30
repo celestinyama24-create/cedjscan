@@ -201,7 +201,7 @@ Les messages de sauvegarde et les erreurs de consultation de l'historique suiven
 
 ## Cache local des analyses
 
-Le cache est activé automatiquement pour les analyses de répertoires. Il conserve les résultats par empreinte SHA-256 de fichier et version du moteur ; pour le code Python, l'empreinte inclut aussi les résumés des modules importés afin d'invalider les analyses dépendantes lorsqu'un résumé change. Les migrations SQL sont mises en cache comme un groupe, car leur ordre et leurs déclarations peuvent interagir.
+Le cache est activé automatiquement pour les analyses de répertoires. Le moteur répartit aussi les fichiers indépendants sur un maximum de quatre processus et fusionne les constats par chemin trié pour conserver un ordre déterministe. Utilisez `--workers 1` pour le mode séquentiel ou `--workers 4` pour forcer quatre workers. Il conserve les résultats par empreinte SHA-256 de fichier et version du moteur ; pour le code Python, l'empreinte inclut aussi les résumés des modules importés afin d'invalider les analyses dépendantes lorsqu'un résumé change. Les migrations SQL sont mises en cache comme un groupe, car leur ordre et leurs déclarations peuvent interagir.
 
 Emplacement par défaut : `~/.cache/cedjscan/scans` sous Linux/macOS ou `%LOCALAPPDATA%\CEDJSCAN\cache\scans` sous Windows. La variable `CEDJSCAN_SCAN_CACHE_DIR` permet de choisir un autre dossier. Le cache est une optimisation : une entrée corrompue est recalculée et une erreur d'écriture ne bloque pas l'analyse. L'API Python `scan_directory(..., use_cache=False)` permet de désactiver le cache pour un contrôle ponctuel.
 
@@ -236,8 +236,12 @@ production ; les besoins du développement local peuvent différer.
 ## Utilisation
 
 ```bash
-# Analyser le code source
+# Analyser le code source (parallélisme automatique, jusqu'à 4 processus)
 cedjscan ./mon-projet
+
+# Forcer le mode séquentiel ou quatre workers
+cedjscan ./mon-projet --workers 1
+cedjscan ./mon-projet --workers 4
 
 # Analyser le code et les dépendances déclarées
 cedjscan ./mon-projet --dependencies
