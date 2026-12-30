@@ -1,8 +1,6 @@
 """Tests de l'audit OSV intégré et de son cache hors ligne."""
 import json
-import subprocess
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 import pytest
 
