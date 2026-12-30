@@ -131,7 +131,7 @@ def test_offline_mode_without_cache_fails_instead_of_claiming_clean(tmp_path, mo
 def test_stale_cache_is_used_with_warning_if_osv_is_unavailable(tmp_path, monkeypatch):
     (tmp_path / "requirements.txt").write_text("flask==0.12.2\n", encoding="utf-8")
     cache = tmp_path / "cache"
-    path = _cache_path(cache / "osv", "flask", "0.12.2")
+    path = _cache_path(cache, "flask", "0.12.2")
     _write_cache(path, [FLASK_0122])
     data = json.loads(path.read_text(encoding="utf-8"))
     data["fetched_at"] = (datetime.now(timezone.utc) - timedelta(days=9)).isoformat()
@@ -247,7 +247,7 @@ def test_empty_or_unreadable_osv_cache_is_not_treated_as_a_clean_database(tmp_pa
     requirements = tmp_path / "requirements.txt"
     requirements.write_text("flask==0.12.2\n", encoding="utf-8")
     cache = tmp_path / "cache"
-    path = _cache_path(cache / "osv", "flask", "0.12.2")
+    path = _cache_path(cache, "flask", "0.12.2")
     path.parent.mkdir(parents=True)
     path.write_text("not-json", encoding="utf-8")
 
