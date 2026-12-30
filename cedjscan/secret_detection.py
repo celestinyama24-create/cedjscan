@@ -51,6 +51,31 @@ def _usable_candidate(value: str) -> bool:
     return shannon_entropy(candidate) >= 3.5
 
 
+def scan_secret_line(
+    file_name: str, line_number: int, line: str, result: ScanResult,
+    existing: set[tuple[str, int, str]] | None = None,
+) -> None:
+    """Inspect one line without retaining or displaying a candidate value."""
+    provider_match = any(pattern.search(line) for pattern in PROVIDER_PATTERNS)
+    assignment = ASSIGNMENT.search(line)
+    entropy_match = bool(assignment and _usable_candidate(assignment.group("value")))
+    if not provider_match and not entropy_match:
+        return
+    key = (file_name, line_number, "SEC-001")
+    known = existing if existing is not None else {
+        (finding.file, finding.line, finding.rule) for finding in result.findings
+    }
+    if key in known:
+        return
+    result.add(
+        file_name, line_number, "SEC-001", SEV_CRITICAL,
+        "Jeton de fournisseur ou valeur à forte entropie potentiellement codé en dur ; la valeur n'est pas reproduite.",
+        "Révoquer le jeton s'il a été exposé, le retirer du dépôt et le charger depuis un gestionnaire de secrets ou une variable d'environnement.",
+        confidence="medium",
+    )
+    known.add(key)
+
+
 def scan_secret_text_file(path: Path, result: ScanResult) -> None:
     """Detect recognizable provider tokens and high-entropy secret assignments."""
     if path.suffix.lower() not in SUPPORTED_SUFFIXES and not path.name.startswith(".env"):
@@ -60,22 +85,7 @@ def scan_secret_text_file(path: Path, result: ScanResult) -> None:
     except (OSError, UnicodeError, RecursionError, MemoryError):
         return
     existing = {
-        (finding.file, finding.line, finding.rule)
-        for finding in result.findings
+        (finding.file, finding.line, finding.rule) for finding in result.findings
     }
     for line_number, line in enumerate(lines, start=1):
-        provider_match = any(pattern.search(line) for pattern in PROVIDER_PATTERNS)
-        assignment = ASSIGNMENT.search(line)
-        entropy_match = bool(assignment and _usable_candidate(assignment.group("value")))
-        if not provider_match and not entropy_match:
-            continue
-        key = (str(path), line_number, "SEC-001")
-        if key in existing:
-            continue
-        result.add(
-            str(path), line_number, "SEC-001", SEV_CRITICAL,
-            "Jeton de fournisseur ou valeur à forte entropie potentiellement codé en dur ; la valeur n'est pas reproduite.",
-            "Révoquer le jeton s'il a été exposé, le retirer du dépôt et le charger depuis un gestionnaire de secrets ou une variable d'environnement.",
-            confidence="medium",
-        )
-        existing.add(key)
+        scan_secret_line(str(path), line_number, line, result, existing)
