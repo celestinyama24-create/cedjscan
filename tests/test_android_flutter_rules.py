@@ -152,7 +152,7 @@ def test_dart_local_http_and_unreadable_file_handling(tmp_path, monkeypatch):
         return original(path, *args, **kwargs)
 
     monkeypatch.setattr(Path, "read_text", unreadable)
-    assert any(item.rule == "PARSE-001" for item in scan_directory(target).findings)
+    assert any(item.rule == "PARSE-001" for item in scan_directory(target, use_cache=False).findings)
 
 
 def test_unprotected_exported_activity_without_custom_scheme_is_reported(tmp_path):
