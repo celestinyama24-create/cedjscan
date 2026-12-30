@@ -18,7 +18,7 @@ def test_cli_returns_zero_when_no_finding(tmp_path, capsys):
 
 def test_cli_english_language_output(tmp_path, capsys):
     source = tmp_path / "app.py"
-    source.write_text('SECRET_KEY = "example-secret-value"\n', encoding="utf-8")
+    source.write_text('SECRET_KEY = "A7b9C2d4E6f8G1h3J5k0LmNqPrStUvWxYzA7b9C2"\n', encoding="utf-8")
 
     assert main([str(source), "--no-history", "--language", "en"]) == 1
     output = capsys.readouterr().out
@@ -64,7 +64,7 @@ def test_cli_fail_on_critical_ignores_medium_findings(tmp_path):
 
 def test_cli_json_output_is_valid(tmp_path, capsys):
     source = tmp_path / "app.py"
-    source.write_text('SECRET_KEY = "example-secret-value"\n', encoding="utf-8")
+    source.write_text('SECRET_KEY = "A7b9C2d4E6f8G1h3J5k0LmNqPrStUvWxYzA7b9C2"\n', encoding="utf-8")
 
     exit_code = main([str(source), "--json", "--no-history"])
     output = json.loads(capsys.readouterr().out)

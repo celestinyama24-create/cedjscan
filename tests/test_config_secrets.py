@@ -143,3 +143,24 @@ def test_database_url_finding_does_not_expose_the_password(tmp_path):
     assert findings
     assert "do-not-print-this" not in findings[0].message
     assert "do-not-print-this" not in findings[0].fix
+
+
+def test_ignores_placeholder_and_low_entropy_config_secrets(tmp_path):
+    findings = _scan_file(
+        tmp_path,
+        ".env",
+        "API_KEY=dummy-value\n"
+        "SECRET=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+        "PASSWORD=11111111111111111111111111111111\n",
+    )
+    assert not [item for item in findings if item.rule == "SEC-001"]
+
+
+def test_detects_high_entropy_aws_secret_access_key_in_env(tmp_path):
+    secret = "A7b9C2d4E6f8G1h3J5k0LmNqPrStUvWxYzA7b9C2"
+    findings = _scan_file(
+        tmp_path,
+        ".env",
+        f"AWS_SECRET_ACCESS_KEY={secret}\n",
+    )
+    assert any(item.rule == "SEC-001" for item in findings)

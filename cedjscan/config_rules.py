@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .rule_constants import SECRET_NAMES, SEV_CRITICAL, SEV_INFO
+from .secret_detection import PLACEHOLDER, _usable_candidate
 
 if TYPE_CHECKING:
     from .scanner import ScanResult
@@ -24,11 +25,6 @@ def _has_database_url_credentials(value: str) -> bool:
 CONFIG_SECRET_LINE = re.compile(
     r"""^\s*(?:export\s+)?(?P<key>"[^"]+"|'[^']+'|[A-Za-z_][A-Za-z0-9_-]*)\s*(?P<separator>=|:)\s*(?P<value>.*?)\s*$"""
 )
-PLACEHOLDER_SECRET = re.compile(
-    r"^(?:your[_ -].*|change[_ -]?me|replace[_ -].*|placeholder|example|<.*>|\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_]*)$",
-    re.IGNORECASE,
-)
-
 
 def _config_secret_value(raw_value: str) -> str | None:
     """Retourne une valeur de secret exploitable, sans commentaires ni placeholders."""
@@ -45,7 +41,9 @@ def _config_secret_value(raw_value: str) -> str | None:
         value = re.split(r"\s+#", value, maxsplit=1)[0].strip()
     if len(value) < 4 or value.lower() in {"null", "none", "true", "false"}:
         return None
-    if re.match(r"https?://", value, re.IGNORECASE) or PLACEHOLDER_SECRET.fullmatch(value):
+    if re.match(r"https?://", value, re.IGNORECASE) or PLACEHOLDER.fullmatch(value):
+        return None
+    if len(value) >= 32 and not _usable_candidate(value):
         return None
     return value
 

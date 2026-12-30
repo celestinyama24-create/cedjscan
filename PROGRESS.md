@@ -69,12 +69,17 @@ Dernière mise à jour : 2026-12-28
 - Limites documentées : valeurs Android résolues depuis les ressources, validation dynamique des routes de deep link, alias indirects de SharedPreferences et analyse interprocédurale Dart ne sont pas couverts. Les règles restent expérimentales.
 - CI Phase 3.2 : 833 tests réussis sur Python 3.10 à 3.14 ; couverture 95,32 % sur Python 3.12 ; module Android/Flutter à 100 % ; ruff/mypy, auto-analyse, corpus, scans propres, banc caché/référence et benchmark d'accès réussis.
 
-**Phases 2, 3.1 et 3.2 terminées. Phase suivante : 3.3 — secrets avec entropie et historique Git.**
+**Phases 2, 3.1, 3.2 et 3.3 terminées. Phase suivante : 3.4 — audit intégré des dépendances avec cache hors ligne.**
 
+### Phase 3.3 — détection des secrets (terminée)
+- `SEC-001` reconnaît les formats de jetons Telegram, Stripe (live/test), GitHub (classiques et fine-grained) et JWT ; ajoute une mesure d'entropie de Shannon pour les longues valeurs dans un contexte sensible et des exclusions pour placeholders, URL et valeurs faibles.
+- Corpus étiqueté : 40 chaînes positives au format réaliste et 40 chaînes négatives (exemples, placeholders, URL, valeurs faibles et noms proches). Résultat : 40/40 positives détectées et 40/40 négatives ignorées, soit 100 % de précision et de rappel sur ce corpus synthétique uniquement ; aucune clé de production utilisée.
+- Option `--git-history` : analyse des ajouts des 500 derniers commits des références locales ; limites strictes de 30 secondes et 8 Mio, cette dernière appliquée pendant la lecture en flux. Teste aussi un secret ajouté puis retiré dans un commit ultérieur et le refus d'un historique dépassant la limite. Les valeurs secrètes ne sont jamais affichées dans les constats.
+- Limites : les résultats du corpus synthétique ne garantissent pas la précision sur des dépôts de production ; les secrets qui ne correspondent ni aux signatures ni à une affectation sensible de forte entropie peuvent ne pas être détectés. L'analyse Git est locale et ne récupère pas les branches distantes non présentes.
+- CI Phase 3.3 : 918 tests réussis sur Python 3.10 à 3.14 ; couverture 95,10 % sur Python 3.12 (95,15 % sur Python 3.10) ; ruff/mypy, auto-analyse sans constat, corpus labellisé, scans propres Flask/Django/Requests, banc caché, scans de référence et benchmark de contrôle d'accès réussis.
 ## Reste à faire
 
-- Phase 3.3 : détection des secrets avec entropie, exclusions et corpus 40/40 ; examiner l'option d'historique Git.
-- Phase 3.4 : audit intégré des dépendances avec cache hors ligne.
+- Phase 3.4 (prochaine) : audit intégré des dépendances avec cache hors ligne.
 - Phase 4 : cache par empreinte ; parallélisme déterministe ; `--changed-since` ; banc CI 100 000 lignes sous 30 s et seuil de régression de 20 %.
 - Phase 5 : règles pilotées par YAML ; fuzzing 10 000 entrées ; ruff/mypy et complexité ; SECURITY.md, CONTRIBUTING.md et documentation de chaque règle.
 - Phase 6 : GitHub Action et hook pre-commit ; commentaires PR différentiels ; publication PyPI avec publication de confiance ; rapport client PDF de trois pages maximum.
@@ -89,5 +94,4 @@ Dernière mise à jour : 2026-12-28
 
 ## SUITE
 
-1. Phase 3.3 : améliorer la détection des secrets avec entropie, exclusions et corpus 40/40 ; examiner l'option d'historique Git.
-2. Phase 3.4 : audit intégré des dépendances avec cache hors ligne.
+1. Phase 3.4 : audit intégré des dépendances avec cache hors ligne.
