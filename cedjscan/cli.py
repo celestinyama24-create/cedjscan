@@ -206,6 +206,8 @@ def _main(argv: Optional[List[str]] = None) -> int:
     if not root.is_file() and not root.is_dir():
         parser.error(translate("cli.path_unsupported", args.language, path=root))
 
+    if args.git_history and (args.fix or args.apply):
+        parser.error("--git-history ne se combine pas avec --fix ou --apply.")
     if args.git_history and not root.is_dir():
         parser.error("--git-history nécessite le chemin d’un dépôt Git (répertoire).")
 
