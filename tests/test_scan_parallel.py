@@ -56,6 +56,8 @@ def test_parallel_scan_rejects_zero_workers(tmp_path):
     project.mkdir()
     with pytest.raises(ValueError, match="workers"):
         scan_directory(project, workers=0)
+    with pytest.raises(ValueError, match="workers"):
+        scan_directory(project, workers=5)
 
 
 def test_four_worker_scan_is_at_least_twice_as_fast_for_large_independent_files(tmp_path):
