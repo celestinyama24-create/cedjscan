@@ -145,7 +145,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
     )
     parser.add_argument(
         "--workers", type=int, default=None, metavar="N",
-        help="Nombre de processus d’analyse (défaut : automatique, maximum 4). Utilisez 1 pour le mode séquentiel.",
+        help="Nombre de processus d’analyse (1 à 4 ; défaut : automatique). Utilisez 1 pour le mode séquentiel.",
     )
     parser.add_argument(
         "--fail-on", default=None, choices=SEVERITY_ORDER + ("critical", "high", "medium", "low", "none"),
@@ -172,8 +172,8 @@ def _main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--version", action="version", version=f"cedjscan {__version__}")
     args = parser.parse_args(argv)
 
-    if args.workers is not None and args.workers < 1:
-        parser.error("--workers doit être supérieur ou égal à 1.")
+    if args.workers is not None and not 1 <= args.workers <= 4:
+        parser.error("--workers doit être compris entre 1 et 4.")
     if not 1 <= args.port <= 65535:
         parser.error("--port doit être compris entre 1 et 65535.")
     if args.web:
