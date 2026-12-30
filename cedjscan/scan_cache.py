@@ -72,7 +72,7 @@ def findings_from_cache(value: object) -> list[Finding] | None:
             or not isinstance(item["message"], str)
             or not isinstance(item["fix"], str)
             or not isinstance(item["dataflow"], list)
-            or not isinstance(item["confidence"], str)
+            or item["confidence"] not in {"low", "medium", "high"}
         ):
             return None
         if any(
@@ -164,9 +164,12 @@ class ScanCache:
                 temporary_name = stream.name
                 json.dump(data, stream, ensure_ascii=False, sort_keys=True)
             Path(temporary_name).replace(path)
-        except OSError:
+        except (OSError, TypeError, ValueError):
             # A cache is an optimization only; cache I/O must never break a scan.
             return
         finally:
             if temporary_name:
-                Path(temporary_name).unlink(missing_ok=True)
+                try:
+                    Path(temporary_name).unlink(missing_ok=True)
+                except OSError:
+                    pass
