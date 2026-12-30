@@ -4,6 +4,8 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import os
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -191,6 +193,92 @@ def _scan_independent_file(
         )
 
 
+_SCAN_WORKER_CONTEXT: tuple[
+    Path,
+    type[Any],
+    dict[tuple[str, str], list[dict[str, object]]],
+    ScanCache | None,
+] | None = None
+
+
+def _init_scan_worker(
+    root: Path,
+    visitor_cls: type[Any],
+    external_summaries: dict[tuple[str, str], list[dict[str, object]]],
+    cache: ScanCache | None,
+) -> None:
+    global _SCAN_WORKER_CONTEXT
+    _SCAN_WORKER_CONTEXT = (root, visitor_cls, external_summaries, cache)
+
+
+def _execute_scan_task(task: dict[str, Any]) -> tuple[Path, ScanResult]:
+    if _SCAN_WORKER_CONTEXT is None:
+        raise RuntimeError("Le contexte du worker de scan n'est pas initialisé.")
+    root, visitor_cls, external_summaries, cache = _SCAN_WORKER_CONTEXT
+    path = Path(task["path"])
+    result = ScanResult()
+    kind = task["kind"]
+    if kind == "independent":
+        _scan_independent_file(path, root, result, cache)
+    elif kind == "secret":
+        _scan_independent_secret_only(path, root, result, cache)
+    elif kind == "python":
+        state = task["state"]
+        source = state["source"]
+        tree = state["tree"]
+        if tree is None and source is not None:
+            try:
+                tree = ast.parse(source, filename=str(path))
+            except (SyntaxError, UnicodeError, RecursionError, MemoryError):
+                tree = None
+        start = len(result.findings)
+        scan_python_file(
+            path,
+            result,
+            external_summaries,
+            visitor_cls,
+            source=source,
+            tree=tree,
+        )
+        scan_secret_text_file(path, result)
+        if cache is not None and state["fingerprint"] is not None:
+            cache.store(
+                state["key"],
+                state["fingerprint"],
+                {
+                    "summary": _summary_to_cache(state["summary"]),
+                    "imports": state["imports"],
+                    "upload_status": list(state["upload_status"]),
+                    "findings_fingerprint": task["findings_fingerprint"],
+                    "findings": findings_to_cache(result.findings[start:]),
+                },
+            )
+    else:
+        raise ValueError(f"Type de tâche de scan inconnu : {kind}")
+    return path, result
+
+
+def _cached_file_result(
+    path: Path,
+    root: Path,
+    cache: ScanCache | None,
+    fingerprint: str | None,
+    findings_fingerprint: str | None = None,
+) -> ScanResult | None:
+    if cache is None or fingerprint is None:
+        return None
+    key = cache.key_for(path, root)
+    entry = cache.load(key, fingerprint)
+    if entry is None:
+        return None
+    if findings_fingerprint is not None and entry.get("findings_fingerprint") != findings_fingerprint:
+        return None
+    findings = findings_from_cache(entry.get("findings"))
+    if findings is None:
+        return None
+    return ScanResult(findings=findings)
+
+
 def scan_directory(
     root: Path,
     visitor_cls: type[Any],
@@ -198,11 +286,14 @@ def scan_directory(
     *,
     cache_dir: Path | None = None,
     use_cache: bool = True,
+    workers: int | None = None,
 ) -> ScanResult:
-    """Analyse un fichier ou répertoire avec cache déterministe par empreinte."""
+    """Analyse un fichier ou répertoire ; parallélisme déterministe sur les fichiers indépendants."""
     result = ScanResult()
     config = config or ScanConfig()
     root = Path(root)
+    if workers is not None and workers < 1:
+        raise ValueError("workers doit être supérieur ou égal à 1.")
     if root.is_symlink() or not root.exists():
         return result
 
@@ -211,6 +302,7 @@ def scan_directory(
     paths = [root] if root.is_file() else sorted(root.rglob("*"))
     python_paths: list[Path] = []
     sql_paths: list[Path] = []
+    independent_paths: list[Path] = []
     python_states: dict[Path, dict[str, Any]] = {}
 
     for path in paths:
@@ -230,7 +322,7 @@ def scan_directory(
         elif suffix == ".sql":
             sql_paths.append(path)
         else:
-            _scan_independent_file(path, root, result, cache)
+            independent_paths.append(path)
 
     # Pass 1: reuse or compute each module's function summaries and import list.
     external_summaries: dict[tuple[str, str], list[dict[str, object]]] = {}
@@ -244,7 +336,7 @@ def scan_directory(
             source = None
             fingerprint = None
         entry = cache.load(key, fingerprint) if cache is not None and fingerprint else None
-        tree: ast.AST | None = None
+        tree: ast.Module | None = None
         if entry is not None and _valid_summary_cache(entry):
             summary = _summary_from_cache(entry["summary"]) or {}
             imports_value = entry.get("imports")
@@ -288,7 +380,17 @@ def scan_directory(
             "module_name": module_name,
         }
 
-    # Pass 2: a module is rescanned only if its own content or imported summaries changed.
+    # Preload cache hits in the parent process; only misses are dispatched to workers.
+    file_results: dict[Path, ScanResult] = {}
+    tasks: list[dict[str, Any]] = []
+    for path in independent_paths:
+        fingerprint = file_fingerprint(path) if cache is not None else None
+        cached = _cached_file_result(path, root, cache, fingerprint)
+        if cached is not None:
+            file_results[path] = cached
+        else:
+            tasks.append({"kind": "independent", "path": str(path)})
+
     upload_statuses: dict[Path, tuple[bool, bool, int | None]] = {}
     for python_path in python_paths:
         state = python_states[python_path]
@@ -298,51 +400,22 @@ def scan_directory(
         findings_fingerprint = hashlib.sha256(
             f'{state["fingerprint"] or "unreadable"}:{dependency_fingerprint}'.encode("utf-8")
         ).hexdigest()
-        entry = state["entry"]
-        if (
-            cache is not None
-            and entry is not None
-            and entry.get("findings_fingerprint") == findings_fingerprint
-        ):
-            cached_findings = findings_from_cache(entry.get("findings"))
+        cached = _cached_file_result(
+            python_path, root, cache, state["fingerprint"], findings_fingerprint
+        )
+        if cached is not None:
+            file_results[python_path] = cached
         else:
-            cached_findings = None
-        if cached_findings is not None:
-            result.findings.extend(cached_findings)
-        else:
-            start = len(result.findings)
-            source = state["source"]
-            tree = state["tree"]
-            if tree is None and source is not None:
-                try:
-                    tree = ast.parse(source, filename=str(python_path))
-                except (SyntaxError, UnicodeError, RecursionError, MemoryError):
-                    tree = None
-            scan_python_file(
-                python_path,
-                result,
-                external_summaries,
-                visitor_cls,
-                source=source,
-                tree=tree,
-            )
-            scan_secret_text_file(python_path, result)
-            if cache is not None and state["fingerprint"] is not None:
-                cache.store(
-                    state["key"],
-                    state["fingerprint"],
-                    {
-                        "summary": _summary_to_cache(state["summary"]),
-                        "imports": state["imports"],
-                        "upload_status": list(state["upload_status"]),
-                        "findings_fingerprint": findings_fingerprint,
-                        "findings": findings_to_cache(result.findings[start:]),
-                    },
-                )
+            tasks.append({
+                "kind": "python",
+                "path": str(python_path),
+                "state": state,
+                "findings_fingerprint": findings_fingerprint,
+            })
         upload_statuses[python_path] = state["upload_status"]
 
-    # SQL migrations are analysed as one group because RLS, tables and grants
-    # can be declared in different files and order matters.
+    # SQL migration findings depend on the whole ordered migration set.
+    sql_group_result = ScanResult()
     if sql_paths:
         sql_fingerprints = [
             (cache.key_for(path, root) if cache is not None else str(path), file_fingerprint(path))
@@ -354,21 +427,46 @@ def scan_directory(
         cached_sql = cache.load("__group__:sql", group_fingerprint) if cache is not None else None
         sql_findings = findings_from_cache(cached_sql.get("findings")) if cached_sql else None
         if sql_findings is not None:
-            result.findings.extend(sql_findings)
+            sql_group_result.findings = sql_findings
         else:
-            start = len(result.findings)
-            scan_sql_files(sql_paths, result)
+            scan_sql_files(sql_paths, sql_group_result)
             if cache is not None:
                 cache.store(
                     "__group__:sql",
                     group_fingerprint,
-                    {"findings": findings_to_cache(result.findings[start:])},
+                    {"findings": findings_to_cache(sql_group_result.findings)},
                 )
         for sql_path in sql_paths:
-            # Secret scanning remains per-file; it has no cross-migration state.
-            _scan_independent_secret_only(sql_path, root, result, cache)
+            fingerprint = file_fingerprint(sql_path) if cache is not None else None
+            cached = _cached_file_result(sql_path, root, cache, fingerprint)
+            if cached is not None:
+                file_results[sql_path] = cached
+            else:
+                tasks.append({"kind": "secret", "path": str(sql_path)})
 
-    # Upload limits are project-wide, but each file's AST result is cached.
+    effective_workers = workers if workers is not None else min(4, os.cpu_count() or 1)
+    if workers is None and not visitor_cls.__module__.startswith("cedjscan."):
+        effective_workers = 1
+    if effective_workers > 1 and len(tasks) >= 4:
+        with ProcessPoolExecutor(
+            max_workers=effective_workers,
+            initializer=_init_scan_worker,
+            initargs=(root, visitor_cls, external_summaries, cache),
+        ) as executor:
+            task_results = list(
+                executor.map(_execute_scan_task, tasks, chunksize=max(1, len(tasks) // (effective_workers * 4)))
+            )
+    else:
+        _init_scan_worker(root, visitor_cls, external_summaries, cache)
+        task_results = [_execute_scan_task(task) for task in tasks]
+    for path, task_result in task_results:
+        file_results[path] = task_result
+
+    # Merge all per-file results in a stable path order, independent of worker completion order.
+    for path in sorted(file_results, key=lambda item: item.as_posix()):
+        result.findings.extend(file_results[path].findings)
+    result.findings.extend(sql_group_result.findings)
+
     upload_location = None
     has_size_limit = False
     for python_path in python_paths:
@@ -391,7 +489,6 @@ def scan_directory(
             if config.enabled_rules.get(finding.rule, True)
         ]
     return result
-
 
 def _scan_independent_secret_only(
     path: Path, root: Path, result: ScanResult, cache: ScanCache | None
