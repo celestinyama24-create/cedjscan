@@ -238,26 +238,22 @@ def generate_variants() -> list[dict]:
 def _scan_variant(family: str, case_dir: Path):
     if family != "DEP":
         return scan_directory(case_dir)
-    from cedjscan.dependency_audit import audit_requirements_file
+    from cedjscan.dependency_audit import DependencySpec, _add_vulnerabilities
     from cedjscan.result_models import ScanResult
 
     package = case_dir.name.split("_", 1)[0]
-    payload = {
-        "dependencies": [{
-            "name": package,
-            "version": "1.0",
-            "vulns": [{
-                "id": "CVE-2026-0001",
-                "fix_versions": ["2.0"],
-                "description": "Synthetic offline dependency benchmark record.",
-            }],
-        }]
+    vulnerability = {
+        "id": "CVE-2026-0001",
+        "summary": "Synthetic offline dependency benchmark record.",
+        "affected": [],
     }
     result = ScanResult()
-    with patch("cedjscan.dependency_audit._run_pip_audit", return_value=payload):
-        audit_requirements_file(case_dir / "requirements.txt", result)
+    _add_vulnerabilities(
+        DependencySpec(package, "1.0", case_dir / "requirements.txt", 1),
+        [vulnerability],
+        result,
+    )
     return result
-
 
 def evaluate_variants() -> dict:
     variants = generate_variants()
