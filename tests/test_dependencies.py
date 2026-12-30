@@ -102,7 +102,7 @@ def test_offline_mode_uses_stale_cache_and_warns_clearly(tmp_path, monkeypatch):
     requirements = tmp_path / "requirements.txt"
     requirements.write_text("flask==0.12.2\n", encoding="utf-8")
     cache = tmp_path / "cache"
-    path = _cache_path(cache / "osv", "flask", "0.12.2")
+    path = _cache_path(cache, "flask", "0.12.2")
     _write_cache(path, [FLASK_0122])
     data = json.loads(path.read_text(encoding="utf-8"))
     data["fetched_at"] = (datetime.now(timezone.utc) - timedelta(days=9)).isoformat()
