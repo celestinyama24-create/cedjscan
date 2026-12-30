@@ -314,8 +314,8 @@ def _main(argv: Optional[List[str]] = None) -> int:
                     dependency_audit_status = {
                         "status": "not_run",
                         "reason": "offline_cache_missing",
-                        "files_checked": exc.partial_result.files_checked,
-                        "files_total": exc.partial_result.files_total,
+                        "files_checked": partial_files_checked,
+                        "files_total": partial_files_total,
                         "packages_checked": 0,
                         "packages_total": exc.total_count,
                         "failed_packages": exc.errors,
@@ -325,12 +325,12 @@ def _main(argv: Optional[List[str]] = None) -> int:
                     dependency_audit_status = {
                         "status": "failed",
                         "reason": "all_inputs_failed",
-                        "files_checked": exc.partial_result.files_checked,
-                        "files_total": exc.partial_result.files_total,
+                        "files_checked": partial_files_checked,
+                        "files_total": partial_files_total,
                         "packages_checked": exc.checked_count,
                         "packages_total": exc.total_count,
                         "failed_packages": exc.errors,
-                        "warnings": exc.partial_result.warnings,
+                        "warnings": partial_warnings,
                     }
                     print(
                         translate("cli.dependencies_error", args.language, error=exc),
