@@ -73,7 +73,7 @@ Dernière mise à jour : 2026-12-28
 
 ## Reste à faire
 
-- Phase 3.3 (en cours) : signatures Telegram/Stripe/GitHub/JWT, détection d'entropie et exclusions ajoutées ; corpus synthétique 40/40 ajouté. Reste à valider la précision par CI et décider/implémenter l'option d'historique Git.
+- Phase 3.3 (en cours) : signatures Telegram/Stripe/GitHub/JWT, détection d'entropie et exclusions ajoutées ; corpus synthétique 40/40 et option locale `--git-history` (500 commits, 30 s, 8 Mio) ajoutés. Reste à valider la précision par CI et à corriger les éventuels faux positifs.
 - Phase 3.4 : audit intégré des dépendances avec cache hors ligne.
 - Phase 4 : cache par empreinte ; parallélisme déterministe ; `--changed-since` ; banc CI 100 000 lignes sous 30 s et seuil de régression de 20 %.
 - Phase 5 : règles pilotées par YAML ; fuzzing 10 000 entrées ; ruff/mypy et complexité ; SECURITY.md, CONTRIBUTING.md et documentation de chaque règle.
@@ -89,5 +89,5 @@ Dernière mise à jour : 2026-12-28
 
 ## SUITE
 
-1. Phase 3.3 : terminer la validation du corpus 40/40, mesurer précision/rappel, ajouter ou documenter l'option d'historique Git, puis vérifier CI complète.
+1. Phase 3.3 : mesurer la précision/rappel du corpus 40/40, vérifier les limites de l'historique Git, puis passer la CI complète et les garde-fous de performance.
 2. Phase 3.4 : audit intégré des dépendances avec cache hors ligne.
