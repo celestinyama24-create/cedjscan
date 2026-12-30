@@ -62,6 +62,8 @@ def scan_git_history(root: Path, result: ScanResult) -> int:
             "Analyse de l'historique Git interrompue après 30 secondes."
         ) from exc
     reader.join()
+    if process.stdout is not None:
+        process.stdout.close()
     if exceeded_limit.is_set():
         raise GitHistoryScanError("Historique trop volumineux : limite de 8 Mio dépassée.")
     if process.returncode != 0:
