@@ -1,4 +1,5 @@
 from pathlib import Path
+import subprocess
 
 import pytest
 
@@ -94,5 +95,30 @@ def test_secret_finding_never_reproduces_token_value(tmp_path: Path):
     target.write_text(f"opaque = '{token}'\n", encoding="utf-8")
     result = scan_directory(target)
     finding = next(item for item in result.findings if item.rule == "SEC-001")
+    assert token not in finding.message
+    assert token not in finding.fix
+
+
+def test_optional_git_history_scan_finds_removed_secret_without_printing_it(tmp_path: Path):
+    from cedjscan.git_history import scan_git_history
+    from secuscan.scanner import ScanResult
+
+    subprocess.run(["git", "init", str(tmp_path)], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(tmp_path), "config", "user.email", "cedjscan-test@example.invalid"], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "config", "user.name", "CEDJSCAN Test"], check=True)
+    target = tmp_path / "settings.py"
+    target.write_text("value = 'safe-example'\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "settings.py"], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "commit", "-m", "safe baseline"], check=True, capture_output=True)
+
+    token = "ghp_" + _payload(9)
+    target.write_text(f"opaque_value = '{token}'\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "settings.py"], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "commit", "-m", "temporary credential"], check=True, capture_output=True)
+
+    result = ScanResult()
+    assert scan_git_history(tmp_path, result) >= 1
+    finding = next(item for item in result.findings if item.rule == "SEC-001")
+    assert finding.file == "git-history:settings.py"
     assert token not in finding.message
     assert token not in finding.fix
