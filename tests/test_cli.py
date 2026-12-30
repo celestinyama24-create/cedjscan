@@ -417,7 +417,7 @@ def test_cli_passes_explicit_worker_count_to_scanner(tmp_path, monkeypatch, caps
         calls.append(kwargs.get("workers"))
         return ScanResult()
 
-    monkeypatch.setattr("cedjscan.cli.scan_directory", fake_scan)
+    monkeypatch.setattr("secuscan.cli.scan_directory", fake_scan)
     exit_code = main([str(tmp_path), "--workers", "1", "--no-history"])
     capsys.readouterr()
 
