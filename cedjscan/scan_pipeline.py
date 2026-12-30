@@ -292,8 +292,8 @@ def scan_directory(
     result = ScanResult()
     config = config or ScanConfig()
     root = Path(root)
-    if workers is not None and workers < 1:
-        raise ValueError("workers doit être supérieur ou égal à 1.")
+    if workers is not None and not 1 <= workers <= 4:
+        raise ValueError("workers doit être compris entre 1 et 4.")
     if root.is_symlink() or not root.exists():
         return result
 
