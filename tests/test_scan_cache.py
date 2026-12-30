@@ -190,6 +190,11 @@ def test_warm_scan_is_less_than_ten_percent_of_cold_scan_time(tmp_path):
 
 
 def test_scan_cache_default_directories_and_project_path_fallback(monkeypatch, tmp_path):
+    monkeypatch.setenv("CEDJSCAN_SCAN_CACHE_DIR", str(tmp_path / "override"))
+    assert default_scan_cache_dir() == tmp_path / "override"
+    project = tmp_path / "project-default"
+    project.mkdir()
+    assert ScanCache(project).directory.parent == tmp_path / "override"
     monkeypatch.delenv("CEDJSCAN_SCAN_CACHE_DIR", raising=False)
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
     assert default_scan_cache_dir(system="nt") == tmp_path / "local" / "CEDJSCAN" / "cache" / "scans"
