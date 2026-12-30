@@ -16,7 +16,7 @@ from .suppression import SuppressionError
 from .dependency_audit import (
     DependencyAuditBatchError,
     DependencyAuditError,
-    find_locked_project_dirs,
+    find_locked_project_files,
     find_requirement_files,
     scan_dependencies,
 )
@@ -129,7 +129,15 @@ def _main(argv: Optional[List[str]] = None) -> int:
     )
     parser.add_argument(
         "--dependencies", action="store_true",
-        help="Auditer requirements et les lockfiles PEP 751 avec pip-audit",
+        help="Auditer les dépendances PyPI avec la base publique OSV et son cache local",
+    )
+    parser.add_argument(
+        "--dependencies-offline", action="store_true",
+        help="Utiliser uniquement le cache OSV local (nécessite --dependencies).",
+    )
+    parser.add_argument(
+        "--dependency-cache-dir", type=Path, default=None, metavar="DOSSIER",
+        help="Dossier du cache OSV (défaut : cache utilisateur CEDJSCAN).",
     )
     parser.add_argument(
         "--git-history", action="store_true",
@@ -164,7 +172,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
         parser.error("--port doit être compris entre 1 et 65535.")
     if args.web:
         if (args.path or args.json or args.pdf or args.sarif or args.baseline
-                or args.client or args.engagement or args.dependencies or args.git_history or args.history
+                or args.client or args.engagement or args.dependencies or args.dependencies_offline or args.dependency_cache_dir or args.git_history or args.history
                 or args.show_history or args.no_history or args.min_confidence is not None or args.fail_on is not None or args.config or args.fix or args.apply):
             parser.error("--web ne se combine pas avec les options d'analyse ou d'historique.")
         try:
@@ -179,6 +187,11 @@ def _main(argv: Optional[List[str]] = None) -> int:
         return EXIT_CLEAN
     if args.port != 5000:
         parser.error("--port ne peut être utilisé qu'avec --web.")
+
+    if args.dependencies_offline and not args.dependencies:
+        parser.error("--dependencies-offline nécessite --dependencies.")
+    if args.dependency_cache_dir is not None and not args.dependencies:
+        parser.error("--dependency-cache-dir nécessite --dependencies.")
 
     if args.history and args.show_history:
         parser.error("--history et --show-history ne peuvent pas être utilisés ensemble.")
@@ -258,64 +271,79 @@ def _main(argv: Optional[List[str]] = None) -> int:
     dependency_audit_incomplete = False
     if args.dependencies:
         requirement_files = find_requirement_files(root)
-        locked_projects = find_locked_project_dirs(root)
-        dependency_file_count = len(requirement_files) + len(locked_projects)
+        locked_files = find_locked_project_files(root)
+        dependency_file_count = len(requirement_files) + len(locked_files)
         if not dependency_file_count:
             dependency_audit_status = {"status": "not_run", "reason": "no_supported_files"}
             dependency_audit_incomplete = True
             print(translate("cli.dependencies_no_files", args.language), file=sys.stderr)
         else:
             try:
-                dependency_result = scan_dependencies(root)
+                dependency_result = scan_dependencies(
+                    root,
+                    offline=args.dependencies_offline,
+                    cache_dir=args.dependency_cache_dir,
+                )
             except DependencyAuditBatchError as exc:
                 result.findings.extend(exc.partial_result.findings)
                 dependency_audit_incomplete = True
+                for warning in exc.partial_result.warnings:
+                    print(f"Avertissement OSV : {warning}", file=sys.stderr)
                 if exc.checked_count:
                     dependency_audit_status = {
                         "status": "partial",
-                        "files_checked": exc.checked_count,
-                        "files_total": exc.total_count,
-                        "failed_files": exc.errors,
+                        "files_checked": exc.partial_result.files_checked,
+                        "files_total": exc.partial_result.files_total,
+                        "packages_checked": exc.checked_count,
+                        "packages_total": exc.total_count,
+                        "failed_packages": exc.errors,
+                        "warnings": exc.partial_result.warnings,
                     }
                     print(
                         translate("cli.dependencies_error", args.language, error=exc),
                         file=sys.stderr,
                     )
-                elif all("pip-audit-unavailable" in error for error in exc.errors):
+                elif exc.errors and all("osv-cache-miss" in error for error in exc.errors):
                     dependency_audit_status = {
                         "status": "not_run",
-                        "reason": "pip_audit_unavailable",
-                        "files_checked": 0,
-                        "files_total": exc.total_count,
-                        "failed_files": exc.errors,
+                        "reason": "offline_cache_missing",
+                        "files_checked": exc.partial_result.files_checked,
+                        "files_total": exc.partial_result.files_total,
+                        "packages_checked": 0,
+                        "packages_total": exc.total_count,
+                        "failed_packages": exc.errors,
                     }
                     print(translate("cli.dependencies_unavailable", args.language), file=sys.stderr)
                 else:
                     dependency_audit_status = {
                         "status": "failed",
-                        "reason": "all_inputs_failed",
-                        "files_checked": 0,
-                        "files_total": exc.total_count,
-                        "failed_files": exc.errors,
+                        "reason": "dependency_audit_failed",
+                        "files_checked": exc.partial_result.files_checked,
+                        "files_total": exc.partial_result.files_total,
+                        "packages_checked": exc.checked_count,
+                        "packages_total": exc.total_count,
+                        "failed_packages": exc.errors,
+                        "warnings": exc.partial_result.warnings,
                     }
                     print(
                         translate("cli.dependencies_error", args.language, error=exc),
                         file=sys.stderr,
                     )
             except DependencyAuditError as exc:
-                if str(exc) in {"pip-audit-unavailable", "pip-audit n'est pas installé"}:
-                    dependency_audit_status = {"status": "not_run", "reason": "pip_audit_unavailable"}
-                    dependency_audit_incomplete = True
-                    print(translate("cli.dependencies_unavailable", args.language), file=sys.stderr)
-                else:
-                    print(translate("cli.dependencies_error", args.language, error=exc), file=sys.stderr)
-                    return EXIT_ERROR
+                dependency_audit_status = {"status": "failed", "reason": "dependency_audit_failed"}
+                dependency_audit_incomplete = True
+                print(translate("cli.dependencies_error", args.language, error=exc), file=sys.stderr)
             else:
                 result.findings.extend(dependency_result.findings)
+                for warning in dependency_result.warnings:
+                    print(f"Avertissement OSV : {warning}", file=sys.stderr)
                 dependency_audit_status = {
                     "status": "completed",
-                    "files_checked": dependency_file_count,
-                    "files_total": dependency_file_count,
+                    "files_checked": dependency_result.files_checked,
+                    "files_total": dependency_result.files_total,
+                    "packages_checked": dependency_result.packages_checked,
+                    "packages_total": dependency_result.packages_total,
+                    "warnings": dependency_result.warnings,
                 }
 
     result.filter_confidence(min_confidence)
