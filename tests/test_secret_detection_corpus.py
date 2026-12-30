@@ -7,6 +7,8 @@ from secuscan.scanner import scan_directory
 
 
 ALPHABET = "A7b9C2d4E6f8G1h3J5k0LmNqPrStUvWxYz"
+
+
 def _payload(seed: int, length: int = 40) -> str:
     return "".join(ALPHABET[(index * 11 + seed * 7) % len(ALPHABET)] for index in range(length))
 
@@ -35,7 +37,7 @@ def _negative_corpus() -> list[str]:
         "GITHUB_TOKEN=ghp_example",
         "API_KEY=change_me",
         "PASSWORD=replace-this-value",
-        "TOKEN=\${TOKEN}",
+        "TOKEN = '${TOKEN}'",
         "SECRET_KEY=$SECRET_KEY",
         "credential='placeholder'",
         "api_key='dummy-value'",
