@@ -5,7 +5,6 @@ import hashlib
 import json
 import os
 import re
-import sys
 import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -132,6 +131,19 @@ def find_locked_project_dirs(root: Path) -> list[Path]:
             if not _inside_excluded_directory(lockfile) and _is_safe_dependency_file(lockfile, search_root):
                 projects.add(lockfile.parent)
     return sorted(projects)
+
+
+def find_locked_project_files(root: Path) -> list[Path]:
+    """Find each supported PEP 751 lockfile, including named pylock variants."""
+    files: list[Path] = []
+    for project_dir in find_locked_project_dirs(root):
+        for pattern in ("pylock.toml", "pylock.*.toml"):
+            files.extend(
+                path for path in project_dir.glob(pattern)
+                if not _inside_excluded_directory(path)
+                and _is_safe_dependency_file(path, project_dir)
+            )
+    return sorted(set(files))
 
 
 def _normalize_name(name: str) -> str:
@@ -361,10 +373,10 @@ def scan_dependencies(
     root = Path(root)
     requirements_files = find_requirement_files(root)
     locked_projects = find_locked_project_dirs(root)
-    targets: list[tuple[Path, Callable[[Path], object]]] = [
+    targets: list[tuple[Path, Callable[[Path], list[DependencySpec] | tuple[list[DependencySpec], int]]]] = [
         (path, _parse_requirements_file) for path in requirements_files
     ]
-    targets.extend((path / "pylock.toml", _parse_pylock_file) for path in locked_projects)
+    targets.extend((path, _parse_pylock_file) for path in find_locked_project_files(root))
     result = DependencyAuditResult(files_total=len(targets))
     errors: list[str] = []
     specs: list[DependencySpec] = []
@@ -372,6 +384,8 @@ def scan_dependencies(
         try:
             parsed = parser(source)
             if source.name.startswith("requirements"):
+                if not isinstance(parsed, tuple):
+                    raise DependencyAuditError(f"Résultat requirements invalide pour {source}.")
                 file_specs, skipped = parsed
                 specs.extend(file_specs)
                 if skipped:
@@ -379,6 +393,8 @@ def scan_dependencies(
                         f"{source}: {skipped} dépendance(s) non épinglée(s) ignorée(s); seules les versions exactes peuvent être auditées."
                     )
             else:
+                if isinstance(parsed, tuple):
+                    raise DependencyAuditError(f"Résultat pylock invalide pour {source}.")
                 specs.extend(parsed)
             result.files_checked += 1
         except DependencyAuditError as exc:
