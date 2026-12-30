@@ -377,7 +377,6 @@ def scan_dependencies(
         raise ValueError("cache_ttl_days doit être positif ou nul.")
     root = Path(root)
     requirements_files = find_requirement_files(root)
-    locked_projects = find_locked_project_dirs(root)
     targets: list[tuple[Path, Callable[[Path], list[DependencySpec] | tuple[list[DependencySpec], int]]]] = [
         (path, _parse_requirements_file) for path in requirements_files
     ]
