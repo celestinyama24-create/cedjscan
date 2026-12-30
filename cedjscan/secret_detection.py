@@ -16,7 +16,7 @@ PROVIDER_PATTERNS = (
     re.compile(r"(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?![A-Za-z0-9_-])"),
 )
 ASSIGNMENT = re.compile(
-    r"(?i)(?:secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|signing[_-]?key)"
+    r"(?i)[A-Za-z0-9_-]*(?:secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|signing[_-]?key)[A-Za-z0-9_-]*"
     r"[A-Za-z0-9_-]*\s*[:=]\s*['\"](?P<value>[^'\"]{32,})['\"]"
 )
 PLACEHOLDER = re.compile(
