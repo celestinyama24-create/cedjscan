@@ -279,25 +279,32 @@ def _main(argv: Optional[List[str]] = None) -> int:
             print(translate("cli.dependencies_no_files", args.language), file=sys.stderr)
         else:
             try:
-                dependency_result = scan_dependencies(
-                    root,
-                    offline=args.dependencies_offline,
-                    cache_dir=args.dependency_cache_dir,
-                )
+                if args.dependencies_offline or args.dependency_cache_dir is not None:
+                    dependency_result = scan_dependencies(
+                        root,
+                        offline=args.dependencies_offline,
+                        cache_dir=args.dependency_cache_dir,
+                    )
+                else:
+                    dependency_result = scan_dependencies(root)
             except DependencyAuditBatchError as exc:
                 result.findings.extend(exc.partial_result.findings)
                 dependency_audit_incomplete = True
-                for warning in exc.partial_result.warnings:
+                partial_warnings = getattr(exc.partial_result, "warnings", [])
+                partial_files_checked = getattr(exc.partial_result, "files_checked", exc.checked_count)
+                partial_files_total = getattr(exc.partial_result, "files_total", dependency_file_count)
+                for warning in partial_warnings:
                     print(f"Avertissement OSV : {warning}", file=sys.stderr)
                 if exc.checked_count:
                     dependency_audit_status = {
                         "status": "partial",
-                        "files_checked": exc.partial_result.files_checked,
-                        "files_total": exc.partial_result.files_total,
+                        "files_checked": partial_files_checked,
+                        "files_total": partial_files_total,
                         "packages_checked": exc.checked_count,
                         "packages_total": exc.total_count,
                         "failed_packages": exc.errors,
-                        "warnings": exc.partial_result.warnings,
+                        "failed_files": exc.errors,
+                        "warnings": partial_warnings,
                     }
                     print(
                         translate("cli.dependencies_error", args.language, error=exc),
@@ -317,7 +324,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
                 else:
                     dependency_audit_status = {
                         "status": "failed",
-                        "reason": "dependency_audit_failed",
+                        "reason": "all_inputs_failed",
                         "files_checked": exc.partial_result.files_checked,
                         "files_total": exc.partial_result.files_total,
                         "packages_checked": exc.checked_count,
