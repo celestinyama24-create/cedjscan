@@ -159,7 +159,12 @@ def _parse_requirements_file(path: Path) -> tuple[list[DependencySpec], int]:
         raise DependencyAuditError(f"Impossible de lire {path}: {exc}") from exc
     for number, raw in enumerate(lines, start=1):
         line = raw.split(" #", 1)[0].strip()
-        if not line or line.startswith("#") or line.startswith("-"):
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith(("-r ", "--requirement ", "-c ", "--constraint ")):
+            skipped += 1
+            continue
+        if line.startswith("-"):
             continue
         match = _REQUIREMENT.match(line)
         if not match:
