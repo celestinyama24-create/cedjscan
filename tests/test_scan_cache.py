@@ -7,7 +7,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from cedjscan import scan_pipeline
-from cedjscan.result_models import Finding, ScanResult
+from cedjscan.result_models import Finding
 from cedjscan.scan_cache import ScanCache, file_fingerprint, findings_from_cache, findings_to_cache
 from cedjscan.scanner import scan_directory
 
