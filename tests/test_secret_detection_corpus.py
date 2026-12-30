@@ -18,9 +18,9 @@ def _positive_corpus() -> list[str]:
     for index in range(10):
         samples.append(f"bot_ref_{index} = '12345678:{_payload(index)}'")
     for index in range(10):
-        samples.append(f"stripe_ref_{index} = 'sk_live_{_payload(index + 10, 28)}'")
+        samples.append(f"stripe_ref_{index} = '{'sk_test_' if index == 0 else 'sk_live_'}{_payload(index + 10, 28)}'")
     for index in range(6):
-        samples.append(f"gh_ref_{index} = 'ghp_{_payload(index + 20)}'")
+        samples.append(f"gh_ref_{index} = '{'github_pat_' if index == 0 else 'ghp_'}{_payload(index + 20)}'")
     for index in range(5):
         samples.append(
             f"jwt_ref_{index} = 'eyJ{_payload(index, 16)}.{_payload(index + 2, 18)}.{_payload(index + 4, 18)}'"
