@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+import threading
 from pathlib import Path
 
 from .result_models import ScanResult
@@ -19,35 +20,60 @@ HUNK_START = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 def scan_git_history(root: Path, result: ScanResult) -> int:
     """Scan up to 500 commits and 8 MiB of added diff text without exposing values."""
     root = Path(root)
+    command = [
+        "git", "-C", str(root), "log", "--all", "--patch", "--max-count=500",
+        "--format=", "--no-ext-diff", "--no-color", "--unified=0", "--",
+    ]
+    chunks: list[bytes] = []
+    output_size = 0
+    exceeded_limit = threading.Event()
     try:
-        completed = subprocess.run(
-            [
-                "git", "-C", str(root), "log", "--all", "--patch", "--max-count=500",
-                "--format=", "--no-ext-diff", "--no-color", "--unified=0", "--",
-            ],
-            check=False,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=30,
+        process = subprocess.Popen(
+            command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
         )
-    except (OSError, subprocess.TimeoutExpired) as exc:
+    except OSError as exc:
         raise GitHistoryScanError(
-            "Impossible de lire l'historique Git (commande absente ou délai dépassé)."
+            "Impossible de lire l'historique Git (commande absente ou dépôt inaccessible)."
         ) from exc
-    if completed.returncode != 0:
-        raise GitHistoryScanError("Le chemin indiqué n'est pas un dépôt Git accessible.")
-    if len(completed.stdout.encode("utf-8", errors="replace")) > 8 * 1024 * 1024:
-        raise GitHistoryScanError("Historique trop volumineux : limite de 8 Mio dépassée.")
 
+    def collect_output() -> None:
+        nonlocal output_size
+        assert process.stdout is not None
+        while True:
+            chunk = process.stdout.read(64 * 1024)
+            if not chunk:
+                return
+            output_size += len(chunk)
+            if output_size > 8 * 1024 * 1024:
+                exceeded_limit.set()
+                process.kill()
+                return
+            chunks.append(chunk)
+
+    reader = threading.Thread(target=collect_output, daemon=True)
+    reader.start()
+    try:
+        process.wait(timeout=30)
+    except subprocess.TimeoutExpired as exc:
+        process.kill()
+        process.wait()
+        reader.join()
+        raise GitHistoryScanError(
+            "Analyse de l'historique Git interrompue après 30 secondes."
+        ) from exc
+    reader.join()
+    if exceeded_limit.is_set():
+        raise GitHistoryScanError("Historique trop volumineux : limite de 8 Mio dépassée.")
+    if process.returncode != 0:
+        raise GitHistoryScanError("Le chemin indiqué n'est pas un dépôt Git accessible.")
+    output = b"".join(chunks).decode("utf-8", errors="replace")
     current_file = ""
     new_line = 0
     existing = {
         (finding.file, finding.line, finding.rule) for finding in result.findings
     }
     initial_count = len(result.findings)
-    for line in completed.stdout.splitlines():
+    for line in output.splitlines():
         if line.startswith("+++ b/"):
             current_file = line[6:]
             continue
