@@ -81,7 +81,7 @@ def findings_from_cache(value: object) -> list[Finding] | None:
             or not isinstance(step.get("label"), str)
             or not isinstance(step.get("file"), str)
             or isinstance(step.get("line"), bool)
-            or not isinstance(step.get("line"), int)
+            or not isinstance(step.get("line"), (int, str))
             for step in item["dataflow"]
         ):
             return None
