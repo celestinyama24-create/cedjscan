@@ -60,12 +60,13 @@ class _UploadRulesMixin:
 
 
 
-def _flask_upload_size_limit_status(path: Path) -> tuple[bool, bool, int | None]:
+def _flask_upload_size_limit_status(path: Path, tree: ast.AST | None = None) -> tuple[bool, bool, int | None]:
     """Retourne si le fichier contient un upload Flask et une limite applicative."""
-    try:
-        tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"), filename=str(path))
-    except (SyntaxError, UnicodeError, OSError, RecursionError, MemoryError):
-        return False, False, None
+    if tree is None:
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"), filename=str(path))
+        except (SyntaxError, UnicodeError, OSError, RecursionError, MemoryError):
+            return False, False, None
 
     has_upload = any(
         isinstance(node, ast.Attribute)
