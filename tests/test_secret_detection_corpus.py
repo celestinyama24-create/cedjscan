@@ -129,3 +129,19 @@ def test_optional_git_history_scan_finds_removed_secret_without_printing_it(tmp_
     assert finding.file == "git-history:settings.py"
     assert token not in finding.message
     assert token not in finding.fix
+
+
+def test_git_history_scan_enforces_output_size_limit(tmp_path: Path):
+    from cedjscan.git_history import GitHistoryScanError, scan_git_history
+    from secuscan.scanner import ScanResult
+
+    subprocess.run(["git", "init", str(tmp_path)], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(tmp_path), "config", "user.email", "cedjscan-test@example.invalid"], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "config", "user.name", "CEDJSCAN Test"], check=True)
+    target = tmp_path / "large.txt"
+    target.write_text("x" * (8 * 1024 * 1024 + 1), encoding="utf-8")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "large.txt"], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "commit", "-m", "large history fixture"], check=True, capture_output=True)
+
+    with pytest.raises(GitHistoryScanError, match="8 Mio"):
+        scan_git_history(tmp_path, ScanResult())
