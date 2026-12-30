@@ -81,16 +81,56 @@ def _imports_from_tree(tree: ast.AST) -> list[str]:
     return sorted(modules)
 
 
+def _summary_to_cache(
+    summary: dict[str, list[dict[str, object]]]
+) -> dict[str, list[dict[str, object]]]:
+    cached: dict[str, list[dict[str, object]]] = {}
+    for function_name, items in summary.items():
+        converted: list[dict[str, object]] = []
+        for item in items:
+            record = dict(item)
+            for field_name in ("path_findings", "sql_findings"):
+                value = record.get(field_name)
+                if isinstance(value, list):
+                    record[field_name] = findings_to_cache(value)
+            converted.append(record)
+        cached[function_name] = converted
+    return cached
+
+
+def _summary_from_cache(value: object) -> dict[str, list[dict[str, object]]] | None:
+    if not isinstance(value, dict):
+        return None
+    restored: dict[str, list[dict[str, object]]] = {}
+    for function_name, items in value.items():
+        if not isinstance(function_name, str) or not isinstance(items, list):
+            return None
+        converted: list[dict[str, object]] = []
+        for item in items:
+            if not isinstance(item, dict):
+                return None
+            record = dict(item)
+            for field_name in ("path_findings", "sql_findings"):
+                if field_name in record:
+                    findings = findings_from_cache(record[field_name])
+                    if findings is None:
+                        return None
+                    record[field_name] = findings
+            converted.append(record)
+        restored[function_name] = converted
+    return restored
+
+
 def _summary_dependency_fingerprint(
     imports: list[str],
     external_summaries: dict[tuple[str, str], list[dict[str, object]]],
 ) -> str:
     relevant = {
-        module: {
+        module: _summary_to_cache({
             function: summaries
             for (summary_module, function), summaries in external_summaries.items()
             if summary_module == module
-        }
+        })
         for module in imports
     }
     encoded = json.dumps(relevant, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
@@ -100,7 +140,7 @@ def _summary_dependency_fingerprint(
 def _valid_summary_cache(entry: dict[str, Any] | None) -> bool:
     if entry is None:
         return False
-    summary = entry.get("summary")
+    summary = _summary_from_cache(entry.get("summary"))
     imports = entry.get("imports")
     upload_status = entry.get("upload_status")
     return (
@@ -288,7 +328,7 @@ def scan_directory(
                     state["key"],
                     state["fingerprint"],
                     {
-                        "summary": state["summary"],
+                        "summary": _summary_to_cache(state["summary"]),
                         "imports": state["imports"],
                         "upload_status": list(state["upload_status"]),
                         "findings_fingerprint": findings_fingerprint,
