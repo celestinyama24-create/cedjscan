@@ -19,7 +19,7 @@ Les pages de détail conservent la langue du rapport enregistré par défaut, ma
 | Règle | Sévérité | Faille |
 |---|---|---|
 | `SQLI-001/002` | Critique | Injection SQL (f-string, concaténation, variable dans une requête, wrappers usuels `query_db`/`execute_query`/`run_query`) |
-| `SEC-001` | Critique | Secret codé en dur (mot de passe, clé API, token) |
+| `SEC-001` | Critique | Secret codé en dur, jetons Telegram/Stripe/AWS/GitHub/JWT reconnus et valeurs à forte entropie dans un contexte sensible |
 | `SEC-002` | Critique | Identifiants intégrés dans une URL de base de données |
 | `CMD-001/002/003` | Critique / Haute | Injection de commandes (`os.system`, `subprocess` avec `shell=True`, `os.popen`, `asyncio.create_subprocess_shell`) |
 | `XSS-001/002/003/010` | Haute / Moyenne | XSS/SSTI (`mark_safe`, `render_template_string` dynamique, réponses HTML contenant des données de requête, filtre `|safe`) |
@@ -64,6 +64,12 @@ Les pages de détail conservent la langue du rapport enregistré par défaut, ma
 | `DEP-001` | Haute | Dépendance Python avec vulnérabilité connue (via pip-audit) |
 
 Le diagnostic `PARSE-001` est informatif : il signale un fichier Python, SQL, template ou configuration illisible, mal formé ou impossible à analyser (syntaxe, encodage ou limites de ressources). Il ne représente pas une vulnérabilité confirmée, mais indique qu'une partie du code n'a pas été couverte. Le scan continue sur les autres fichiers.
+
+## Détection des secrets
+
+La règle `SEC-001` combine les noms de variables sensibles déjà reconnus avec des signatures de jetons Telegram, Stripe, GitHub et JWT, ainsi qu'une mesure d'entropie de Shannon pour les longues valeurs affectées à des noms de secrets. Les valeurs détectées ne sont jamais recopiées dans le message ou le correctif du constat.
+
+Les exemples, placeholders, variables d'environnement, URL et chaînes trop courtes ou de faible entropie sont exclus. Le corpus de validation utilise des chaînes synthétiques ressemblant à des jetons ; il ne contient aucune clé réelle et ne permet pas de conclure à la précision sur des secrets de production. Les détections par signature et entropie restent des indices statiques à vérifier et à révoquer en cas d'exposition.
 
 ## Flux de données dans les constats
 
