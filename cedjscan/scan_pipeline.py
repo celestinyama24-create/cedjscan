@@ -68,6 +68,7 @@ def scan_directory(
     sql_paths = []
     dart_paths = []
     manifest_paths = []
+    secret_paths = []
     for path in paths:
         if directory_scan and path.is_symlink():
             continue
@@ -77,7 +78,7 @@ def scan_directory(
             relative_parts = path.relative_to(root).parts
             if any(part.lower() in config.exclude_dirs for part in relative_parts[:-1]):
                 continue
-        scan_secret_text_file(path, result)
+        secret_paths.append(path)
         if path.suffix.lower() == ".py":
             python_paths.append(path)
         elif path.suffix.lower() == ".sql":
@@ -146,6 +147,8 @@ def scan_directory(
         scan_dart_file(dart_path, result)
     for manifest_path in manifest_paths:
         scan_android_manifest(manifest_path, result)
+    for secret_path in secret_paths:
+        scan_secret_text_file(secret_path, result)
     if config.enabled_rules:
         result.findings = [
             finding for finding in result.findings
