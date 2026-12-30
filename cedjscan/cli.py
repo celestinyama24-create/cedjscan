@@ -24,6 +24,7 @@ from .scanner import scan_directory
 from .report import build_report
 from .severity import SEVERITY_ORDER
 from .history import default_history_dir, list_history, load_history, save_report
+from .git_history import GitHistoryScanError, scan_git_history
 
 EXIT_CLEAN = 0
 EXIT_FINDINGS = 1
@@ -131,6 +132,10 @@ def _main(argv: Optional[List[str]] = None) -> int:
         help="Auditer requirements et les lockfiles PEP 751 avec pip-audit",
     )
     parser.add_argument(
+        "--git-history", action="store_true",
+        help="Analyser aussi les lignes ajoutées dans les 500 derniers commits Git (dépôt local uniquement).",
+    )
+    parser.add_argument(
         "--fail-on", default=None, choices=SEVERITY_ORDER + ("critical", "high", "medium", "low", "none"),
         help="Sévérité minimale qui fait échouer le scan (défaut : haute/high).",
     )
@@ -159,7 +164,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
         parser.error("--port doit être compris entre 1 et 65535.")
     if args.web:
         if (args.path or args.json or args.pdf or args.sarif or args.baseline
-                or args.client or args.engagement or args.dependencies or args.history
+                or args.client or args.engagement or args.dependencies or args.git_history or args.history
                 or args.show_history or args.no_history or args.min_confidence is not None or args.fail_on is not None or args.config or args.fix or args.apply):
             parser.error("--web ne se combine pas avec les options d'analyse ou d'historique.")
         try:
@@ -201,10 +206,16 @@ def _main(argv: Optional[List[str]] = None) -> int:
     if not root.is_file() and not root.is_dir():
         parser.error(translate("cli.path_unsupported", args.language, path=root))
 
+    if args.git_history and not root.is_dir():
+        parser.error("--git-history nécessite le chemin d’un dépôt Git (répertoire).")
+
     try:
         config = load_scan_config(root, args.config)
         result = scan_directory(root, config=config)
-    except (ConfigError, SuppressionError) as exc:
+        if args.git_history:
+            history_count = scan_git_history(root, result)
+            print(f"Historique Git : {history_count} constat(s) supplémentaire(s).", file=sys.stderr)
+    except (ConfigError, SuppressionError, GitHistoryScanError) as exc:
         print(str(exc), file=sys.stderr)
         return EXIT_ERROR
 
