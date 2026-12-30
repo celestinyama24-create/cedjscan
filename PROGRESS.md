@@ -61,11 +61,18 @@ Dernière mise à jour : 2026-12-28
 - CedjVendo : scan réel par CEDJSCAN du snapshot privé épinglé `gestion-stock@20fd4514831deafd90c86964ef3fb79832eb9976` ; run GitHub Actions `52391730112` réussi. 23 migrations, 10 tables publiques (la feuille de route indiquait 8), les 10 avec RLS ; zéro constat DB-001 à DB-005. La branche de validation temporaire a été réinitialisée ; aucun fichier de `main` CedjVendo n'a été modifié.
 - CI Phase 3.1 : 822 tests réussis sur Python 3.10 à 3.14 ; couverture 95,17 % sur Python 3.12 ; ruff/mypy réussis ; auto-analyse à zéro constat ; scans propres, banc caché/référence et benchmark d'accès réussis.
 
-**Phase 2 et Phase 3.1 terminées. Phase suivante : 3.2 — configurations Android / Flutter.**
+### Phase 3.2 — Android / Flutter (terminée)
+- Le scan de projet prend en charge les manifestes nommés `AndroidManifest.xml` et les fichiers Dart `.dart`.
+- Cinq règles expérimentales plafonnées à confiance `low` : ANDROID-001 sauvegarde activée ou valeur par défaut ; ANDROID-002 composants exportés sans permission ; ANDROID-003 trafic HTTP autorisé dans le manifeste ou URL HTTP codée en dur en Dart ; ANDROID-004 deep link à schéma personnalisé sans hôte restrictif ; ANDROID-005 secret enregistré dans SharedPreferences.
+- Le parseur XML n'exécute rien et convertit un manifeste mal formé/inaccessible en PARSE-001. Le lexer Dart ignore les commentaires tout en conservant les URL HTTP dans les chaînes et leurs positions de ligne.
+- Corpus : six cas vulnérables et six cas sûrs. Tests supplémentaires pour composants exportés, permissions de fournisseur, activité launcher, commentaires multilignes, chaînes triple/échappées, stockage sécurisé, HTTP local, fichier illisible et plafond de confiance.
+- Limites documentées : valeurs Android résolues depuis les ressources, validation dynamique des routes de deep link, alias indirects de SharedPreferences et analyse interprocédurale Dart ne sont pas couverts. Les règles restent expérimentales.
+- CI Phase 3.2 : 833 tests réussis sur Python 3.10 à 3.14 ; couverture 95,32 % sur Python 3.12 ; module Android/Flutter à 100 % ; ruff/mypy, auto-analyse, corpus, scans propres, banc caché/référence et benchmark d'accès réussis.
+
+**Phases 2, 3.1 et 3.2 terminées. Phase suivante : 3.3 — secrets avec entropie et historique Git.**
 
 ## Reste à faire
 
-- Phase 3.2 : règles Android/Flutter et six cas vulnérables/six sûrs.
 - Phase 3.3 : détection des secrets avec entropie, exclusions et corpus 40/40 ; examiner l'option d'historique Git.
 - Phase 3.4 : audit intégré des dépendances avec cache hors ligne.
 - Phase 4 : cache par empreinte ; parallélisme déterministe ; `--changed-since` ; banc CI 100 000 lignes sous 30 s et seuil de régression de 20 %.
@@ -82,6 +89,5 @@ Dernière mise à jour : 2026-12-28
 
 ## SUITE
 
-1. Phase 3.2 : analyser les configurations Android/Flutter et ajouter six cas vulnérables et six sûrs.
-2. Phase 3.3 : améliorer la détection des secrets avec entropie, exclusions et corpus 40/40 ; examiner l'option d'historique Git.
-3. Phase 3.4 : audit intégré des dépendances avec cache hors ligne.
+1. Phase 3.3 : améliorer la détection des secrets avec entropie, exclusions et corpus 40/40 ; examiner l'option d'historique Git.
+2. Phase 3.4 : audit intégré des dépendances avec cache hors ligne.

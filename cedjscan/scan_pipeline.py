@@ -15,6 +15,7 @@ from .template_rules import scan_template_file
 from .upload_rules import _flask_upload_size_limit_status
 from .suppression import apply_suppressions
 from .sql_security import scan_sql_files
+from .android_flutter_rules import scan_android_manifest, scan_dart_file
 
 
 def scan_python_file(
@@ -64,6 +65,8 @@ def scan_directory(
     paths = [root] if root.is_file() else sorted(root.rglob("*"))
     python_paths = []
     sql_paths = []
+    dart_paths = []
+    manifest_paths = []
     for path in paths:
         if directory_scan and path.is_symlink():
             continue
@@ -77,6 +80,10 @@ def scan_directory(
             python_paths.append(path)
         elif path.suffix.lower() == ".sql":
             sql_paths.append(path)
+        elif path.suffix.lower() == ".dart":
+            dart_paths.append(path)
+        elif path.name == "AndroidManifest.xml":
+            manifest_paths.append(path)
         elif path.suffix.lower() in {".html", ".htm", ".jinja", ".jinja2", ".j2"}:
             scan_template_file(path, result)
         elif (
@@ -133,6 +140,10 @@ def scan_directory(
         )
     if sql_paths:
         scan_sql_files(sql_paths, result)
+    for dart_path in dart_paths:
+        scan_dart_file(dart_path, result)
+    for manifest_path in manifest_paths:
+        scan_android_manifest(manifest_path, result)
     if config.enabled_rules:
         result.findings = [
             finding for finding in result.findings

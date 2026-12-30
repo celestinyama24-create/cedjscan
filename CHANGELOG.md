@@ -1,4 +1,7 @@
 ## [Unreleased]
+- Phase 3.2 : analyse de `AndroidManifest.xml` et des fichiers Dart Flutter ; nouvelles règles expérimentales ANDROID-001 à ANDROID-005 pour les sauvegardes, composants exportés, trafic HTTP, deep links à schéma personnalisé et secrets dans SharedPreferences.
+- Les cinq règles Android restent plafonnées à confiance `low`. Les commentaires Dart sont ignorés sans supprimer les URL HTTP présentes dans les chaînes ; les manifestes XML mal formés deviennent PARSE-001.
+- Corpus Android/Flutter : six cas vulnérables et six cas sûrs ; tests supplémentaires de confiance, stockage sécurisé, commentaires et XML mal formé.
 - Phase 3.1 : analyse des migrations PostgreSQL/Supabase multi-fichiers ; règles expérimentales DB-001 à DB-005 pour tables publiques sans RLS exposées, politiques RLS ouvertes, SECURITY DEFINER sans search_path, grants d'écriture anon/public et fonctions SECURITY DEFINER explicitement exposées.
 - Les règles DB restent plafonnées à confiance `low` ; les chaînes SQL et corps dollar-quoted ne sont pas interprétés comme des instructions. Les tables privées et grants authenticated/service_role ne sont pas signalés.
 - Corpus SQL : 8 cas vulnérables et 8 sûrs ; tests des états RLS entre migrations, grants explicites/par défaut, signatures de fonctions, commentaires, chaînes, politiques restrictives et performance sur 83 fichiers.
