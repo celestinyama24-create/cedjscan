@@ -1,6 +1,7 @@
 ## [Unreleased]
 - Phase 3.3 en cours : détection textuelle des jetons Telegram, Stripe, GitHub et JWT, et des valeurs à forte entropie dans un contexte sensible ; les valeurs secrètes ne sont jamais reproduites dans les constats.
 - Corpus SEC-001 : 40 chaînes synthétiques positives et 40 négatives, incluant placeholders, URL, valeurs courtes et exemples ; aucune clé de production n'est utilisée.
+- Option `--git-history` : analyse locale et bornée des ajouts dans les 500 derniers commits, avec limite de 30 secondes et 8 Mio ; les valeurs détectées ne sont jamais affichées.
 - Phase 3.2 : analyse de `AndroidManifest.xml` et des fichiers Dart Flutter ; nouvelles règles expérimentales ANDROID-001 à ANDROID-005 pour les sauvegardes, composants exportés, trafic HTTP, deep links à schéma personnalisé et secrets dans SharedPreferences.
 - Les cinq règles Android restent plafonnées à confiance `low`. Les commentaires Dart sont ignorés sans supprimer les URL HTTP présentes dans les chaînes ; les manifestes XML mal formés deviennent PARSE-001.
 - Corpus Android/Flutter : six cas vulnérables et six cas sûrs ; tests supplémentaires de confiance, stockage sécurisé, commentaires et XML mal formé.
