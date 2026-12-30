@@ -21,7 +21,7 @@ ASSIGNMENT = re.compile(
 )
 PLACEHOLDER = re.compile(
     r"(?i)^(?:your[_ -].*|change[_ -]?me|changeme|replace[_ -].*|placeholder|example|"
-    r"dummy|fake|sample|test(?:[_ -].*)?|<.*>|\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_]*)$"
+    r"dummy(?:[_ -].*)?|fake(?:[_ -].*)?|sample(?:[_ -].*)?|example(?:[_ -].*)?|test(?:[_ -].*)?|<.*>|\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_]*)$"
 )
 SUPPORTED_SUFFIXES = {
     ".py", ".dart", ".sql", ".json", ".yaml", ".yml", ".toml", ".ini",
