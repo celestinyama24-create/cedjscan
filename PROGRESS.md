@@ -119,8 +119,13 @@ Dernière mise à jour : 2026-12-31
 - Tests de contrat du YAML, des quatre sources framework, des puits et arguments HTTP, des fabriques de clients, des assainisseurs, des puits de réponse HTML et de l'ajout d'une règle par simple modification YAML ; les corpus de détection existants restent inchangés.
 - CI finale : 999 tests réussis sur Python 3.12 ; 998 réussis et 1 test chronométré ignoré sur Python 3.10, 3.11, 3.13 et 3.14. Couverture 95,51 % à 95,55 % ; ruff/mypy, auto-analyse, corpus caché, références, scan propre, contrôle d'accès et banc de performance réussis.
 
+### Phase 5.2 — fuzzing déterministe (terminée)
+- Générateur reproductible avec seed fixe `20261231` : 10 000 fragments Python valides et pathologiques, répartis sur 100 modules, plus un fichier syntaxiquement invalide. Variantes : expressions imbriquées, appels, compréhensions, f-strings, Unicode, caractères de contrôle et chaînes longues.
+- Chaque fichier est analysé séparément avec `scan_python_file` et chronométré ; le test échoue si un seul dépasse 5 secondes. Un sous-processus protège aussi l'ensemble du corpus avec un timeout global de 30 secondes.
+- Résultat : les 10 000 entrées sont traitées sans exception non gérée ; le fichier volontairement invalide produit exactement un `PARSE-001` et n'interrompt pas les autres analyses.
+- CI finale : 1 000 tests réussis sur Python 3.12 ; 999 réussis et 1 test chronométré ignoré sur Python 3.10, 3.11, 3.13 et 3.14. Couverture 95,53 % à 95,56 % ; ruff/mypy, auto-analyse, corpus caché, références, scan propre, contrôle d'accès et banc de performance réussis.
+
 ### Phases restantes
-- Phase 5.2 : fuzzing de 10 000 entrées aléatoires/pathologiques, sans plantage ni blocage supérieur à 5 secondes.
 - Phase 5.3 : ruff/mypy, complexité maximale 15 et fonctions de moins de 100 lignes.
 - Phase 5.4 : SECURITY.md, CONTRIBUTING.md, CHANGELOG.md et limites/documentation des règles.
 - Phase 6.1–6.4 : GitHub Action et hook pre-commit, commentaires différentiels de PR, publication PyPI avec publication de confiance, rapport client PDF de trois pages maximum.
@@ -135,7 +140,6 @@ Dernière mise à jour : 2026-12-31
 
 ## SUITE
 
-1. Phase 5.2 : ajouter le fuzzing de 10 000 entrées pathologiques avec limites de temps.
-2. Phase 5.3 : vérifier ruff, mypy, complexité ≤ 15 et fonctions ≤ 100 lignes.
-3. Phase 5.4 : compléter SECURITY.md, CONTRIBUTING.md, CHANGELOG.md et la documentation des limites/règles.
-4. Phase 6.1–6.4 : Action GitHub/pre-commit, commentaires de PR différentiels, publication PyPI de confiance et rapport PDF client.
+1. Phase 5.3 : vérifier ruff, mypy, complexité ≤ 15 et fonctions ≤ 100 lignes.
+2. Phase 5.4 : compléter SECURITY.md, CONTRIBUTING.md, CHANGELOG.md et la documentation des limites/règles.
+3. Phase 6.1–6.4 : Action GitHub/pre-commit, commentaires de PR différentiels, publication PyPI de confiance et rapport PDF client.

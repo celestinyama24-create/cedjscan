@@ -535,3 +535,10 @@ Les sources de requêtes, les puits et les assainisseurs des trois familles SQLi
 Le moteur charge ce fichier avec `yaml.safe_load`, valide sa version et son schéma avant toute utilisation, puis conserve le catalogue en mémoire. Le fichier YAML est inclus dans les distributions wheel et sdist. Cette séparation permet d'ajouter ou de corriger un nom de source, de puits ou d'assainisseur dans les données sans modifier le moteur AST ; les décisions d'analyse et le suivi du flux restent exécutés par le code Python.
 
 Les tests vérifient les quatre familles de sources framework, les positions des arguments HTTP, les assainisseurs, l'ajout de nouveaux puits/sinks par YAML et la conservation des constats existants.
+
+
+## Fuzzing de robustesse (phase 5.2)
+
+La suite CI exécute un corpus déterministe de **10 000 fragments Python** générés avec la seed `20261231`. Il couvre les expressions et appels imbriqués, compréhensions, f-strings, Unicode, caractères de contrôle, chaînes longues et autres formes pathologiques. Les fragments sont répartis sur 100 modules ; un fichier syntaxiquement invalide est ajouté pour vérifier que `PARSE-001` n'interrompt pas l'analyse des autres fichiers.
+
+Chaque fichier est analysé séparément et chronométré : la porte échoue si un seul scan dépasse **5 secondes**. Le sous-processus du corpus complet est également limité à 30 secondes. Ce test ne désactive ni ne réduit les seuils de qualité ou de couverture.
