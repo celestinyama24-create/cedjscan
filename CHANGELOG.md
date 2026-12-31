@@ -1,4 +1,6 @@
 ## [Unreleased]
+- Phase 4.4 en cours : banc CI de 100 000 lignes / 100 fichiers avec quatre processus, sans cache ; limite absolue de 30 s et alerte de régression à +20 % de la référence mesurée.
+- Calibration CI Ubuntu 22.04 / Python 3.12 : 2,403 s pour 100 000 lignes ; seuil de régression calculé à 2,884 s. Exécution de contrôle suivante : 1,688 s, porte réussie.
 - Phase 4.2 validée : analyse parallèle déterministe jusqu'à quatre processus, résultats identiques au mode séquentiel et gain mesuré ≥2× ; CI complète : 943 tests sur Python 3.10–3.14, couverture 95,07 %, ruff/mypy et contrôles de sécurité réussis.
 - Phase 4.3 en cours : ajout de `--changed-since <git-ref>`, calcul des fichiers modifiés et des dépendants Python transitifs ; les modules de contexte restent disponibles pour préserver l'analyse inter-fichiers.
 - Optimisation de la préparation AST sans supprimer les résumés inter-fichiers : les modules importés localement conservent leurs résumés pour la propagation taint et l'invalidation correcte du cache.
