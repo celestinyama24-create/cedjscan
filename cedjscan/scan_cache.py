@@ -55,36 +55,47 @@ def findings_to_cache(findings: list[Finding]) -> list[dict[str, Any]]:
     ]
 
 
+def _valid_cached_dataflow(value: object) -> bool:
+    if not isinstance(value, list):
+        return False
+    return not any(
+        not isinstance(step, dict)
+        or not isinstance(step.get("kind"), str)
+        or not isinstance(step.get("label"), str)
+        or not isinstance(step.get("file"), str)
+        or isinstance(step.get("line"), bool)
+        or not isinstance(step.get("line"), (int, str))
+        for step in value
+    )
+
+
+def _valid_cached_finding(item: object, required: set[str]) -> bool:
+    if not isinstance(item, dict) or not required.issubset(item):
+        return False
+    return (
+        isinstance(item["file"], str)
+        and not isinstance(item["line"], bool)
+        and isinstance(item["line"], int)
+        and isinstance(item["rule"], str)
+        and isinstance(item["severity"], str)
+        and isinstance(item["message"], str)
+        and isinstance(item["fix"], str)
+        and _valid_cached_dataflow(item["dataflow"])
+        and item["confidence"] in {"low", "medium", "high"}
+    )
+
+
 def findings_from_cache(value: object) -> list[Finding] | None:
     if not isinstance(value, list):
         return None
     findings: list[Finding] = []
-    required = {"file", "line", "rule", "severity", "message", "fix", "dataflow", "confidence"}
+    required = {
+        "file", "line", "rule", "severity", "message", "fix", "dataflow", "confidence"
+    }
     for item in value:
-        if not isinstance(item, dict) or not required.issubset(item):
+        if not _valid_cached_finding(item, required):
             return None
-        if (
-            not isinstance(item["file"], str)
-            or isinstance(item["line"], bool)
-            or not isinstance(item["line"], int)
-            or not isinstance(item["rule"], str)
-            or not isinstance(item["severity"], str)
-            or not isinstance(item["message"], str)
-            or not isinstance(item["fix"], str)
-            or not isinstance(item["dataflow"], list)
-            or item["confidence"] not in {"low", "medium", "high"}
-        ):
-            return None
-        if any(
-            not isinstance(step, dict)
-            or not isinstance(step.get("kind"), str)
-            or not isinstance(step.get("label"), str)
-            or not isinstance(step.get("file"), str)
-            or isinstance(step.get("line"), bool)
-            or not isinstance(step.get("line"), (int, str))
-            for step in item["dataflow"]
-        ):
-            return None
+        assert isinstance(item, dict)
         findings.append(
             Finding(
                 file=item["file"],
