@@ -29,13 +29,11 @@ from .import_analysis import _ImportAnalysisMixin
 from .control_flow_analysis import _ControlFlowAnalysisMixin
 from .assignment_analysis import _AssignmentAnalysisMixin
 from .scan_pipeline import scan_directory as _scan_directory, scan_python_file as _scan_python_file
-from .rule_registry import get_rule_registry
 from pathlib import Path
 
 
 class _Visitor(_VisitorSupportMixin, _SettingsRulesMixin, _UploadRulesMixin, _ImportAnalysisMixin, _AssignmentAnalysisMixin, _FunctionAnalysisMixin, _ControlFlowAnalysisMixin, _PathAnalysisMixin, _ClassAnalysisMixin, _TaintAnalysisMixin, _CallRulesMixin, ast.NodeVisitor):
     def __init__(self, filename: str, result: ScanResult, external_function_taint_summaries: dict[tuple[str, str], list[dict[str, object]]] | None = None) -> None:
-        self._REQUEST_FIELDS = get_rule_registry().request_fields
         self.external_function_taint_summaries = external_function_taint_summaries or {}
         self.filename = filename
         self.result = result
