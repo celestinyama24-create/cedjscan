@@ -120,6 +120,5 @@ Dernière mise à jour : 2026-12-31
 
 ## SUITE
 
-1. Phase 4.2 : analyse parallèle par fichier, ordre déterministe ; gain d'au moins 2× sur quatre cœurs avec sortie identique au mode séquentiel.
-2. Phase 4.3 : `--changed-since <git-ref>` ; analyser les fichiers modifiés et leurs dépendants.
-3. Phase 4.4 : banc CI de 100 000 lignes sous 30 secondes ; alerte de régression à +20 %.
+1. Terminer et valider la phase 4.3 : `--changed-since <git-ref>`, dépendants transitifs, cas Git supprimés/renommés/non suivis, cache et CI complète.
+2. Phase 4.4 : banc CI de 100 000 lignes sous 30 secondes ; régression maximale +20 %.
