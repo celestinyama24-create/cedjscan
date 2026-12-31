@@ -170,7 +170,7 @@ def test_new_framework_html_response_sink_can_be_added_in_yaml(tmp_path, monkeyp
         "import custom_web\n"
         "from flask import request\n"
         "def view():\n"
-        "    return custom_web.HTMLResponse(request.args.get('q'))\n",
+        "    return custom_web.HTMLResponse(content=request.args.get('q'))\n",
         encoding="utf-8",
     )
     result = scan_directory(tmp_path, use_cache=False, workers=1)
