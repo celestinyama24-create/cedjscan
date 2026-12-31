@@ -70,6 +70,129 @@ def _imports(path: Path, root: Path, modules: dict[str, Path]) -> set[Path]:
     return found
 
 
+_SUPPORTED_SUFFIXES = {
+    ".py", ".sql", ".dart", ".html", ".htm", ".jinja",
+    ".jinja2", ".j2", ".yaml", ".yml", ".json",
+}
+
+
+def _supported_source(path: Path) -> bool:
+    return (
+        path.suffix.lower() in _SUPPORTED_SUFFIXES
+        or path.name == "AndroidManifest.xml"
+        or path.name.startswith(".env")
+    )
+
+
+def _resolve_inside_root(root: Path, candidate: Path) -> Path | None:
+    try:
+        candidate.relative_to(root)
+    except ValueError:
+        return None
+    if candidate.is_symlink() or not candidate.is_file():
+        return None
+    resolved = candidate.resolve()
+    try:
+        resolved.relative_to(root)
+    except ValueError:
+        return None
+    return resolved
+
+
+def _track_rename(
+    root: Path,
+    fields: list[str],
+    renamed_aliases: dict[str, Path],
+) -> None:
+    if len(fields) < 3:
+        return
+    old_path, new_path = root / fields[1], root / fields[2]
+    if old_path.suffix.lower() != ".py" or new_path.suffix.lower() != ".py":
+        return
+    resolved = _resolve_inside_root(root, new_path)
+    if resolved is not None:
+        renamed_aliases[_module_name(old_path, root)] = resolved
+
+
+def _add_changed_path(
+    root: Path,
+    candidate: Path,
+    status_code: str,
+    changed: set[Path],
+) -> None:
+    if status_code.startswith("D"):
+        return
+    resolved = _resolve_inside_root(root, candidate)
+    if resolved is not None and _supported_source(resolved):
+        changed.add(resolved)
+
+
+def _collect_changed_paths(
+    root: Path, status: str
+) -> tuple[set[Path], set[Path], dict[str, Path]]:
+    changed: set[Path] = set()
+    deleted_python: set[Path] = set()
+    renamed_aliases: dict[str, Path] = {}
+    for line in status.splitlines():
+        fields = line.split("\t")
+        if len(fields) < 2:
+            continue
+        status_code = fields[0]
+        if status_code.startswith("R") and len(fields) >= 3:
+            _track_rename(root, fields, renamed_aliases)
+        else:
+            candidate = root / fields[-1]
+            if status_code.startswith("D") and candidate.suffix.lower() == ".py":
+                deleted_python.add(candidate)
+                continue
+        _add_changed_path(root, root / fields[-1], status_code, changed)
+    return changed, deleted_python, renamed_aliases
+
+
+def _collect_untracked_paths(root: Path) -> set[Path]:
+    changed: set[Path] = set()
+    for relative in _git(root, "ls-files", "--others", "--exclude-standard").splitlines():
+        candidate = _resolve_inside_root(root, root / relative)
+        if candidate is not None and _supported_source(candidate):
+            changed.add(candidate)
+    return changed
+
+
+def _reverse_import_graph(
+    root: Path,
+    python_files: list[Path],
+    renamed_aliases: dict[str, Path],
+    deleted_python: set[Path],
+) -> dict[Path, set[Path]]:
+    modules = {_module_name(path, root): path for path in python_files}
+    modules.update(renamed_aliases)
+    modules.update({_module_name(path, root): path for path in deleted_python})
+    reverse: dict[Path, set[Path]] = defaultdict(set)
+    for importer in python_files:
+        for dependency in _imports(importer, root, modules):
+            reverse[dependency].add(importer)
+    return reverse
+
+
+def _dependent_closure(
+    changed: set[Path],
+    deleted_python: set[Path],
+    reverse: dict[Path, set[Path]],
+) -> set[Path]:
+    selected = set(changed)
+    queue = deque(
+        [path for path in changed if path.suffix.lower() == ".py"]
+        + sorted(deleted_python)
+    )
+    while queue:
+        dependency = queue.popleft()
+        for dependent in sorted(reverse.get(dependency, set())):
+            if dependent not in selected:
+                selected.add(dependent)
+                queue.append(dependent)
+    return selected
+
+
 def changed_files_and_dependents(root: Path, git_ref: str) -> set[Path]:
     """Return changed, existing source files plus every transitive Python dependent."""
     root = Path(root).resolve()
@@ -81,86 +204,12 @@ def changed_files_and_dependents(root: Path, git_ref: str) -> set[Path]:
         _git(root, "rev-parse", "--verify", "--quiet", f"{git_ref}^{{commit}}")
     except IncrementalScanError as exc:
         raise IncrementalScanError(f"Référence Git invalide : {git_ref}") from exc
+
     status = _git(root, "diff", "--name-status", "--find-renames", git_ref, "--")
-    changed: set[Path] = set()
-    deleted_python_paths: set[Path] = set()
-    renamed_module_aliases: dict[str, Path] = {}
-    for line in status.splitlines():
-        fields = line.split("\t")
-        if len(fields) < 2:
-            continue
-        status_code = fields[0]
-        if status_code.startswith("R") and len(fields) >= 3:
-            old_path = root / fields[1]
-            candidate = root / fields[2]
-            if (
-                old_path.suffix.lower() == ".py"
-                and candidate.suffix.lower() == ".py"
-                and candidate.is_file()
-                and not candidate.is_symlink()
-            ):
-                resolved_candidate = candidate.resolve()
-                try:
-                    resolved_candidate.relative_to(root)
-                except ValueError:
-                    pass
-                else:
-                    renamed_module_aliases[_module_name(old_path, root)] = resolved_candidate
-        else:
-            candidate = root / fields[-1]
-            if status_code.startswith("D") and candidate.suffix.lower() == ".py":
-                deleted_python_paths.add(candidate)
-                continue
-        try:
-            candidate.relative_to(root)
-        except ValueError:
-            continue
-        if status_code.startswith("D") or candidate.is_symlink() or not candidate.is_file():
-            continue
-        resolved = candidate.resolve()
-        try:
-            resolved.relative_to(root)
-        except ValueError:
-            continue
-        if resolved.suffix.lower() in {".py", ".sql", ".dart", ".html", ".htm", ".jinja", ".jinja2", ".j2", ".yaml", ".yml", ".json"} or resolved.name == "AndroidManifest.xml" or resolved.name.startswith(".env"):
-            changed.add(resolved)
-
-    # New untracked files are changes too; ignored files remain excluded by Git.
-    for relative in _git(root, "ls-files", "--others", "--exclude-standard").splitlines():
-        candidate = root / relative
-        try:
-            candidate.relative_to(root)
-        except ValueError:
-            continue
-        if candidate.is_symlink() or not candidate.is_file():
-            continue
-        resolved = candidate.resolve()
-        try:
-            resolved.relative_to(root)
-        except ValueError:
-            continue
-        if resolved.suffix.lower() in {".py", ".sql", ".dart", ".html", ".htm", ".jinja", ".jinja2", ".j2", ".yaml", ".yml", ".json"} or resolved.name == "AndroidManifest.xml" or resolved.name.startswith(".env"):
-            changed.add(resolved)
-
-    python_files = sorted(root.rglob("*.py"))
-    python_files = [path.resolve() for path in python_files if not path.is_symlink()]
-    modules = {_module_name(path, root): path for path in python_files}
-    modules.update(renamed_module_aliases)
-    modules.update({_module_name(path, root): path for path in deleted_python_paths})
-    reverse: dict[Path, set[Path]] = defaultdict(set)
-    for importer in python_files:
-        for dependency in _imports(importer, root, modules):
-            reverse[dependency].add(importer)
-
-    selected = set(changed)
-    queue = deque(
-        [path for path in changed if path.suffix.lower() == ".py"]
-        + sorted(deleted_python_paths)
+    changed, deleted_python, renamed_aliases = _collect_changed_paths(root, status)
+    changed.update(_collect_untracked_paths(root))
+    python_files = sorted(
+        path.resolve() for path in root.rglob("*.py") if not path.is_symlink()
     )
-    while queue:
-        dependency = queue.popleft()
-        for dependent in sorted(reverse.get(dependency, set())):
-            if dependent not in selected:
-                selected.add(dependent)
-                queue.append(dependent)
-    return selected
+    reverse = _reverse_import_graph(root, python_files, renamed_aliases, deleted_python)
+    return _dependent_closure(changed, deleted_python, reverse)

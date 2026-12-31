@@ -291,40 +291,18 @@ def _cached_file_result(
     return ScanResult(findings=findings)
 
 
-def scan_directory(
-    root: Path,
-    visitor_cls: type[Any],
-    config: ScanConfig | None = None,
-    *,
-    cache_dir: Path | None = None,
-    use_cache: bool = True,
-    workers: int | None = None,
-    included_paths: set[Path] | None = None,
-) -> ScanResult:
-    """Analyse un fichier ou répertoire ; parallélisme déterministe sur les fichiers indépendants."""
-    result = ScanResult()
-    config = config or ScanConfig()
-    root = Path(root)
-    if workers is not None and not 1 <= workers <= 4:
-        raise ValueError("workers doit être compris entre 1 et 4.")
-    if root.is_symlink() or not root.exists():
-        return result
-
-    directory_scan = root.is_dir()
-    selected_paths = {Path(path).resolve() for path in included_paths} if included_paths is not None else None
-    cache = ScanCache(root, cache_dir) if use_cache else None
+def _collect_scan_paths(
+    root: Path, directory_scan: bool, config: ScanConfig,
+    selected_paths: set[Path] | None, cache: ScanCache | None,
+) -> tuple[list[Path], list[Path], list[Path]]:
     paths = [root] if root.is_file() else sorted(root.rglob("*"))
     python_paths: list[Path] = []
     sql_paths: list[Path] = []
     independent_paths: list[Path] = []
-    python_states: dict[Path, dict[str, Any]] = {}
-
     for path in paths:
         if directory_scan and path.is_symlink():
             continue
-        if not path.is_file():
-            continue
-        if cache is not None and cache.contains_path(path):
+        if not path.is_file() or (cache is not None and cache.contains_path(path)):
             continue
         if directory_scan:
             relative_parts = path.relative_to(root).parts
@@ -337,118 +315,164 @@ def scan_directory(
             sql_paths.append(path)
         elif selected_paths is None or path.resolve() in selected_paths:
             independent_paths.append(path)
+    return python_paths, sql_paths, independent_paths
 
-    effective_workers = workers if workers is not None else min(4, os.cpu_count() or 1)
+
+def _effective_worker_count(workers: int | None, visitor_cls: type[Any]) -> int:
+    effective = workers if workers is not None else min(4, os.cpu_count() or 1)
     if workers is None and not visitor_cls.__module__.startswith("cedjscan."):
-        effective_workers = 1
+        return 1
+    return effective
 
-    # Reuse cached dependency metadata before parsing Python files. A warm
-    # scan must not rebuild identical ASTs merely to rediscover unchanged imports.
-    discovered_imports: dict[Path, list[str]] = {}
-    discovered_upload_status: dict[Path, tuple[bool, bool, int | None]] = {}
-    discovery_paths: list[Path] = []
-    for python_path in python_paths:
-        if cache is not None:
-            cache_key = cache.key_for(python_path, root)
-            current_fingerprint = file_fingerprint(python_path)
-            cached_entry = cache.load(cache_key, current_fingerprint) if current_fingerprint else None
-            if cached_entry is not None and _valid_summary_cache(cached_entry):
-                cached_imports = cached_entry.get("imports", [])
-                cached_upload = cached_entry.get("upload_status", [False, False, None])
-                discovered_imports[python_path] = list(cached_imports)
-                discovered_upload_status[python_path] = (
-                    cached_upload[0], cached_upload[1], cached_upload[2]
-                )
-                continue
-        discovery_paths.append(python_path)
 
-    if effective_workers > 1 and len(discovery_paths) >= 4:
-        with ProcessPoolExecutor(max_workers=effective_workers) as discovery_pool:
-            discovered = list(discovery_pool.map(
+def _load_cached_python_metadata(
+    path: Path, root: Path, cache: ScanCache | None,
+    imports_by_path: dict[Path, list[str]],
+    uploads_by_path: dict[Path, tuple[bool, bool, int | None]],
+) -> bool:
+    if cache is None:
+        return False
+    key = cache.key_for(path, root)
+    fingerprint = file_fingerprint(path)
+    entry = cache.load(key, fingerprint) if fingerprint else None
+    if entry is None or not _valid_summary_cache(entry):
+        return False
+    imports_by_path[path] = list(entry.get("imports", []))
+    upload = entry.get("upload_status", [False, False, None])
+    uploads_by_path[path] = (upload[0], upload[1], upload[2])
+    return True
+
+
+def _discover_python_paths(
+    paths: list[Path], effective_workers: int
+) -> list[tuple[Path, list[str], tuple[bool, bool, int | None]]]:
+    if effective_workers > 1 and len(paths) >= 4:
+        with ProcessPoolExecutor(max_workers=effective_workers) as pool:
+            return list(pool.map(
                 _discover_python_file,
-                discovery_paths,
-                chunksize=max(1, len(discovery_paths) // (effective_workers * 4)),
+                paths,
+                chunksize=max(1, len(paths) // (effective_workers * 4)),
             ))
-    else:
-        discovered = [_discover_python_file(path) for path in discovery_paths]
-    discovered_imports.update({path: imports for path, imports, _ in discovered})
-    discovered_upload_status.update({path: status for path, _, status in discovered})
+    return [_discover_python_file(path) for path in paths]
 
-    # A summary visitor is needed only for modules that import local helpers,
-    # and for local modules imported by another file. Avoid retaining every
-    # large AST in the parent process; only parse again where summaries matter.
-    local_module_names = {
-        _module_name(path, root, directory_scan) for path in python_paths
-    }
-    imported_local_modules: set[str] = set()
-    for candidate, imports in discovered_imports.items():
+
+def _discover_python_metadata(
+    python_paths: list[Path], root: Path, cache: ScanCache | None,
+    effective_workers: int,
+) -> tuple[dict[Path, list[str]], dict[Path, tuple[bool, bool, int | None]]]:
+    imports_by_path: dict[Path, list[str]] = {}
+    uploads_by_path: dict[Path, tuple[bool, bool, int | None]] = {}
+    discovery_paths = [
+        path for path in python_paths
+        if not _load_cached_python_metadata(
+            path, root, cache, imports_by_path, uploads_by_path
+        )
+    ]
+    discovered = _discover_python_paths(discovery_paths, effective_workers)
+    imports_by_path.update({path: imports for path, imports, _ in discovered})
+    uploads_by_path.update({path: status for path, _, status in discovered})
+    return imports_by_path, uploads_by_path
+
+
+def _imported_local_modules(
+    local_module_names: set[str], discovered_imports: dict[Path, list[str]]
+) -> set[str]:
+    imported_local: set[str] = set()
+    for imports in discovered_imports.values():
         for imported in imports:
-            imported_local_modules.update(
+            imported_local.update(
                 local for local in local_module_names
                 if imported == local or imported.startswith(f"{local}.")
             )
-    external_summaries: dict[tuple[str, str], list[dict[str, object]]] = {}
-    for python_path in python_paths:
-        key = cache.key_for(python_path, root) if cache is not None else ""
-        try:
-            raw_source = python_path.read_bytes()
-            source = raw_source.decode("utf-8-sig", errors="replace")
-            fingerprint = hashlib.sha256(raw_source).hexdigest()
-        except OSError:
-            source = None
-            fingerprint = None
-        entry = cache.load(key, fingerprint) if cache is not None and fingerprint else None
-        tree: ast.Module | None = None
-        imports = discovered_imports.get(python_path, [])
-        upload_status = discovered_upload_status.get(
-            python_path, (False, False, None)
+    return imported_local
+
+
+def _build_function_summary(
+    path: Path, source: str, visitor_cls: type[Any]
+) -> tuple[dict[str, list[dict[str, object]]], ast.Module | None]:
+    try:
+        tree = ast.parse(source, filename=str(path))
+    except (SyntaxError, UnicodeError, RecursionError, MemoryError):
+        return {}, None
+    visitor = visitor_cls(str(path), ScanResult())
+    try:
+        visitor.visit(tree)
+    except (RecursionError, MemoryError):
+        return {}, tree
+    return visitor.function_taint_summaries, tree
+
+
+def _load_python_state(
+    path: Path, root: Path, directory_scan: bool, visitor_cls: type[Any],
+    cache: ScanCache | None, imports: list[str],
+    upload_status: tuple[bool, bool, int | None],
+    local_module_names: set[str], imported_local_modules: set[str],
+) -> tuple[dict[str, Any], dict[str, list[dict[str, object]]]]:
+    key = cache.key_for(path, root) if cache is not None else ""
+    try:
+        raw_source = path.read_bytes()
+        source = raw_source.decode("utf-8-sig", errors="replace")
+        fingerprint = hashlib.sha256(raw_source).hexdigest()
+    except OSError:
+        source, fingerprint = None, None
+    entry = cache.load(key, fingerprint) if cache is not None and fingerprint else None
+    tree: ast.Module | None = None
+    summary: dict[str, list[dict[str, object]]] = {}
+    if entry is not None and _valid_summary_cache(entry):
+        summary = _summary_from_cache(entry["summary"]) or {}
+        cached_imports = entry.get("imports")
+        if isinstance(cached_imports, list):
+            imports = cached_imports
+    else:
+        module_name = _module_name(path, root, directory_scan)
+        has_local_import = any(
+            imported == local
+            or imported.startswith(f"{local}.")
+            or local.startswith(f"{imported}.")
+            for imported in imports for local in local_module_names
         )
-        if entry is not None and _valid_summary_cache(entry):
-            summary = _summary_from_cache(entry["summary"]) or {}
-            imports_value = entry.get("imports")
-            if isinstance(imports_value, list):
-                imports = imports_value
-        else:
-            summary = {}
-            module_name = _module_name(python_path, root, directory_scan)
-            has_local_import = any(
-                imported == local
-                or imported.startswith(f"{local}.")
-                or local.startswith(f"{imported}.")
-                for imported in imports
-                for local in local_module_names
-            )
-            if source is not None and (has_local_import or module_name in imported_local_modules):
-                try:
-                    tree = ast.parse(source, filename=str(python_path))
-                    summary_visitor = visitor_cls(str(python_path), ScanResult())
-                    try:
-                        summary_visitor.visit(tree)
-                        summary = summary_visitor.function_taint_summaries
-                    except (RecursionError, MemoryError):
-                        summary = {}
-                except (SyntaxError, UnicodeError, RecursionError, MemoryError):
-                    summary = {}
-        module_name = _module_name(python_path, root, directory_scan)
+        if source is not None and (has_local_import or module_name in imported_local_modules):
+            summary, tree = _build_function_summary(path, source, visitor_cls)
+    module_name = _module_name(path, root, directory_scan)
+    state = {
+        "source": source, "fingerprint": fingerprint, "key": key, "entry": entry,
+        "tree": tree, "summary": summary, "imports": imports,
+        "upload_status": upload_status, "module_name": module_name,
+    }
+    return state, summary
+
+
+def _build_python_states(
+    python_paths: list[Path], root: Path, directory_scan: bool,
+    visitor_cls: type[Any], cache: ScanCache | None,
+    discovered_imports: dict[Path, list[str]],
+    discovered_upload_status: dict[Path, tuple[bool, bool, int | None]],
+) -> tuple[dict[Path, dict[str, Any]], dict[tuple[str, str], list[dict[str, object]]]]:
+    local_module_names = {
+        _module_name(path, root, directory_scan) for path in python_paths
+    }
+    imported_local = _imported_local_modules(local_module_names, discovered_imports)
+    states: dict[Path, dict[str, Any]] = {}
+    external_summaries: dict[tuple[str, str], list[dict[str, object]]] = {}
+    for path in python_paths:
+        state, summary = _load_python_state(
+            path, root, directory_scan, visitor_cls, cache,
+            discovered_imports.get(path, []),
+            discovered_upload_status.get(path, (False, False, None)),
+            local_module_names, imported_local,
+        )
         for function_name, summaries in summary.items():
             if isinstance(function_name, str) and isinstance(summaries, list):
-                external_summaries[(module_name, function_name)] = summaries
-        python_states[python_path] = {
-            "source": source,
-            "fingerprint": fingerprint,
-            "key": key,
-            "entry": entry,
-            "tree": tree,
-            "summary": summary,
-            "imports": imports,
-            "upload_status": upload_status,
-            "module_name": module_name,
-        }
+                external_summaries[(state["module_name"], function_name)] = summaries
+        states[path] = state
+    return states, external_summaries
 
-    # Preload cache hits in the parent process; only misses are dispatched to workers.
-    file_results: dict[Path, ScanResult] = {}
-    tasks: list[dict[str, Any]] = []
-    for path in independent_paths:
+
+def _prepare_independent_tasks(
+    paths: list[Path], root: Path, cache: ScanCache | None,
+    file_results: dict[Path, ScanResult], tasks: list[dict[str, Any]],
+) -> None:
+    for path in paths:
         fingerprint = file_fingerprint(path) if cache is not None else None
         cached = _cached_file_result(path, root, cache, fingerprint)
         if cached is not None:
@@ -456,11 +480,18 @@ def scan_directory(
         else:
             tasks.append({"kind": "independent", "path": str(path)})
 
+
+def _prepare_python_tasks(
+    python_paths: list[Path], root: Path, selected_paths: set[Path] | None,
+    cache: ScanCache | None, states: dict[Path, dict[str, Any]],
+    external_summaries: dict[tuple[str, str], list[dict[str, object]]],
+    file_results: dict[Path, ScanResult], tasks: list[dict[str, Any]],
+) -> dict[Path, tuple[bool, bool, int | None]]:
     upload_statuses: dict[Path, tuple[bool, bool, int | None]] = {}
-    for python_path in python_paths:
-        state = python_states[python_path]
-        upload_statuses[python_path] = state["upload_status"]
-        if selected_paths is not None and python_path.resolve() not in selected_paths:
+    for path in python_paths:
+        state = states[path]
+        upload_statuses[path] = state["upload_status"]
+        if selected_paths is not None and path.resolve() not in selected_paths:
             continue
         dependency_fingerprint = _summary_dependency_fingerprint(
             state["imports"], external_summaries
@@ -469,108 +500,181 @@ def scan_directory(
             f'{state["fingerprint"] or "unreadable"}:{dependency_fingerprint}'.encode("utf-8")
         ).hexdigest()
         cached = _cached_file_result(
-            python_path, root, cache, state["fingerprint"], findings_fingerprint
+            path, root, cache, state["fingerprint"], findings_fingerprint
         )
         if cached is not None:
-            file_results[python_path] = cached
-        else:
-            # Keep process-pool payloads small: AST trees and source text are
-            # already available in the parent for dependency discovery, but
-            # serializing them for every worker duplicates large object graphs.
-            # Workers read their own file and parse it locally; only cache
-            # metadata and the compact function summary cross the process boundary.
-            worker_state = {
-                "source": None,
-                "tree": None,
-                "fingerprint": state["fingerprint"],
-                "key": state["key"],
-                "summary": state["summary"],
-                "imports": state["imports"],
-                "upload_status": state["upload_status"],
-            }
-            tasks.append({
-                "kind": "python",
-                "path": str(python_path),
-                "state": worker_state,
-                "findings_fingerprint": findings_fingerprint,
-            })
-    # SQL migration findings depend on the whole ordered migration set.
-    sql_group_result = ScanResult()
-    if sql_paths and (selected_paths is None or any(path.resolve() in selected_paths for path in sql_paths)):
-        sql_fingerprints = [
-            (cache.key_for(path, root) if cache is not None else str(path), file_fingerprint(path))
-            for path in sorted(sql_paths)
-        ]
-        group_fingerprint = hashlib.sha256(
-            json.dumps(sql_fingerprints, sort_keys=True).encode("utf-8")
-        ).hexdigest()
-        cached_sql = cache.load("__group__:sql", group_fingerprint) if cache is not None else None
-        sql_findings = findings_from_cache(cached_sql.get("findings")) if cached_sql else None
-        if sql_findings is not None:
-            sql_group_result.findings = sql_findings
-        else:
-            scan_sql_files(sql_paths, sql_group_result)
-            if cache is not None:
-                cache.store(
-                    "__group__:sql",
-                    group_fingerprint,
-                    {"findings": findings_to_cache(sql_group_result.findings)},
-                )
-        for sql_path in sql_paths:
-            fingerprint = file_fingerprint(sql_path) if cache is not None else None
-            cached = _cached_file_result(sql_path, root, cache, fingerprint)
-            if cached is not None:
-                file_results[sql_path] = cached
-            else:
-                tasks.append({"kind": "secret", "path": str(sql_path)})
+            file_results[path] = cached
+            continue
+        worker_state = {
+            "source": None, "tree": None, "fingerprint": state["fingerprint"],
+            "key": state["key"], "summary": state["summary"],
+            "imports": state["imports"], "upload_status": state["upload_status"],
+        }
+        tasks.append({
+            "kind": "python", "path": str(path), "state": worker_state,
+            "findings_fingerprint": findings_fingerprint,
+        })
+    return upload_statuses
 
+
+def _prepare_sql_secret_tasks(
+    paths: list[Path], root: Path, cache: ScanCache | None,
+    file_results: dict[Path, ScanResult], tasks: list[dict[str, Any]],
+) -> None:
+    for path in paths:
+        fingerprint = file_fingerprint(path) if cache is not None else None
+        cached = _cached_file_result(path, root, cache, fingerprint)
+        if cached is not None:
+            file_results[path] = cached
+        else:
+            tasks.append({"kind": "secret", "path": str(path)})
+
+
+def _scan_sql_group(
+    sql_paths: list[Path], root: Path, selected_paths: set[Path] | None,
+    cache: ScanCache | None, file_results: dict[Path, ScanResult],
+    tasks: list[dict[str, Any]],
+) -> ScanResult:
+    group_result = ScanResult()
+    if not sql_paths or (
+        selected_paths is not None
+        and not any(path.resolve() in selected_paths for path in sql_paths)
+    ):
+        return group_result
+    fingerprints = [
+        (cache.key_for(path, root) if cache is not None else str(path), file_fingerprint(path))
+        for path in sorted(sql_paths)
+    ]
+    group_fingerprint = hashlib.sha256(
+        json.dumps(fingerprints, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+    cached_group = cache.load("__group__:sql", group_fingerprint) if cache is not None else None
+    cached_findings = findings_from_cache(cached_group.get("findings")) if cached_group else None
+    if cached_findings is not None:
+        group_result.findings = cached_findings
+    else:
+        scan_sql_files(sql_paths, group_result)
+        if cache is not None:
+            cache.store(
+                "__group__:sql", group_fingerprint,
+                {"findings": findings_to_cache(group_result.findings)},
+            )
+    _prepare_sql_secret_tasks(sql_paths, root, cache, file_results, tasks)
+    return group_result
+
+
+def _execute_scan_tasks(
+    tasks: list[dict[str, Any]], effective_workers: int, root: Path,
+    visitor_cls: type[Any],
+    external_summaries: dict[tuple[str, str], list[dict[str, object]]],
+    cache: ScanCache | None,
+) -> list[tuple[Path, ScanResult]]:
     if effective_workers > 1 and len(tasks) >= 4:
         with ProcessPoolExecutor(
             max_workers=effective_workers,
             initializer=_init_scan_worker,
             initargs=(root, visitor_cls, external_summaries, cache),
         ) as executor:
-            task_results = list(
-                executor.map(_execute_scan_task, tasks, chunksize=max(1, len(tasks) // (effective_workers * 4)))
-            )
-    else:
-        _init_scan_worker(root, visitor_cls, external_summaries, cache)
-        task_results = [_execute_scan_task(task) for task in tasks]
-    for path, task_result in task_results:
-        file_results[path] = task_result
+            return list(executor.map(
+                _execute_scan_task, tasks,
+                chunksize=max(1, len(tasks) // (effective_workers * 4)),
+            ))
+    _init_scan_worker(root, visitor_cls, external_summaries, cache)
+    return [_execute_scan_task(task) for task in tasks]
 
-    # Merge all per-file results in a stable path order, independent of worker completion order.
-    for path in sorted(file_results, key=lambda item: item.as_posix()):
-        result.findings.extend(file_results[path].findings)
-    result.findings.extend(sql_group_result.findings)
 
+def _add_upload_limit_finding(
+    result: ScanResult, python_paths: list[Path],
+    upload_statuses: dict[Path, tuple[bool, bool, int | None]],
+    selected_paths: set[Path] | None,
+) -> None:
     upload_location = None
     has_size_limit = False
-    for python_path in python_paths:
-        has_upload, limit_declared, upload_line = upload_statuses[python_path]
+    for path in python_paths:
+        has_upload, limit_declared, upload_line = upload_statuses[path]
         if (
-            has_upload
-            and upload_line is not None
-            and upload_location is None
-            and (selected_paths is None or python_path.resolve() in selected_paths)
+            has_upload and upload_line is not None and upload_location is None
+            and (selected_paths is None or path.resolve() in selected_paths)
         ):
-            upload_location = (python_path, upload_line)
+            upload_location = (path, upload_line)
         if limit_declared:
             has_size_limit = True
-    if upload_location is not None and not has_size_limit:
-        upload_path, upload_line = upload_location
-        result.add(
-            str(upload_path), upload_line, "UPLOAD-003", SEV_INFO,
-            "Aucune déclaration de limite Flask MAX_CONTENT_LENGTH n'a été repérée dans les fichiers Python analysés pour ce téléversement.",
-            "Définir une limite positive avec app.config['MAX_CONTENT_LENGTH'] (par exemple en octets) et appliquer également une limite au niveau du serveur ou du proxy. Une protection externe peut déjà exister ; vérifiez la configuration complète du déploiement.",
-        )
+    if upload_location is None or has_size_limit:
+        return
+    upload_path, upload_line = upload_location
+    result.add(
+        str(upload_path), upload_line, "UPLOAD-003", SEV_INFO,
+        "Aucune déclaration de limite Flask MAX_CONTENT_LENGTH n'a été repérée dans les fichiers Python analysés pour ce téléversement.",
+        "Définir une limite positive avec app.config['MAX_CONTENT_LENGTH'] (par exemple en octets) et appliquer également une limite au niveau du serveur ou du proxy. Une protection externe peut déjà exister ; vérifiez la configuration complète du déploiement.",
+    )
 
+
+def _filter_enabled_rules(result: ScanResult, config: ScanConfig) -> None:
     if config.enabled_rules:
         result.findings = [
             finding for finding in result.findings
             if config.enabled_rules.get(finding.rule, True)
         ]
+
+
+def scan_directory(
+    root: Path,
+    visitor_cls: type[Any],
+    config: ScanConfig | None = None,
+    *,
+    cache_dir: Path | None = None,
+    use_cache: bool = True,
+    workers: int | None = None,
+    included_paths: set[Path] | None = None,
+) -> ScanResult:
+    """Analyse un fichier ou répertoire avec cache et fusion déterministe."""
+    result = ScanResult()
+    config = config or ScanConfig()
+    root = Path(root)
+    if workers is not None and not 1 <= workers <= 4:
+        raise ValueError("workers doit être compris entre 1 et 4.")
+    if root.is_symlink() or not root.exists():
+        return result
+
+    directory_scan = root.is_dir()
+    selected_paths = (
+        {Path(path).resolve() for path in included_paths}
+        if included_paths is not None else None
+    )
+    cache = ScanCache(root, cache_dir) if use_cache else None
+    python_paths, sql_paths, independent_paths = _collect_scan_paths(
+        root, directory_scan, config, selected_paths, cache
+    )
+    effective_workers = _effective_worker_count(workers, visitor_cls)
+    discovered_imports, discovered_upload_status = _discover_python_metadata(
+        python_paths, root, cache, effective_workers
+    )
+    states, external_summaries = _build_python_states(
+        python_paths, root, directory_scan, visitor_cls, cache,
+        discovered_imports, discovered_upload_status,
+    )
+
+    file_results: dict[Path, ScanResult] = {}
+    tasks: list[dict[str, Any]] = []
+    _prepare_independent_tasks(independent_paths, root, cache, file_results, tasks)
+    upload_statuses = _prepare_python_tasks(
+        python_paths, root, selected_paths, cache, states,
+        external_summaries, file_results, tasks,
+    )
+    sql_group_result = _scan_sql_group(
+        sql_paths, root, selected_paths, cache, file_results, tasks
+    )
+    task_results = _execute_scan_tasks(
+        tasks, effective_workers, root, visitor_cls, external_summaries, cache
+    )
+    file_results.update(task_results)
+    for path in sorted(file_results, key=lambda item: item.as_posix()):
+        result.findings.extend(file_results[path].findings)
+    result.findings.extend(sql_group_result.findings)
+    _add_upload_limit_finding(result, python_paths, upload_statuses, selected_paths)
+    _filter_enabled_rules(result, config)
     return result
+
 
 def _scan_independent_secret_only(
     path: Path, root: Path, result: ScanResult, cache: ScanCache | None

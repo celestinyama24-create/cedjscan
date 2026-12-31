@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import re
+from dataclasses import dataclass, field
 
 
 _ID_SUFFIXES = ("_id", "_pk")
@@ -373,6 +374,237 @@ def _function_has_authorization_call(node: ast.FunctionDef | ast.AsyncFunctionDe
     return False
 
 
+@dataclass
+class _AccessState:
+    tainted_names: set[str] = field(default_factory=set)
+    object_names: dict[str, ast.Call] = field(default_factory=dict)
+    query_names: dict[str, tuple[bool, bool]] = field(default_factory=dict)
+    direct_return_sinks: dict[str, int] = field(default_factory=dict)
+
+
+def _initial_access_state(node: ast.FunctionDef | ast.AsyncFunctionDef) -> _AccessState:
+    arguments = (
+        list(node.args.posonlyargs) + list(node.args.args) + list(node.args.kwonlyargs)
+    )
+    tainted = {
+        argument.arg for argument in arguments
+        if argument.arg.lower() in {"id", "pk"}
+        or argument.arg.lower().endswith(_ID_SUFFIXES)
+    }
+    return _AccessState(tainted_names=tainted)
+
+
+def _track_query_assignment(
+    value: ast.AST,
+    targets: list[ast.Name],
+    state: _AccessState,
+) -> None:
+    if isinstance(value, ast.Call) and _query_builder_call(value, state.query_names):
+        alias_state = _query_alias_state(value, state.query_names, state.tainted_names)
+        for target in targets:
+            state.query_names[target.id] = alias_state
+            state.object_names.pop(target.id, None)
+        return
+    if isinstance(value, ast.Attribute) and _query_manager_expression(value):
+        for target in targets:
+            state.query_names[target.id] = (False, False)
+            state.object_names.pop(target.id, None)
+        return
+    if isinstance(value, ast.Call) and _lookup_call_with_query_alias(value, state.query_names):
+        if (
+            isinstance(value.func, ast.Attribute)
+            and isinstance(value.func.value, ast.Name)
+            and value.func.value.id in state.query_names
+        ):
+            tainted, owner_scoped = state.query_names[value.func.value.id]
+        else:
+            tainted, owner_scoped = _query_alias_state(
+                value, state.query_names, state.tainted_names
+            )
+        for target in targets:
+            if tainted and not (owner_scoped or _is_owner_scoped(value)):
+                state.object_names[target.id] = value
+            else:
+                state.object_names.pop(target.id, None)
+            state.query_names.pop(target.id, None)
+        return
+    if isinstance(value, ast.Name) and value.id in state.query_names:
+        for target in targets:
+            state.query_names[target.id] = state.query_names[value.id]
+        return
+    if isinstance(value, ast.Name) and value.id in state.object_names:
+        for target in targets:
+            state.object_names[target.id] = state.object_names[value.id]
+        return
+    for target in targets:
+        state.object_names.pop(target.id, None)
+        state.query_names.pop(target.id, None)
+
+
+def _track_assignment(statement: ast.Assign, state: _AccessState) -> None:
+    targets = [target for target in statement.targets if isinstance(target, ast.Name)]
+    value = statement.value
+    _track_query_assignment(value, targets, state)
+    for target in targets:
+        if _contains_request_input(value, state.tainted_names):
+            state.tainted_names.add(target.id)
+
+
+def _track_annotated_assignment(statement: ast.AnnAssign, state: _AccessState) -> None:
+    if not isinstance(statement.target, ast.Name):
+        return
+    target = statement.target.id
+    value = statement.value
+    if isinstance(value, ast.Call) and _query_builder_call(value, state.query_names):
+        state.query_names[target] = _query_alias_state(
+            value, state.query_names, state.tainted_names
+        )
+    elif isinstance(value, ast.Attribute) and _query_manager_expression(value):
+        state.query_names[target] = (False, False)
+    elif isinstance(value, ast.Call) and _lookup_call_with_query_alias(value, state.query_names):
+        if (
+            isinstance(value.func, ast.Attribute)
+            and isinstance(value.func.value, ast.Name)
+            and value.func.value.id in state.query_names
+        ):
+            tainted, owner_scoped = state.query_names[value.func.value.id]
+        else:
+            tainted, owner_scoped = _query_alias_state(
+                value, state.query_names, state.tainted_names
+            )
+        if tainted and not (owner_scoped or _is_owner_scoped(value)):
+            state.object_names[target] = value
+    elif isinstance(value, ast.Name) and value.id in state.query_names:
+        state.query_names[target] = state.query_names[value.id]
+    elif value is not None and _contains_request_input(value, state.tainted_names):
+        state.tainted_names.add(target)
+
+
+def _collect_function_state(
+    node: ast.FunctionDef | ast.AsyncFunctionDef,
+) -> _AccessState:
+    state = _initial_access_state(node)
+    for statement in node.body:
+        if isinstance(statement, ast.Assign):
+            _track_assignment(statement, state)
+        elif isinstance(statement, ast.AnnAssign):
+            _track_annotated_assignment(statement, state)
+    return state
+
+
+def _direct_delete_candidate(statement: ast.stmt) -> ast.AST | None:
+    if isinstance(statement, (ast.Expr, ast.Assign)):
+        return statement.value
+    if isinstance(statement, ast.AnnAssign):
+        return statement.value
+    return None
+
+
+def _record_direct_delete_sinks(
+    node: ast.FunctionDef | ast.AsyncFunctionDef, state: _AccessState
+) -> None:
+    for statement in node.body:
+        candidate = _direct_delete_candidate(statement)
+        if not (
+            isinstance(candidate, ast.Call)
+            and _filter_by_delete_call(candidate)
+            and _contains_request_input(candidate, state.tainted_names)
+            and not _is_owner_scoped(candidate)
+        ):
+            continue
+        synthetic = f"__direct_delete_{candidate.lineno}_{candidate.col_offset}"
+        state.object_names[synthetic] = candidate
+        state.direct_return_sinks[synthetic] = candidate.lineno
+
+
+def _record_direct_return_sinks(
+    node: ast.FunctionDef | ast.AsyncFunctionDef, state: _AccessState
+) -> None:
+    for statement in node.body:
+        if not isinstance(statement, ast.Return) or statement.value is None:
+            continue
+        for item in ast.walk(statement.value):
+            if not (
+                isinstance(item, ast.Call)
+                and _lookup_call(item)
+                and _contains_request_input(item, state.tainted_names)
+                and not _is_owner_scoped(item)
+            ):
+                continue
+            synthetic = f"__direct_return_{item.lineno}_{item.col_offset}"
+            state.object_names[synthetic] = item
+            state.direct_return_sinks[synthetic] = statement.lineno
+
+
+def _object_returned(item: ast.AST, object_name: str) -> bool:
+    return isinstance(item, ast.Return) and item.value is not None and any(
+        isinstance(child, ast.Name) and child.id == object_name
+        for child in ast.walk(item.value)
+    )
+
+
+def _object_mutated(item: ast.AST, object_name: str) -> bool:
+    return (
+        isinstance(item, ast.Call)
+        and isinstance(item.func, ast.Attribute)
+        and item.func.attr in _MUTATION_METHODS
+        and isinstance(item.func.value, ast.Name)
+        and item.func.value.id == object_name
+    )
+
+
+def _object_attribute_assigned(item: ast.AST, object_name: str) -> bool:
+    if isinstance(item, ast.Assign):
+        targets = item.targets
+    elif isinstance(item, ast.AnnAssign):
+        targets = [item.target]
+    else:
+        return False
+    return any(
+        isinstance(target, ast.Attribute)
+        and isinstance(target.value, ast.Name)
+        and target.value.id == object_name
+        for target in targets
+    )
+
+
+def _object_sink_line(
+    object_name: str, scope_nodes: list[ast.AST], direct_sinks: dict[str, int]
+) -> tuple[bool, int | None]:
+    exposed = object_name in direct_sinks
+    sink_line = direct_sinks.get(object_name)
+    for item in scope_nodes:
+        if not (
+            _object_returned(item, object_name)
+            or _object_mutated(item, object_name)
+            or _object_attribute_assigned(item, object_name)
+        ):
+            continue
+        line = getattr(item, "lineno", 0)
+        exposed = True
+        sink_line = min(sink_line or line, line)
+    return exposed, sink_line
+
+
+def _is_protected_by_guard(
+    lookup: ast.Call, sink_line: int | None, object_name: str, guards: list[ast.If]
+) -> bool:
+    if sink_line is None:
+        return False
+    for guard in guards:
+        if not lookup.lineno < guard.lineno < sink_line:
+            continue
+        if isinstance(guard.test, ast.Compare):
+            owner_name = (
+                _owner_field_object_name(guard.test.left)
+                or _owner_field_object_name(guard.test.comparators[0])
+            )
+            if owner_name not in {None, object_name}:
+                continue
+        return True
+    return False
+
+
 def _function_access_findings(
     node: ast.FunctionDef | ast.AsyncFunctionDef,
     filename: str,
@@ -383,169 +615,23 @@ def _function_access_findings(
         or _is_explicit_public_route(node)
     ):
         return []
-
-    tainted_names = {
-        arg.arg for arg in (
-            list(node.args.posonlyargs) + list(node.args.args) + list(node.args.kwonlyargs)
-        )
-        if arg.arg.lower() in {"id", "pk"} or arg.arg.lower().endswith(_ID_SUFFIXES)
-    }
-    object_names: dict[str, ast.Call] = {}
-    query_names: dict[str, tuple[bool, bool]] = {}
-    direct_return_sinks: dict[str, int] = {}
-    findings = []
-
-    # Straight-line assignments only: track local ORM query aliases without
-    # inferring state across branches or function boundaries.
-    for statement in node.body:
-        if isinstance(statement, ast.Assign):
-            targets = [target for target in statement.targets if isinstance(target, ast.Name)]
-            value = statement.value
-            if isinstance(value, ast.Call) and _query_builder_call(value, query_names):
-                state = _query_alias_state(value, query_names, tainted_names)
-                for target in targets:
-                    query_names[target.id] = state
-                    object_names.pop(target.id, None)
-            elif isinstance(value, ast.Attribute) and _query_manager_expression(value):
-                for target in targets:
-                    query_names[target.id] = (False, False)
-                    object_names.pop(target.id, None)
-            elif isinstance(value, ast.Call) and _lookup_call_with_query_alias(value, query_names):
-                if isinstance(value.func, ast.Attribute) and isinstance(value.func.value, ast.Name) and value.func.value.id in query_names:
-                    tainted, owner_scoped = query_names[value.func.value.id]
-                else:
-                    tainted, owner_scoped = _query_alias_state(value, query_names, tainted_names)
-                if tainted and not (owner_scoped or _is_owner_scoped(value)):
-                    for target in targets:
-                        object_names[target.id] = value
-                else:
-                    for target in targets:
-                        object_names.pop(target.id, None)
-                for target in targets:
-                    query_names.pop(target.id, None)
-            elif isinstance(value, ast.Name) and value.id in query_names:
-                for target in targets:
-                    query_names[target.id] = query_names[value.id]
-            elif isinstance(value, ast.Name) and value.id in object_names:
-                for target in targets:
-                    object_names[target.id] = object_names[value.id]
-            else:
-                for target in targets:
-                    object_names.pop(target.id, None)
-                    query_names.pop(target.id, None)
-
-            for target in targets:
-                if _contains_request_input(value, tainted_names):
-                    tainted_names.add(target.id)
-
-        elif isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name):
-            annotated_value = statement.value
-            if isinstance(annotated_value, ast.Call) and _query_builder_call(annotated_value, query_names):
-                query_names[statement.target.id] = _query_alias_state(annotated_value, query_names, tainted_names)
-            elif isinstance(annotated_value, ast.Attribute) and _query_manager_expression(annotated_value):
-                query_names[statement.target.id] = (False, False)
-            elif isinstance(annotated_value, ast.Call) and _lookup_call_with_query_alias(annotated_value, query_names):
-                if isinstance(annotated_value.func, ast.Attribute) and isinstance(annotated_value.func.value, ast.Name) and annotated_value.func.value.id in query_names:
-                    tainted, owner_scoped = query_names[annotated_value.func.value.id]
-                else:
-                    tainted, owner_scoped = _query_alias_state(annotated_value, query_names, tainted_names)
-                if tainted and not (owner_scoped or _is_owner_scoped(annotated_value)):
-                    object_names[statement.target.id] = annotated_value
-            elif annotated_value is not None and isinstance(annotated_value, ast.Name) and annotated_value.id in query_names:
-                query_names[statement.target.id] = query_names[annotated_value.id]
-            elif annotated_value is not None and _contains_request_input(annotated_value, tainted_names):
-                tainted_names.add(statement.target.id)
-
-    # Direct bulk mutations are sinks even when their QuerySet is not assigned:
-    # Document.query.filter_by(id=document_id).delete().
-    for statement in node.body:
-        candidate = None
-        if isinstance(statement, ast.Expr):
-            candidate = statement.value
-        elif isinstance(statement, ast.Assign):
-            candidate = statement.value
-        elif isinstance(statement, ast.AnnAssign):
-            candidate = statement.value
-        if (
-            isinstance(candidate, ast.Call)
-            and _filter_by_delete_call(candidate)
-            and _contains_request_input(candidate, tainted_names)
-            and not _is_owner_scoped(candidate)
-        ):
-            synthetic_name = f"__direct_delete_{candidate.lineno}_{candidate.col_offset}"
-            object_names[synthetic_name] = candidate
-            direct_return_sinks[synthetic_name] = candidate.lineno
-
-    # Also inspect ORM lookups embedded directly in a return expression, such
-    # as: return db.get_or_404(Document, document_id).to_dict().
-    # Synthetic names let the existing sink/guard logic handle these lookups
-    # without broadening data-flow inference beyond this function.
-    for statement in node.body:
-        if isinstance(statement, ast.Return) and statement.value is not None:
-            for item in ast.walk(statement.value):
-                if (
-                    isinstance(item, ast.Call)
-                    and _lookup_call(item)
-                    and _contains_request_input(item, tainted_names)
-                    and not _is_owner_scoped(item)
-                ):
-                    synthetic_name = f"__direct_return_{item.lineno}_{item.col_offset}"
-                    object_names[synthetic_name] = item
-                    direct_return_sinks[synthetic_name] = statement.lineno
-
-    if not object_names:
+    state = _collect_function_state(node)
+    _record_direct_delete_sinks(node, state)
+    _record_direct_return_sinks(node, state)
+    if not state.object_names:
         return []
 
-    # Any use in a returned expression or object mutation is a relevant sink.
     scope_nodes = _function_scope_nodes(node)
     guards = [
         item for item in scope_nodes
         if isinstance(item, ast.If) and _is_dominating_authorization_guard(item)
     ]
-    for object_name, lookup in object_names.items():
-        exposed = object_name in direct_return_sinks
-        sink_line = direct_return_sinks.get(object_name)
-        for item in scope_nodes:
-            if isinstance(item, ast.Return) and item.value is not None and any(
-                isinstance(child, ast.Name) and child.id == object_name
-                for child in ast.walk(item.value)
-            ):
-                exposed = True
-                sink_line = min(sink_line or item.lineno, item.lineno)
-            elif isinstance(item, ast.Call) and isinstance(item.func, ast.Attribute):
-                if item.func.attr in _MUTATION_METHODS and isinstance(item.func.value, ast.Name) and item.func.value.id == object_name:
-                    exposed = True
-                    sink_line = min(sink_line or item.lineno, item.lineno)
-            elif isinstance(item, ast.Assign):
-                if any(
-                    isinstance(target, ast.Attribute)
-                    and isinstance(target.value, ast.Name)
-                    and target.value.id == object_name
-                    for target in item.targets
-                ):
-                    exposed = True
-                    sink_line = min(sink_line or item.lineno, item.lineno)
-            elif isinstance(item, ast.AnnAssign):
-                if (
-                    isinstance(item.target, ast.Attribute)
-                    and isinstance(item.target.value, ast.Name)
-                    and item.target.value.id == object_name
-                ):
-                    exposed = True
-                    sink_line = min(sink_line or item.lineno, item.lineno)
-        protected = sink_line is not None and any(
-            lookup.lineno < guard.lineno < sink_line
-            and (
-                (
-                    _owner_field_object_name(guard.test.left)
-                    or _owner_field_object_name(guard.test.comparators[0])
-                ) in {None, object_name}
-                if isinstance(guard.test, ast.Compare)
-                else True
-            )
-            for guard in guards
+    findings = []
+    for object_name, lookup in state.object_names.items():
+        exposed, sink_line = _object_sink_line(
+            object_name, scope_nodes, state.direct_return_sinks
         )
-        if exposed and not protected:
+        if exposed and not _is_protected_by_guard(lookup, sink_line, object_name, guards):
             findings.append((
                 getattr(lookup, "lineno", getattr(node, "lineno", 0)),
                 "IDOR-001",
@@ -554,6 +640,7 @@ def _function_access_findings(
                 "Vérifier l’autorisation au niveau de l’objet : limiter la requête au propriétaire/tenant courant ou appliquer un contrôle de permission avant toute lecture ou modification.",
             ))
     return findings
+
 
 
 def scan_access_control(tree: ast.Module, filename: str, result) -> None:

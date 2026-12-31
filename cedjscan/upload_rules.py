@@ -60,76 +60,108 @@ class _UploadRulesMixin:
 
 
 
-def _flask_upload_size_limit_status(path: Path, tree: ast.AST | None = None) -> tuple[bool, bool, int | None]:
-    """Retourne si le fichier contient un upload Flask et une limite applicative."""
-    if tree is None:
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"), filename=str(path))
-        except (SyntaxError, UnicodeError, OSError, RecursionError, MemoryError):
-            return False, False, None
-
-    has_upload = any(
+def _has_flask_upload(tree: ast.AST) -> bool:
+    return any(
         isinstance(node, ast.Attribute)
         and node.attr == "files"
         and isinstance(node.value, ast.Name)
         and node.value.id == "request"
         for node in ast.walk(tree)
     )
-    def is_disabled(value: ast.AST | None) -> bool:
-        return isinstance(value, ast.Constant) and (
-            value.value is None
-            or isinstance(value.value, bool)
-            or (isinstance(value.value, (int, float)) and value.value <= 0)
-        )
 
-    limit_declared = False
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.Assign, ast.AnnAssign)):
-            value = node.value
-            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            for target in targets:
-                is_named_setting = isinstance(target, ast.Name) and target.id == "MAX_CONTENT_LENGTH"
-                is_config_key = (
-                    isinstance(target, ast.Subscript)
-                    and isinstance(target.value, ast.Attribute)
-                    and target.value.attr == "config"
-                    and isinstance(target.slice, ast.Constant)
-                    and target.slice.value == "MAX_CONTENT_LENGTH"
-                )
-                is_attribute_setting = isinstance(target, ast.Attribute) and target.attr == "MAX_CONTENT_LENGTH"
-                if is_named_setting or is_config_key or is_attribute_setting:
-                    if not is_disabled(value):
-                        limit_declared = True
-        elif isinstance(node, ast.Call):
-            func = node.func
-            is_config_update = (
-                isinstance(func, ast.Attribute)
-                and func.attr == "update"
-                and isinstance(func.value, ast.Attribute)
-                and func.value.attr == "config"
-            )
-            if is_config_update:
-                for keyword in node.keywords:
-                    if keyword.arg == "MAX_CONTENT_LENGTH" and not is_disabled(keyword.value):
-                        limit_declared = True
-        elif isinstance(node, ast.Dict):
-            for key, value in zip(node.keys, node.values):
-                if (
-                    isinstance(key, ast.Constant)
-                    and key.value == "MAX_CONTENT_LENGTH"
-                    and not is_disabled(value)
-                ):
-                    limit_declared = True
 
-    upload_nodes = [
-        node for node in ast.walk(tree)
+def _is_disabled_upload_limit(value: ast.AST | None) -> bool:
+    return isinstance(value, ast.Constant) and (
+        value.value is None
+        or isinstance(value.value, bool)
+        or (isinstance(value.value, (int, float)) and value.value <= 0)
+    )
+
+
+def _is_upload_limit_target(target: ast.AST) -> bool:
+    return (
+        isinstance(target, ast.Name) and target.id == "MAX_CONTENT_LENGTH"
+    ) or (
+        isinstance(target, ast.Subscript)
+        and isinstance(target.value, ast.Attribute)
+        and target.value.attr == "config"
+        and isinstance(target.slice, ast.Constant)
+        and target.slice.value == "MAX_CONTENT_LENGTH"
+    ) or (
+        isinstance(target, ast.Attribute) and target.attr == "MAX_CONTENT_LENGTH"
+    )
+
+
+def _assignment_declares_upload_limit(node: ast.Assign | ast.AnnAssign) -> bool:
+    targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+    return any(
+        _is_upload_limit_target(target) and not _is_disabled_upload_limit(node.value)
+        for target in targets
+    )
+
+
+def _call_declares_upload_limit(node: ast.Call) -> bool:
+    func = node.func
+    is_config_update = (
+        isinstance(func, ast.Attribute)
+        and func.attr == "update"
+        and isinstance(func.value, ast.Attribute)
+        and func.value.attr == "config"
+    )
+    if not is_config_update:
+        return False
+    return any(
+        keyword.arg == "MAX_CONTENT_LENGTH"
+        and not _is_disabled_upload_limit(keyword.value)
+        for keyword in node.keywords
+    )
+
+
+def _dict_declares_upload_limit(node: ast.Dict) -> bool:
+    return any(
+        isinstance(key, ast.Constant)
+        and key.value == "MAX_CONTENT_LENGTH"
+        and not _is_disabled_upload_limit(value)
+        for key, value in zip(node.keys, node.values)
+    )
+
+
+def _declares_upload_limit(node: ast.AST) -> bool:
+    if isinstance(node, (ast.Assign, ast.AnnAssign)):
+        return _assignment_declares_upload_limit(node)
+    if isinstance(node, ast.Call):
+        return _call_declares_upload_limit(node)
+    if isinstance(node, ast.Dict):
+        return _dict_declares_upload_limit(node)
+    return False
+
+
+def _first_upload_line(tree: ast.AST) -> int:
+    lines = [
+        getattr(node, "lineno", 1)
+        for node in ast.walk(tree)
         if isinstance(node, ast.Attribute)
         and node.attr == "files"
         and isinstance(node.value, ast.Name)
         and node.value.id == "request"
     ]
-    first_line = min((getattr(node, "lineno", 1) for node in upload_nodes), default=1)
+    return min(lines, default=1)
+
+
+def _flask_upload_size_limit_status(
+    path: Path, tree: ast.AST | None = None
+) -> tuple[bool, bool, int | None]:
+    """Retourne si le fichier contient un upload Flask et une limite applicative."""
+    if tree is None:
+        try:
+            tree = ast.parse(
+                path.read_text(encoding="utf-8", errors="replace"),
+                filename=str(path),
+            )
+        except (SyntaxError, UnicodeError, OSError, RecursionError, MemoryError):
+            return False, False, None
+
+    has_upload = _has_flask_upload(tree)
+    limit_declared = any(_declares_upload_limit(node) for node in ast.walk(tree))
+    first_line = _first_upload_line(tree)
     return has_upload, limit_declared, first_line if has_upload else None
-
-
-

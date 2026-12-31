@@ -125,99 +125,116 @@ def _parse_response_sink(raw: Any, label: str) -> tuple[tuple[str, str], HtmlRes
     )
 
 
-def parse_flow_rules(data: Any) -> FlowRuleCatalog:
-    """Validate the supported YAML schema before exposing any rule to the engine."""
-    root = _mapping(data, "racine")
-    if set(root) != {"version", "frameworks", "sql", "ssrf", "xss"}:
-        raise ValueError("Catalogue de flux invalide : la racine exige version, frameworks, sql, ssrf et xss.")
-    if isinstance(root["version"], bool) or root["version"] != 1:
-        raise ValueError("Catalogue de flux invalide : version 1 attendue.")
+def _parse_framework_formatters(
+    framework: str, config: dict[str, Any]
+) -> set[tuple[str, str]]:
+    raw_formatters = config.get("html_format_sanitizers", [])
+    if not isinstance(raw_formatters, list):
+        raise ValueError(
+            f"frameworks.{framework}.html_format_sanitizers doit être une liste."
+        )
+    formatters: set[tuple[str, str]] = set()
+    for index, raw_formatter in enumerate(raw_formatters):
+        formatter = _mapping(
+            raw_formatter, f"frameworks.{framework}.html_format_sanitizers[{index}]"
+        )
+        if set(formatter) != {"module", "method", "format_arg"}:
+            raise ValueError(
+                "Un assainisseur format doit définir module, method et format_arg."
+            )
+        module, method, argument = (
+            formatter["module"], formatter["method"], formatter["format_arg"]
+        )
+        if not isinstance(module, str) or not module or not isinstance(method, str) or not method:
+            raise ValueError("Module/méthode invalide pour un assainisseur format.")
+        if isinstance(argument, bool) or not isinstance(argument, int) or argument < 0:
+            raise ValueError("format_arg doit être un entier positif ou nul.")
+        pair = (module, method)
+        if pair in formatters:
+            raise ValueError(f"Assainisseur format dupliqué : {module}.{method}.")
+        formatters.add(pair)
+    return formatters
 
-    frameworks = _mapping(root["frameworks"], "frameworks")
-    expected_frameworks = {"django", "flask", "fastapi", "aiohttp"}
-    if set(frameworks) != expected_frameworks:
+
+def _parse_framework_response_sinks(
+    framework: str, config: dict[str, Any]
+) -> dict[tuple[str, str], HtmlResponseSinkSpec]:
+    raw_sinks = config.get("html_response_sinks", [])
+    if not isinstance(raw_sinks, list):
+        raise ValueError(f"frameworks.{framework}.html_response_sinks doit être une liste.")
+    response_sinks: dict[tuple[str, str], HtmlResponseSinkSpec] = {}
+    for index, raw_sink in enumerate(raw_sinks):
+        pair, spec = _parse_response_sink(
+            raw_sink, f"frameworks.{framework}.html_response_sinks[{index}]"
+        )
+        if pair in response_sinks:
+            raise ValueError(f"Puits de réponse HTML dupliqué : {pair[0]}.{pair[1]}.")
+        response_sinks[pair] = spec
+    return response_sinks
+
+
+def _parse_framework_config(
+    framework: str, raw: Any
+) -> tuple[frozenset[str], dict[tuple[str, str], HtmlResponseSinkSpec], set[tuple[str, str]], set[tuple[str, str]]]:
+    config = _mapping(raw, f"frameworks.{framework}")
+    allowed = {
+        "request_fields", "html_response_sinks",
+        "html_escape_sanitizers", "html_format_sanitizers",
+    }
+    unknown = set(config) - allowed
+    if unknown:
+        raise ValueError(
+            f"Clés inconnues dans frameworks.{framework}: {', '.join(sorted(unknown))}."
+        )
+    if "request_fields" not in config:
+        raise ValueError(f"request_fields manquant pour {framework}.")
+    request_fields = _string_set(
+        config["request_fields"], f"frameworks.{framework}.request_fields"
+    )
+    response_sinks = _parse_framework_response_sinks(framework, config)
+    escapers = _qualified_names(
+        config.get("html_escape_sanitizers", []),
+        f"frameworks.{framework}.html_escape_sanitizers",
+    )
+    formatters = _parse_framework_formatters(framework, config)
+    return request_fields, response_sinks, set(escapers), formatters
+
+
+def _parse_frameworks(
+    raw: Any,
+) -> tuple[
+    dict[str, frozenset[str]],
+    dict[tuple[str, str], HtmlResponseSinkSpec],
+    set[tuple[str, str]],
+    set[tuple[str, str]],
+]:
+    frameworks = _mapping(raw, "frameworks")
+    expected = {"django", "flask", "fastapi", "aiohttp"}
+    if set(frameworks) != expected:
         raise ValueError("Catalogue de flux invalide : frameworks incomplets ou inconnus.")
-
     request_fields: dict[str, frozenset[str]] = {}
     response_sinks: dict[tuple[str, str], HtmlResponseSinkSpec] = {}
     html_escapers: set[tuple[str, str]] = set()
     html_formatters: set[tuple[str, str]] = set()
-    for framework, raw in frameworks.items():
-        config = _mapping(raw, f"frameworks.{framework}")
-        allowed = {
-            "request_fields", "html_response_sinks",
-            "html_escape_sanitizers", "html_format_sanitizers",
-        }
-        unknown = set(config) - allowed
-        if unknown:
-            raise ValueError(
-                f"Clés inconnues dans frameworks.{framework}: {', '.join(sorted(unknown))}."
-            )
-        if "request_fields" not in config:
-            raise ValueError(f"request_fields manquant pour {framework}.")
-        request_fields[framework] = _string_set(
-            config["request_fields"], f"frameworks.{framework}.request_fields"
-        )
-        raw_response_sinks = config.get("html_response_sinks", [])
-        if not isinstance(raw_response_sinks, list):
-            raise ValueError(f"frameworks.{framework}.html_response_sinks doit être une liste.")
-        for index, raw_sink in enumerate(raw_response_sinks):
-            pair, spec = _parse_response_sink(
-                raw_sink, f"frameworks.{framework}.html_response_sinks[{index}]"
-            )
+    for framework, config in frameworks.items():
+        fields, sinks, escapers, formatters = _parse_framework_config(framework, config)
+        request_fields[framework] = fields
+        for pair, spec in sinks.items():
             if pair in response_sinks:
                 raise ValueError(f"Puits de réponse HTML dupliqué : {pair[0]}.{pair[1]}.")
             response_sinks[pair] = spec
-        html_escapers.update(
-            _qualified_names(
-                config.get("html_escape_sanitizers", []),
-                f"frameworks.{framework}.html_escape_sanitizers",
-            )
-        )
-        raw_formatters = config.get("html_format_sanitizers", [])
-        if not isinstance(raw_formatters, list):
-            raise ValueError(
-                f"frameworks.{framework}.html_format_sanitizers doit être une liste."
-            )
-        for index, raw_formatter in enumerate(raw_formatters):
-            formatter = _mapping(
-                raw_formatter, f"frameworks.{framework}.html_format_sanitizers[{index}]"
-            )
-            if set(formatter) != {"module", "method", "format_arg"}:
-                raise ValueError(
-                    "Un assainisseur format doit définir module, method et format_arg."
-                )
-            module, method, argument = (
-                formatter["module"], formatter["method"], formatter["format_arg"]
-            )
-            if not isinstance(module, str) or not module or not isinstance(method, str) or not method:
-                raise ValueError("Module/méthode invalide pour un assainisseur format.")
-            if isinstance(argument, bool) or not isinstance(argument, int) or argument < 0:
-                raise ValueError("format_arg doit être un entier positif ou nul.")
-            pair = (module, method)
-            if pair in html_formatters:
-                raise ValueError(f"Assainisseur format dupliqué : {module}.{method}.")
-            html_formatters.add(pair)
+        html_escapers.update(escapers)
+        html_formatters.update(formatters)
+    return request_fields, response_sinks, html_escapers, html_formatters
 
-    sql = _mapping(root["sql"], "sql")
-    ssrf = _mapping(root["ssrf"], "ssrf")
-    xss = _mapping(root["xss"], "xss")
-    if set(sql) != {"sinks"} or set(ssrf) != {"sinks", "sink_keywords", "client_factories"}:
-        raise ValueError("Catalogue de flux invalide : schéma sql/ssrf inattendu.")
-    allowed_xss = {
-        "escapers", "formatters", "unsafe_sinks", "unsafe_methods",
-        "template_methods", "jinja_environments",
-    }
-    if set(xss) != allowed_xss:
-        raise ValueError("Catalogue de flux invalide : schéma xss inattendu.")
 
-    sql_sinks = _string_set(sql["sinks"], "sql.sinks")
-    raw_http_sinks = ssrf["sinks"]
-    if not isinstance(raw_http_sinks, dict) or not raw_http_sinks:
+def _parse_http_sinks(raw: Any) -> dict[str, dict[str, int]]:
+    raw_http_sinks = _mapping(raw, "ssrf.sinks")
+    if not raw_http_sinks:
         raise ValueError("Catalogue de flux invalide : ssrf.sinks doit être un objet.")
     http_sinks: dict[str, dict[str, int]] = {}
     for module, methods in raw_http_sinks.items():
-        if not isinstance(module, str) or not module or not isinstance(methods, dict):
+        if not module or not isinstance(methods, dict):
             raise ValueError("Catalogue de flux invalide : module HTTP ou méthodes invalides.")
         if not methods or any(
             not isinstance(method, str)
@@ -229,29 +246,71 @@ def parse_flow_rules(data: Any) -> FlowRuleCatalog:
         ):
             raise ValueError(f"Catalogue de flux invalide : arguments HTTP invalides pour {module}.")
         http_sinks[module] = dict(methods)
+    return http_sinks
 
+
+def _parse_xss_rules(
+    xss: dict[str, Any],
+) -> tuple[
+    set[tuple[str, str]], set[tuple[str, str]], frozenset[tuple[str, str]],
+    frozenset[str], frozenset[str], frozenset[tuple[str, str]],
+]:
+    allowed = {
+        "escapers", "formatters", "unsafe_sinks", "unsafe_methods",
+        "template_methods", "jinja_environments",
+    }
+    if set(xss) != allowed:
+        raise ValueError("Catalogue de flux invalide : schéma xss inattendu.")
+    escapers = set(_qualified_names(xss["escapers"], "xss.escapers"))
+    formatters = set(_qualified_names(xss["formatters"], "xss.formatters"))
+    unsafe_sinks = _qualified_names(xss["unsafe_sinks"], "xss.unsafe_sinks")
+    unsafe_methods = _string_set(xss["unsafe_methods"], "xss.unsafe_methods")
+    template_methods = _string_set(xss["template_methods"], "xss.template_methods")
+    jinja_environments = _qualified_names(
+        xss["jinja_environments"], "xss.jinja_environments"
+    )
+    return escapers, formatters, unsafe_sinks, unsafe_methods, template_methods, jinja_environments
+
+
+def parse_flow_rules(data: Any) -> FlowRuleCatalog:
+    """Validate the supported YAML schema before exposing any rule to the engine."""
+    root = _mapping(data, "racine")
+    if set(root) != {"version", "frameworks", "sql", "ssrf", "xss"}:
+        raise ValueError("Catalogue de flux invalide : la racine exige version, frameworks, sql, ssrf et xss.")
+    if isinstance(root["version"], bool) or root["version"] != 1:
+        raise ValueError("Catalogue de flux invalide : version 1 attendue.")
+
+    request_fields, response_sinks, html_escapers, html_formatters = _parse_frameworks(
+        root["frameworks"]
+    )
+    sql = _mapping(root["sql"], "sql")
+    ssrf = _mapping(root["ssrf"], "ssrf")
+    xss = _mapping(root["xss"], "xss")
+    if set(sql) != {"sinks"} or set(ssrf) != {"sinks", "sink_keywords", "client_factories"}:
+        raise ValueError("Catalogue de flux invalide : schéma sql/ssrf inattendu.")
+
+    http_sinks = _parse_http_sinks(ssrf["sinks"])
     http_sink_keywords = _string_set(ssrf["sink_keywords"], "ssrf.sink_keywords")
     client_factories = _qualified_names(ssrf["client_factories"], "ssrf.client_factories")
-    html_escapers.update(_qualified_names(xss["escapers"], "xss.escapers"))
-    html_formatters.update(_qualified_names(xss["formatters"], "xss.formatters"))
-    unsafe_html_sinks = _qualified_names(xss["unsafe_sinks"], "xss.unsafe_sinks")
-    unsafe_html_methods = _string_set(xss["unsafe_methods"], "xss.unsafe_methods")
-    template_methods = _string_set(xss["template_methods"], "xss.template_methods")
-    jinja_environments = _qualified_names(xss["jinja_environments"], "xss.jinja_environments")
+    xss_escapers, xss_formatters, unsafe_sinks, unsafe_methods, template_methods, jinja_envs = (
+        _parse_xss_rules(xss)
+    )
+    html_escapers.update(xss_escapers)
+    html_formatters.update(xss_formatters)
 
     return FlowRuleCatalog(
         request_fields_by_framework=request_fields,
-        sql_sinks=sql_sinks,
+        sql_sinks=_string_set(sql["sinks"], "sql.sinks"),
         http_sinks=http_sinks,
         http_sink_keywords=http_sink_keywords,
         http_client_factories=client_factories,
         html_escapers=frozenset(html_escapers),
         html_formatters=frozenset(html_formatters),
         html_response_sinks=response_sinks,
-        unsafe_html_sinks=unsafe_html_sinks,
-        unsafe_html_methods=unsafe_html_methods,
+        unsafe_html_sinks=unsafe_sinks,
+        unsafe_html_methods=unsafe_methods,
         template_string_methods=template_methods,
-        jinja_environments=jinja_environments,
+        jinja_environments=jinja_envs,
     )
 
 
