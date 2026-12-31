@@ -597,8 +597,9 @@ class _CallRulesMixin:
         return False
 
 
-    def _check_call_xml_cookie_command(self, node: ast.Call, func: ast.AST, module: str | None, method: str | None) -> None:
-        # XXE : activation explicite des entités générales ou paramétriques SAX.
+    def _check_xml_external_entities(
+        self, node: ast.Call, module: str | None, method: str | None
+    ) -> None:
         if method == "setFeature" and len(node.args) >= 2:
             feature, enabled = node.args[0], node.args[1]
             if (
@@ -611,106 +612,131 @@ class _CallRulesMixin:
                     "Le parseur XML active les entités externes SAX ; un document XML non fiable peut provoquer une lecture de ressources locales ou des requêtes externes.",
                     "Désactiver les entités externes et utiliser un parseur durci, par exemple defusedxml, pour traiter les documents non fiables.",
                 )
-
-        # XXE : options dangereuses déclarées directement dans XMLParser(...).
-        if method in {"XMLParser", "XMLPullParser"} and module in {"lxml.etree", "etree"}:
-            enabled_options = {"resolve_entities", "load_dtd"}
-            if any(
-                keyword.arg in enabled_options
-                and isinstance(keyword.value, ast.Constant)
-                and keyword.value.value is True
-                for keyword in node.keywords
-            ):
-                self._flag(
-                    node, "XXE-001", SEV_HIGH,
-                    "Le parseur lxml active explicitement la résolution d'entités ou le chargement des DTD ; un XML non fiable peut accéder à des ressources locales ou externes.",
-                    "Désactiver resolve_entities et load_dtd, activer no_network et utiliser defusedxml lorsque c'est possible.",
-                )
-
-        # Cookies d'authentification : les attributs Secure et HttpOnly doivent être explicites.
-        if method == "set_cookie":
-            cookie_key = node.args[0] if node.args else None
-            secure = False
-            httponly = False
-            samesite_none = False
-
-            def option_from_expression(expression: ast.AST, option: str) -> ast.AST | None:
-                if isinstance(expression, ast.Dict):
-                    for key, value in zip(expression.keys, expression.values):
-                        if isinstance(key, ast.Constant) and key.value == option:
-                            return value
-                if isinstance(expression, ast.Name):
-                    function = getattr(self, "_active_function", None)
-                    if function is not None:
-                        for statement in function.body:
-                            if isinstance(statement, ast.Assign) and expression.id in {
-                                target.id for target in statement.targets if isinstance(target, ast.Name)
-                            } and isinstance(statement.value, ast.Dict):
-                                return option_from_expression(statement.value, option)
-                            if (
-                                isinstance(statement, ast.AnnAssign)
-                                and isinstance(statement.target, ast.Name)
-                                and statement.target.id == expression.id
-                                and isinstance(statement.value, ast.Dict)
-                            ):
-                                return option_from_expression(statement.value, option)
-                return None
-
-            option_values: dict[str, ast.AST] = {}
-            for keyword in node.keywords:
-                if keyword.arg in {"key", "name"}:
-                    cookie_key = keyword.value
-                elif keyword.arg is not None:
-                    option_values[keyword.arg] = keyword.value
-                else:
-                    for option in ("secure", "httponly", "samesite"):
-                        resolved = option_from_expression(keyword.value, option)
-                        if resolved is not None:
-                            option_values[option] = resolved
-
-            secure_value = option_values.get("secure")
-            httponly_value = option_values.get("httponly")
-            samesite_value = option_values.get("samesite")
-            secure = isinstance(secure_value, ast.Constant) and secure_value.value is True
-            httponly = isinstance(httponly_value, ast.Constant) and httponly_value.value is True
-            samesite_none = (
-                isinstance(samesite_value, ast.Constant)
-                and isinstance(samesite_value.value, str)
-                and samesite_value.value.lower() == "none"
+        if method not in {"XMLParser", "XMLPullParser"} or module not in {"lxml.etree", "etree"}:
+            return
+        dangerous_options = {"resolve_entities", "load_dtd"}
+        if any(
+            keyword.arg in dangerous_options
+            and isinstance(keyword.value, ast.Constant)
+            and keyword.value.value is True
+            for keyword in node.keywords
+        ):
+            self._flag(
+                node, "XXE-001", SEV_HIGH,
+                "Le parseur lxml active explicitement la résolution d'entités ou le chargement des DTD ; un XML non fiable peut accéder à des ressources locales ou externes.",
+                "Désactiver resolve_entities et load_dtd, activer no_network et utiliser defusedxml lorsque c'est possible.",
             )
-            if isinstance(cookie_key, ast.Constant) and isinstance(cookie_key.value, str):
-                cookie_name = cookie_key.value.lower()
-                sensitive_cookie = any(
-                    marker in cookie_name
-                    for marker in ("session", "auth", "token", "userid", "user_id", "jwt", "admin", "access", "refresh")
-                )
-            elif isinstance(cookie_key, ast.Attribute):
-                sensitive_cookie = cookie_key.attr.upper() in {"SESSION_COOKIE_NAME", "SESSION_COOKIE"}
-            elif isinstance(cookie_key, ast.Name):
-                sensitive_cookie = any(
-                    marker in cookie_key.id.lower()
-                    for marker in ("session", "auth", "token", "jwt", "access", "refresh")
-                )
-            else:
-                sensitive_cookie = False
-            if sensitive_cookie and samesite_none and not secure:
-                self._flag(
-                    node, "COOKIE-002", SEV_MEDIUM,
-                    f"Le cookie sensible « {ast.unparse(cookie_key) if cookie_key is not None else 'inconnu'} » utilise SameSite=None sans Secure.",
-                    "Définir secure=True lorsque SameSite=None est nécessaire ; sinon préférer SameSite=Lax ou Strict.",
-                )
-            if sensitive_cookie and (not secure or not httponly):
-                missing = []
-                if not secure:
-                    missing.append("Secure")
-                if not httponly:
-                    missing.append("HttpOnly")
-                self._flag(
-                    node, "COOKIE-001", SEV_MEDIUM,
-                    f"Le cookie sensible « {ast.unparse(cookie_key) if cookie_key is not None else 'inconnu'} » ne définit pas explicitement les attributs {' et '.join(missing)}.",
-                    "Définir secure=True et httponly=True pour les cookies d'authentification, puis choisir un SameSite adapté (Lax ou Strict lorsque possible).",
-                )
 
+    def _cookie_dict_for_name(self, name: str) -> ast.Dict | None:
+        function = getattr(self, "_active_function", None)
+        if function is None:
+            return None
+        for statement in function.body:
+            if isinstance(statement, ast.Assign):
+                names = {
+                    target.id for target in statement.targets if isinstance(target, ast.Name)
+                }
+                if name in names and isinstance(statement.value, ast.Dict):
+                    return statement.value
+            if (
+                isinstance(statement, ast.AnnAssign)
+                and isinstance(statement.target, ast.Name)
+                and statement.target.id == name
+                and isinstance(statement.value, ast.Dict)
+            ):
+                return statement.value
+        return None
+
+    def _cookie_option_expression(
+        self, expression: ast.AST, option: str, seen: set[str] | None = None
+    ) -> ast.AST | None:
+        visited = set() if seen is None else seen
+        if isinstance(expression, ast.Dict):
+            for key, value in zip(expression.keys, expression.values):
+                if isinstance(key, ast.Constant) and key.value == option:
+                    return value
+            return None
+        if not isinstance(expression, ast.Name) or expression.id in visited:
+            return None
+        dictionary = self._cookie_dict_for_name(expression.id)
+        if dictionary is None:
+            return None
+        return self._cookie_option_expression(dictionary, option, visited | {expression.id})
+
+    def _cookie_options(
+        self, node: ast.Call
+    ) -> tuple[ast.AST | None, dict[str, ast.AST]]:
+        cookie_key = node.args[0] if node.args else None
+        option_values: dict[str, ast.AST] = {}
+        for keyword in node.keywords:
+            if keyword.arg in {"key", "name"}:
+                cookie_key = keyword.value
+            elif keyword.arg is not None:
+                option_values[keyword.arg] = keyword.value
+            else:
+                for option in ("secure", "httponly", "samesite"):
+                    resolved = self._cookie_option_expression(keyword.value, option)
+                    if resolved is not None:
+                        option_values[option] = resolved
+        return cookie_key, option_values
+
+    @staticmethod
+    def _is_sensitive_cookie(cookie_key: ast.AST | None) -> bool:
+        if isinstance(cookie_key, ast.Constant) and isinstance(cookie_key.value, str):
+            cookie_name = cookie_key.value.lower()
+            return any(
+                marker in cookie_name
+                for marker in (
+                    "session", "auth", "token", "userid", "user_id",
+                    "jwt", "admin", "access", "refresh",
+                )
+            )
+        if isinstance(cookie_key, ast.Attribute):
+            return cookie_key.attr.upper() in {"SESSION_COOKIE_NAME", "SESSION_COOKIE"}
+        if isinstance(cookie_key, ast.Name):
+            return any(
+                marker in cookie_key.id.lower()
+                for marker in ("session", "auth", "token", "jwt", "access", "refresh")
+            )
+        return False
+
+    def _check_cookie_attributes(self, node: ast.Call, method: str | None) -> None:
+        if method != "set_cookie":
+            return
+        cookie_key, options = self._cookie_options(node)
+        secure_value = options.get("secure")
+        httponly_value = options.get("httponly")
+        samesite_value = options.get("samesite")
+        secure = isinstance(secure_value, ast.Constant) and secure_value.value is True
+        httponly = isinstance(httponly_value, ast.Constant) and httponly_value.value is True
+        samesite_none = (
+            isinstance(samesite_value, ast.Constant)
+            and isinstance(samesite_value.value, str)
+            and samesite_value.value.lower() == "none"
+        )
+        if not self._is_sensitive_cookie(cookie_key):
+            return
+        cookie_name = ast.unparse(cookie_key) if cookie_key is not None else "inconnu"
+        if samesite_none and not secure:
+            self._flag(
+                node, "COOKIE-002", SEV_MEDIUM,
+                f"Le cookie sensible « {cookie_name} » utilise SameSite=None sans Secure.",
+                "Définir secure=True lorsque SameSite=None est nécessaire ; sinon préférer SameSite=Lax ou Strict.",
+            )
+        if secure and httponly:
+            return
+        missing = []
+        if not secure:
+            missing.append("Secure")
+        if not httponly:
+            missing.append("HttpOnly")
+        self._flag(
+            node, "COOKIE-001", SEV_MEDIUM,
+            f"Le cookie sensible « {cookie_name} » ne définit pas explicitement les attributs {' et '.join(missing)}.",
+            "Définir secure=True et httponly=True pour les cookies d'authentification, puis choisir un SameSite adapté (Lax ou Strict lorsque possible).",
+        )
+
+    def _check_uploaded_file_save(self, node: ast.Call, func: ast.AST) -> None:
         if (
             isinstance(func, ast.Attribute)
             and func.attr == "save"
@@ -724,70 +750,99 @@ class _CallRulesMixin:
                 "Appliquer werkzeug.utils.secure_filename() au nom, générer si possible un nom de stockage côté serveur et vérifier que le chemin final reste dans le répertoire autorisé.",
             )
 
-        if method in SQL_SINKS:
-            # DB-API, SQLAlchemy and local wrappers do not all use the same
-            # parameter name for their SQL statement argument.
-            arg = node.args[0] if node.args else next(
-                (
-                    keyword.value for keyword in node.keywords
-                    if keyword.arg in {"sql", "query", "statement", "operation", "raw_query"}
-                ),
-                None,
-            )
-            kind = self._dynamic_sql_kind(arg) if arg is not None else None
-            if kind == "f-string":
-                self._flag(
-                    node, "SQLI-001", SEV_CRITICAL,
-                    "Requête SQL construite avec une f-string : injection SQL possible.",
-                    'Utiliser une requête paramétrée : cursor.execute("... WHERE id = %s", (valeur,)).',
-                )
-            elif kind == "concaténation/formatage":
-                self._flag(
-                    node, "SQLI-002", SEV_CRITICAL,
-                    "Requête SQL construite par concaténation/formatage : injection SQL possible.",
-                    "Utiliser des paramètres de requête au lieu de concaténer la valeur.",
-                )
+    def _sql_sink_argument(self, node: ast.Call) -> ast.AST | None:
+        if node.args:
+            return node.args[0]
+        return next(
+            (
+                keyword.value for keyword in node.keywords
+                if keyword.arg in {"sql", "query", "statement", "operation", "raw_query"}
+            ),
+            None,
+        )
 
-        if module == "os" and method == "system":
-            command = node.args[0] if node.args else None
-            # Une chaîne littérale ne peut pas contenir de donnée contrôlée par
-            # l'appelant ; conserver l'alerte pour les variables et expressions.
-            if not (isinstance(command, ast.Constant) and isinstance(command.value, str)):
-                self._flag(
-                    node, "CMD-001", SEV_CRITICAL,
-                    "os.system() exécute une commande shell dynamique : risque d'injection de commandes.",
-                    "Préférer subprocess.run([...], shell=False) avec une liste d'arguments.",
-                )
-
-        if module == "subprocess" and method in {"run", "Popen", "call", "check_call", "check_output"}:
-            shell_enabled = any(
-                kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True
-                for kw in node.keywords
-            )
-            command = node.args[0] if node.args else next(
-                (kw.value for kw in node.keywords if kw.arg == "args"),
-                None,
-            )
-            # A fixed string cannot carry attacker-controlled shell metacharacters.
-            # Keep conservative reporting for variables, expressions and unknown values.
-            if shell_enabled and not (
-                isinstance(command, ast.Constant) and isinstance(command.value, str)
-            ):
-                self._flag(
-                    node, "CMD-002", SEV_HIGH,
-                    "subprocess avec shell=True et commande dynamique : injection de commandes possible.",
-                    "Garder shell=False et passer les arguments sous forme de liste.",
-                )
-
-        if (module == "os" and method == "popen") or (
-            module == "asyncio" and method == "create_subprocess_shell"
-        ):
-            api_name = "os.popen()" if module == "os" else "asyncio.create_subprocess_shell()"
+    def _check_sql_sink(self, node: ast.Call, method: str | None) -> None:
+        if method not in SQL_SINKS:
+            return
+        argument = self._sql_sink_argument(node)
+        kind = self._dynamic_sql_kind(argument) if argument is not None else None
+        if kind == "f-string":
             self._flag(
-                node, "CMD-003", SEV_HIGH,
-                f"{api_name} lance une commande via un shell : risque d'injection de commandes.",
-                "Éviter les API qui invoquent un shell ; préférer subprocess avec une liste d'arguments et shell=False.",
+                node, "SQLI-001", SEV_CRITICAL,
+                "Requête SQL construite avec une f-string : injection SQL possible.",
+                'Utiliser une requête paramétrée : cursor.execute("... WHERE id = %s", (valeur,)).',
             )
+        elif kind == "concaténation/formatage":
+            self._flag(
+                node, "SQLI-002", SEV_CRITICAL,
+                "Requête SQL construite par concaténation/formatage : injection SQL possible.",
+                "Utiliser des paramètres de requête au lieu de concaténer la valeur.",
+            )
+
+    def _check_os_system(self, node: ast.Call, module: str | None, method: str | None) -> None:
+        if module != "os" or method != "system":
+            return
+        command = node.args[0] if node.args else None
+        if isinstance(command, ast.Constant) and isinstance(command.value, str):
+            return
+        self._flag(
+            node, "CMD-001", SEV_CRITICAL,
+            "os.system() exécute une commande shell dynamique : risque d'injection de commandes.",
+            "Préférer subprocess.run([...], shell=False) avec une liste d'arguments.",
+        )
+
+    def _check_subprocess_shell(
+        self, node: ast.Call, module: str | None, method: str | None
+    ) -> None:
+        if module != "subprocess" or method not in {
+            "run", "Popen", "call", "check_call", "check_output"
+        }:
+            return
+        shell_enabled = any(
+            keyword.arg == "shell"
+            and isinstance(keyword.value, ast.Constant)
+            and keyword.value.value is True
+            for keyword in node.keywords
+        )
+        command = node.args[0] if node.args else next(
+            (keyword.value for keyword in node.keywords if keyword.arg == "args"),
+            None,
+        )
+        if not shell_enabled or (
+            isinstance(command, ast.Constant) and isinstance(command.value, str)
+        ):
+            return
+        self._flag(
+            node, "CMD-002", SEV_HIGH,
+            "subprocess avec shell=True et commande dynamique : injection de commandes possible.",
+            "Garder shell=False et passer les arguments sous forme de liste.",
+        )
+
+    def _check_shell_apis(
+        self, node: ast.Call, module: str | None, method: str | None
+    ) -> None:
+        if not (
+            (module == "os" and method == "popen")
+            or (module == "asyncio" and method == "create_subprocess_shell")
+        ):
+            return
+        api_name = "os.popen()" if module == "os" else "asyncio.create_subprocess_shell()"
+        self._flag(
+            node, "CMD-003", SEV_HIGH,
+            f"{api_name} lance une commande via un shell : risque d'injection de commandes.",
+            "Éviter les API qui invoquent un shell ; préférer subprocess avec une liste d'arguments et shell=False.",
+        )
+
+    def _check_call_xml_cookie_command(
+        self, node: ast.Call, func: ast.AST, module: str | None, method: str | None
+    ) -> None:
+        self._check_xml_external_entities(node, module, method)
+        self._check_cookie_attributes(node, method)
+        self._check_uploaded_file_save(node, func)
+        self._check_sql_sink(node, method)
+        self._check_os_system(node, module, method)
+        self._check_subprocess_shell(node, module, method)
+        self._check_shell_apis(node, module, method)
 
 
     def _check_call_output_deserialization(self, node: ast.Call, func: ast.AST, module: str | None, method: str | None) -> None:
