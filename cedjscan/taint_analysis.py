@@ -160,8 +160,8 @@ class _TaintAnalysisMixin:
         if not isinstance(item, ast.Attribute) or not isinstance(item.value, ast.Name):
             return False
         name = item.value.id
-        if name in {"self", "cls"}:
-            return item.attr in self.dynamic_sql_self_attrs
+        if name in {"self", "cls"} and item.attr in self.dynamic_sql_self_attrs:
+            return True
         canonical = self._canonical_instance(name)
         return item.attr in self.instance_sql_attrs.get(canonical, {})
 
@@ -217,7 +217,9 @@ class _TaintAnalysisMixin:
             return self.dynamic_sql_names.get(node.id)
         if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
             if node.value.id in {"self", "cls"}:
-                return self.dynamic_sql_self_attrs.get(node.attr)
+                self_kind = self.dynamic_sql_self_attrs.get(node.attr)
+                if self_kind:
+                    return self_kind
             canonical = self._canonical_instance(node.value.id)
             return self.instance_sql_attrs.get(canonical, {}).get(node.attr)
         return None
