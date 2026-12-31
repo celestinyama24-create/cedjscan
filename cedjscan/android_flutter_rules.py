@@ -174,7 +174,7 @@ def _advance_dart_string(
     if triple and source.startswith(quote * 3, index):
         return index + 3, None, False
     if not triple and source[index] == quote and (
-        index == 0 or source[index - 1] != "\\\\"
+        index == 0 or source[index - 1] != "\\"
     ):
         return index + 1, None, False
     return index + 1, quote, triple
