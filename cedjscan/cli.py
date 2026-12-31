@@ -25,6 +25,7 @@ from .report import build_report
 from .severity import SEVERITY_ORDER
 from .history import default_history_dir, list_history, load_history, save_report
 from .git_history import GitHistoryScanError, scan_git_history
+from .incremental_scan import IncrementalScanError, changed_files_and_dependents
 
 EXIT_CLEAN = 0
 EXIT_FINDINGS = 1
@@ -144,6 +145,10 @@ def _main(argv: Optional[List[str]] = None) -> int:
         help="Analyser aussi les lignes ajoutées dans les 500 derniers commits Git (dépôt local uniquement).",
     )
     parser.add_argument(
+        "--changed-since", metavar="GIT_REF",
+        help="Analyser les fichiers modifiés depuis une référence Git et leurs dépendants Python.",
+    )
+    parser.add_argument(
         "--workers", type=int, default=None, metavar="N",
         help="Nombre de processus d’analyse (1 à 4 ; défaut : automatique). Utilisez 1 pour le mode séquentiel.",
     )
@@ -178,7 +183,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
         parser.error("--port doit être compris entre 1 et 65535.")
     if args.web:
         if (args.path or args.json or args.pdf or args.sarif or args.baseline
-                or args.client or args.engagement or args.dependencies or args.dependencies_offline or args.dependency_cache_dir or args.git_history or args.history
+                or args.client or args.engagement or args.dependencies or args.dependencies_offline or args.dependency_cache_dir or args.git_history or args.changed_since or args.history
                 or args.show_history or args.no_history or args.workers is not None or args.min_confidence is not None or args.fail_on is not None or args.config or args.fix or args.apply):
             parser.error("--web ne se combine pas avec les options d'analyse ou d'historique.")
         try:
@@ -202,7 +207,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
     if args.history and args.show_history:
         parser.error("--history et --show-history ne peuvent pas être utilisés ensemble.")
     if args.history or args.show_history:
-        if args.path or args.json or args.pdf or args.sarif or args.baseline or args.dependencies or args.no_history or args.workers is not None or args.min_confidence is not None or args.fail_on is not None or args.config or args.fix or args.apply:
+        if args.path or args.json or args.pdf or args.sarif or args.baseline or args.dependencies or args.changed_since or args.no_history or args.workers is not None or args.min_confidence is not None or args.fail_on is not None or args.config or args.fix or args.apply:
             parser.error("Les commandes d'historique ne se combinent pas avec les options d'analyse.")
         try:
             if args.history:
@@ -225,6 +230,10 @@ def _main(argv: Optional[List[str]] = None) -> int:
     if not root.is_file() and not root.is_dir():
         parser.error(translate("cli.path_unsupported", args.language, path=root))
 
+    if args.changed_since and (args.fix or args.apply):
+        parser.error("--changed-since ne se combine pas avec --fix ou --apply.")
+    if args.changed_since and not root.is_dir():
+        parser.error("--changed-since nécessite un répertoire de dépôt Git.")
     if args.git_history and (args.fix or args.apply):
         parser.error("--git-history ne se combine pas avec --fix ou --apply.")
     if args.git_history and not root.is_dir():
@@ -232,7 +241,13 @@ def _main(argv: Optional[List[str]] = None) -> int:
 
     try:
         config = load_scan_config(root, args.config)
-        result = (
+        included_paths = changed_files_and_dependents(root, args.changed_since) if args.changed_since else None
+        if args.changed_since:
+            print(f\"Analyse incrémentale : {len(included_paths)} fichier(s) modifié(s) ou dépendant(s).\", file=sys.stderr)
+        scan_options = {\"config\": config, \"included_paths\": included_paths}
+        if args.workers is not None:
+            scan_options[\"workers\"] = args.workers
+        result = scan_directory(root, **scan_options) if args.changed_since else (
             scan_directory(root, config=config)
             if args.workers is None
             else scan_directory(root, config=config, workers=args.workers)
@@ -240,7 +255,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
         if args.git_history:
             history_count = scan_git_history(root, result)
             print(f"Historique Git : {history_count} constat(s) supplémentaire(s).", file=sys.stderr)
-    except (ConfigError, SuppressionError, GitHistoryScanError) as exc:
+    except (ConfigError, SuppressionError, GitHistoryScanError, IncrementalScanError) as exc:
         print(str(exc), file=sys.stderr)
         return EXIT_ERROR
 
