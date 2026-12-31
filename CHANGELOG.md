@@ -1,7 +1,6 @@
 ## [Unreleased]
 - Phase 4.2 validée : analyse parallèle déterministe jusqu'à quatre processus, résultats identiques au mode séquentiel et gain mesuré ≥2× ; CI complète : 943 tests sur Python 3.10–3.14, couverture 95,07 %, ruff/mypy et contrôles de sécurité réussis.
 - Phase 4.3 en cours : ajout de `--changed-since <git-ref>`, calcul des fichiers modifiés et des dépendants Python transitifs ; les modules de contexte restent disponibles pour préserver l'analyse inter-fichiers.
-- Phase 4.2 en cours de validation : parallélisme déterministe par fichier (jusqu'à quatre workers), fusion des résultats triés et comparaison séquentiel/parallèle. Le benchmark impose un gain mesuré ≥2× ; aucune validation déclarée avant réussite de la CI complète.
 - Optimisation de la préparation AST sans supprimer les résumés inter-fichiers : les modules importés localement conservent leurs résumés pour la propagation taint et l'invalidation correcte du cache.
 - Phase 4.1 terminée : cache local automatique par empreinte SHA-256 de chaque fichier, version du moteur et résumés des modules importés ; invalidation des consommateurs dépendants, groupe de migrations SQL et écritures atomiques.
 - Seconde analyse inchangée validée sous 10 % du temps de la première ; 937 tests sur Python 3.10–3.14, couverture de 95,39 % à 95,43 %, 12 contrôles CI réussis.
