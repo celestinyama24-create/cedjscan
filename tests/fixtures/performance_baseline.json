@@ -1,0 +1,7 @@
+{
+  "baseline_seconds": 2.403,
+  "lines": 100000,
+  "files": 100,
+  "workers": 4,
+  "runner": "ubuntu-22.04 / Python 3.12"
+}
