@@ -50,6 +50,3 @@ source = ["cedjscan"]
 [tool.coverage.report]
 precision = 2
 fail_under = 95
-
-[tool.setuptools.package-data]
-cedjscan = ["rules/*.yaml"]
