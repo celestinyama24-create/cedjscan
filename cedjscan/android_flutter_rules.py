@@ -154,12 +154,12 @@ def _blank_comment_range(
     source: str, output: list[str], start: int, end: int
 ) -> None:
     for position in range(start, end):
-        if source[position] != "\\n":
+        if source[position] != "\n":
             output[position] = " "
 
 
 def _line_comment_end(source: str, start: int) -> int:
-    end = source.find("\\n", start)
+    end = source.find("\n", start)
     return len(source) if end < 0 else end
 
 
