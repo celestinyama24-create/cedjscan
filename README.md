@@ -507,3 +507,17 @@ Les modifications non validées (indexées ou dans le répertoire de travail) so
 
 La CI génère un projet Python de **100 000 lignes réparties sur 100 fichiers** et répète trois analyses avec quatre processus, sans réutiliser le cache ; la médiane des trois mesures est retenue. Le scan doit rester sous 30 secondes. Une référence mesurée sur le runner Ubuntu 22.04 / Python 3.12 fixe aussi une alerte de régression à +20 % : référence initiale 3,034 s, seuil actuel 3,641 s. Le rapport JSON est publié comme artefact de la CI. Ces temps sont des mesures du runner CI, pas une promesse de durée identique sur toutes les machines.
 
+
+
+## Catalogue YAML des flux de sécurité (phase 5.1)
+
+Les sources de requêtes, les puits et les assainisseurs des trois familles SQLi, SSRF et XSS sont centralisés dans `cedjscan/rules/flow_rules.yaml` :
+
+- **Sources** : champs de requête utilisés par Django, Flask, FastAPI et aiohttp.
+- **SQLi** : noms des méthodes considérées comme puits SQL.
+- **SSRF** : modules, méthodes, position de l'argument URL et fabriques de clients HTTP reconnus.
+- **XSS** : fonctions d'échappement HTML et formateurs sûrs reconnus.
+
+Le moteur charge ce fichier avec `yaml.safe_load`, valide sa version et son schéma avant toute utilisation, puis conserve le catalogue en mémoire. Le fichier YAML est inclus dans les distributions wheel et sdist. Cette séparation permet d'ajouter ou de corriger un nom de source, de puits ou d'assainisseur dans les données sans modifier le moteur AST ; les décisions d'analyse et le suivi du flux restent exécutés par le code Python.
+
+Les tests vérifient les quatre familles de sources framework, les positions des arguments HTTP, les assainisseurs et la conservation des constats SSRF existants.
