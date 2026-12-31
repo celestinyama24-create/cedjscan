@@ -36,8 +36,10 @@ def test_changed_file_includes_direct_and_transitive_python_dependents(tmp_path)
         ["git", "-C", str(root), "rev-parse", "HEAD"],
         check=True, capture_output=True, text=True,
     ).stdout.strip()
-    (root / "shared.py").write_text(
-        "def helper(value):\n    return str(value)\n", encoding="utf-8"
+    shared_file = root / "shared.py"
+    shared_file.write_text(
+        shared_file.read_text(encoding="utf-8").replace("return value", "return str(value)"),
+        encoding="utf-8",
     )
     selected = changed_files_and_dependents(root, baseline)
     assert selected == {root / "shared.py", root / "middle.py", root / "app.py"}
@@ -49,8 +51,10 @@ def test_incremental_scan_excludes_unaffected_python_files(tmp_path):
         ["git", "-C", str(root), "rev-parse", "HEAD"],
         check=True, capture_output=True, text=True,
     ).stdout.strip()
-    (root / "shared.py").write_text(
-        "def helper(value):\n    return str(value)\n", encoding="utf-8"
+    shared_file = root / "shared.py"
+    shared_file.write_text(
+        shared_file.read_text(encoding="utf-8").replace("return value", "return str(value)"),
+        encoding="utf-8",
     )
     selected = changed_files_and_dependents(root, baseline)
     result = scan_directory(root, included_paths=selected, use_cache=False, workers=1)
@@ -94,8 +98,10 @@ def test_cli_changed_since_limits_findings_to_changed_dependency_closure(tmp_pat
         ["git", "-C", str(root), "rev-parse", "HEAD"],
         check=True, capture_output=True, text=True,
     ).stdout.strip()
-    (root / "shared.py").write_text(
-        "def helper(value):\n    return str(value)\n", encoding="utf-8"
+    shared_file = root / "shared.py"
+    shared_file.write_text(
+        shared_file.read_text(encoding="utf-8").replace("return value", "return str(value)"),
+        encoding="utf-8",
     )
 
     code = main([str(root), "--changed-since", baseline, "--json", "--no-history"])
