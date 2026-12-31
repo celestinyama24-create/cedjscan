@@ -69,7 +69,7 @@ Dernière mise à jour : 2026-12-31
 - Limites documentées : valeurs Android résolues depuis les ressources, validation dynamique des routes de deep link, alias indirects de SharedPreferences et analyse interprocédurale Dart ne sont pas couverts. Les règles restent expérimentales.
 - CI Phase 3.2 : 833 tests réussis sur Python 3.10 à 3.14 ; couverture 95,32 % sur Python 3.12 ; module Android/Flutter à 100 % ; ruff/mypy, auto-analyse, corpus, scans propres, banc caché/référence et benchmark d'accès réussis.
 
-**Phases 2, 3.1 à 3.4 et 4.1 à 4.4 terminées. Phase en cours : 5.1 — règles pilotées par des données YAML.**
+**Phases 2, 3.1 à 3.4, 4.1 à 4.4 et 5.1 terminées. Phase en cours : 5.2 — fuzzing de 10 000 entrées.**
 
 ### Phase 3.3 — détection des secrets (terminée)
 - `SEC-001` reconnaît les formats de jetons Telegram, Stripe (live/test), GitHub (classiques et fine-grained) et JWT ; ajoute une mesure d'entropie de Shannon pour les longues valeurs dans un contexte sensible et des exclusions pour placeholders, URL et valeurs faibles.
