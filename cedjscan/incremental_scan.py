@@ -83,13 +83,23 @@ def changed_files_and_dependents(root: Path, git_ref: str) -> set[Path]:
         raise IncrementalScanError(f"Référence Git invalide : {git_ref}") from exc
     status = _git(root, "diff", "--name-status", "--find-renames", git_ref, "--")
     changed: set[Path] = set()
+    deleted_python_paths: set[Path] = set()
+    renamed_module_aliases: dict[str, Path] = {}
     for line in status.splitlines():
         fields = line.split("\t")
         if len(fields) < 2:
             continue
         status_code = fields[0]
-        relative = fields[-1]
-        candidate = (root / relative).resolve()
+        if status_code.startswith("R") and len(fields) >= 3:
+            old_path = (root / fields[1]).resolve()
+            candidate = (root / fields[2]).resolve()
+            if old_path.suffix.lower() == ".py" and candidate.suffix.lower() == ".py":
+                renamed_module_aliases[_module_name(old_path, root)] = candidate
+        else:
+            candidate = (root / fields[-1]).resolve()
+            if status_code.startswith("D") and candidate.suffix.lower() == ".py":
+                deleted_python_paths.add(candidate)
+                continue
         try:
             candidate.relative_to(root)
         except ValueError:
@@ -102,13 +112,18 @@ def changed_files_and_dependents(root: Path, git_ref: str) -> set[Path]:
     python_files = sorted(root.rglob("*.py"))
     python_files = [path.resolve() for path in python_files if not path.is_symlink()]
     modules = {_module_name(path, root): path for path in python_files}
+    modules.update(renamed_module_aliases)
+    modules.update({_module_name(path, root): path for path in deleted_python_paths})
     reverse: dict[Path, set[Path]] = defaultdict(set)
     for importer in python_files:
         for dependency in _imports(importer, root, modules):
             reverse[dependency].add(importer)
 
     selected = set(changed)
-    queue = deque(path for path in changed if path.suffix.lower() == ".py")
+    queue = deque(
+        [path for path in changed if path.suffix.lower() == ".py"]
+        + sorted(deleted_python_paths)
+    )
     while queue:
         dependency = queue.popleft()
         for dependent in sorted(reverse.get(dependency, set())):
