@@ -69,7 +69,7 @@ Dernière mise à jour : 2026-12-31
 - Limites documentées : valeurs Android résolues depuis les ressources, validation dynamique des routes de deep link, alias indirects de SharedPreferences et analyse interprocédurale Dart ne sont pas couverts. Les règles restent expérimentales.
 - CI Phase 3.2 : 833 tests réussis sur Python 3.10 à 3.14 ; couverture 95,32 % sur Python 3.12 ; module Android/Flutter à 100 % ; ruff/mypy, auto-analyse, corpus, scans propres, banc caché/référence et benchmark d'accès réussis.
 
-**Phases 2, 3.1 à 3.4 et 4.1 à 4.4 terminées. Phase suivante : 5.1 — règles pilotées par des données YAML.**
+**Phases 2, 3.1 à 3.4 et 4.1 à 4.4 terminées. Phase en cours : 5.1 — règles pilotées par des données YAML.**
 
 ### Phase 3.3 — détection des secrets (terminée)
 - `SEC-001` reconnaît les formats de jetons Telegram, Stripe (live/test), GitHub (classiques et fine-grained) et JWT ; ajoute une mesure d'entropie de Shannon pour les longues valeurs dans un contexte sensible et des exclusions pour placeholders, URL et valeurs faibles.
@@ -111,6 +111,11 @@ Dernière mise à jour : 2026-12-31
 - Trois mesures indépendantes sont réalisées ; la médiane est comparée à la limite absolue de 30 secondes et à la référence +20 %. Le rapport JSON est téléversé comme artefact CI.
 - Référence de calibration Ubuntu 22.04 / Python 3.12 : 3,034 s ; seuil de régression : 3,641 s. Exécution de contrôle avec référence : médiane 1,728 s, zéro constat, porte réussie.
 - CI finale de la phase : banc 100k réussi, tests multi-Python et contrôles de qualité/sécurité réussis. Le benchmark CPU de 4.2 conserve son seuil ≥2× et s'exécute sur Python 3.12 uniquement ; les tests fonctionnels restent dans toute la matrice.
+
+### Phase 5.1 — règles pilotées par des données YAML (en cours)
+- Périmètre : sources de requêtes, puits HTTP/SQL/HTML et assainisseurs HTML pour Flask, Django, FastAPI et aiohttp.
+- Objectif de compatibilité : trois familles de flux migrées vers la configuration YAML, avec sorties strictement identiques au moteur actuel ; ajout d'un puits ou assainisseur par modification du YAML seulement.
+- Hypothèse technique à valider : chargement strict avec `yaml.safe_load`, schéma/version explicites et tests de configuration invalide ; aucune évaluation de code depuis les règles.
 
 ### Phases restantes
 - Phase 5.1 : migrer les sources, puits et assainisseurs vers des règles YAML pour Django, Flask, FastAPI et aiohttp, sans changement des résultats existants.
