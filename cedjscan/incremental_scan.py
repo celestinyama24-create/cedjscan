@@ -93,8 +93,19 @@ def changed_files_and_dependents(root: Path, git_ref: str) -> set[Path]:
         if status_code.startswith("R") and len(fields) >= 3:
             old_path = root / fields[1]
             candidate = root / fields[2]
-            if old_path.suffix.lower() == ".py" and candidate.suffix.lower() == ".py":
-                renamed_module_aliases[_module_name(old_path, root)] = candidate.resolve()
+            if (
+                old_path.suffix.lower() == ".py"
+                and candidate.suffix.lower() == ".py"
+                and candidate.is_file()
+                and not candidate.is_symlink()
+            ):
+                resolved_candidate = candidate.resolve()
+                try:
+                    resolved_candidate.relative_to(root)
+                except ValueError:
+                    pass
+                else:
+                    renamed_module_aliases[_module_name(old_path, root)] = resolved_candidate
         else:
             candidate = root / fields[-1]
             if status_code.startswith("D") and candidate.suffix.lower() == ".py":
