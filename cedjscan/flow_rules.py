@@ -129,7 +129,7 @@ def parse_flow_rules(data: Any) -> FlowRuleCatalog:
     """Validate the supported YAML schema before exposing any rule to the engine."""
     root = _mapping(data, "racine")
     if set(root) != {"version", "frameworks", "sql", "ssrf", "xss"}:
-        raise ValueError("Catalogue de flux invalide : clés de racine inattendues.")
+        raise ValueError("Catalogue de flux invalide : la racine exige version, frameworks, sql, ssrf et xss.")
     if isinstance(root["version"], bool) or root["version"] != 1:
         raise ValueError("Catalogue de flux invalide : version 1 attendue.")
 
