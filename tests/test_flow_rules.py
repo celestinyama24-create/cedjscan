@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import ast
+
+import cedjscan.flow_rules as flow_rules
 from importlib.resources import files
 
 import pytest
@@ -193,3 +195,166 @@ def test_new_sql_sink_can_be_added_in_yaml_without_engine_changes(tmp_path, monk
     )
     result = scan_directory(tmp_path, use_cache=False, workers=1)
     assert "SQLI-002" in {finding.rule for finding in result.findings}
+
+
+def _flow_rule_document():
+    return yaml.safe_load(
+        files("cedjscan").joinpath("rules/flow_rules.yaml").read_text(encoding="utf-8")
+    )
+
+
+def test_catalogue_parser_rejects_invalid_root_and_source_fields():
+    with pytest.raises(ValueError, match="racine"):
+        parse_flow_rules(None)
+
+    data = _flow_rule_document()
+    data["frameworks"]["flask"]["request_fields"] = "args"
+    with pytest.raises(ValueError, match="liste de chaînes"):
+        parse_flow_rules(data)
+
+    data = _flow_rule_document()
+    data["frameworks"]["flask"]["request_fields"] = ["args", "args"]
+    with pytest.raises(ValueError, match="doublon"):
+        parse_flow_rules(data)
+
+    data = _flow_rule_document()
+    data["xss"]["escapers"] = ["not-qualified"]
+    with pytest.raises(ValueError, match="Nom qualifié"):
+        parse_flow_rules(data)
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda sink: sink.update(extra=True), "Clé inconnue"),
+        (lambda sink: sink.update(module=None), "module et une méthode"),
+        (lambda sink: sink.update(body_index=-1), "body_index"),
+        (lambda sink: sink.update(body_keywords="content"), "body_keywords"),
+        (lambda sink: sink.update(body_keywords=["content", "content"]), "Doublon"),
+        (lambda sink: sink.update(require_html_media_type="yes"), "booléen"),
+    ],
+)
+def test_response_sink_schema_is_validated(change, message):
+    data = _flow_rule_document()
+    change(data["frameworks"]["flask"]["html_response_sinks"][0])
+    with pytest.raises(ValueError, match=message):
+        parse_flow_rules(data)
+
+
+def test_framework_catalogue_rejects_unknown_missing_and_duplicate_entries():
+    data = _flow_rule_document()
+    data["frameworks"]["flask"]["unknown"] = []
+    with pytest.raises(ValueError, match="Clés inconnues"):
+        parse_flow_rules(data)
+
+    data = _flow_rule_document()
+    del data["frameworks"]["flask"]["request_fields"]
+    with pytest.raises(ValueError, match="request_fields manquant"):
+        parse_flow_rules(data)
+
+    data = _flow_rule_document()
+    data["frameworks"]["flask"]["html_response_sinks"] = "flask.Response"
+    with pytest.raises(ValueError, match="doit être une liste"):
+        parse_flow_rules(data)
+
+    data = _flow_rule_document()
+    data["frameworks"]["django"]["html_response_sinks"].append(
+        data["frameworks"]["flask"]["html_response_sinks"][0]
+    )
+    with pytest.raises(ValueError, match="dupliqué"):
+        parse_flow_rules(data)
+
+    data = _flow_rule_document()
+    data["frameworks"]["flask"]["html_format_sanitizers"] = {}
+    with pytest.raises(ValueError, match="doit être une liste"):
+        parse_flow_rules(data)
+
+    data = _flow_rule_document()
+    data["frameworks"]["flask"]["html_format_sanitizers"] = [
+        {"module": "custom", "method": "format"}
+    ]
+    with pytest.raises(ValueError, match="format_arg"):
+        parse_flow_rules(data)
+
+    data = _flow_rule_document()
+    data["frameworks"]["flask"]["html_format_sanitizers"] = [
+        {"module": "", "method": "format", "format_arg": 0}
+    ]
+    with pytest.raises(ValueError, match="Module/méthode"):
+        parse_flow_rules(data)
+
+    data = _flow_rule_document()
+    data["frameworks"]["flask"]["html_format_sanitizers"] = [
+        {"module": "custom", "method": "format", "format_arg": -1}
+    ]
+    with pytest.raises(ValueError, match="format_arg"):
+        parse_flow_rules(data)
+
+    data = _flow_rule_document()
+    formatter = data["frameworks"]["django"]["html_format_sanitizers"][0]
+    data["frameworks"]["flask"]["html_format_sanitizers"] = [formatter]
+    with pytest.raises(ValueError, match="dupliqué"):
+        parse_flow_rules(data)
+
+
+def test_sql_ssrf_and_xss_catalogue_sections_reject_invalid_shapes():
+    data = _flow_rule_document()
+    data["sql"]["unexpected"] = []
+    with pytest.raises(ValueError, match="schéma sql/ssrf"):
+        parse_flow_rules(data)
+
+    data = _flow_rule_document()
+    data["xss"]["unexpected"] = []
+    with pytest.raises(ValueError, match="schéma xss"):
+        parse_flow_rules(data)
+
+    data = _flow_rule_document()
+    data["ssrf"]["sinks"] = []
+    with pytest.raises(ValueError, match="ssrf.sinks doit être un objet"):
+        parse_flow_rules(data)
+
+    data = _flow_rule_document()
+    data["ssrf"]["sinks"]["custom"] = []
+    with pytest.raises(ValueError, match="module HTTP ou méthodes"):
+        parse_flow_rules(data)
+
+    data = _flow_rule_document()
+    data["ssrf"]["sinks"]["requests"]["get"] = -1
+    with pytest.raises(ValueError, match="arguments HTTP invalides"):
+        parse_flow_rules(data)
+
+
+def test_yaml_parse_errors_fail_closed(monkeypatch):
+    class InvalidResource:
+        def joinpath(self, _name):
+            return self
+
+        def read_text(self, encoding="utf-8"):
+            return "version: ["
+
+    monkeypatch.setattr(flow_rules, "files", lambda _package: InvalidResource())
+    flow_rules.load_flow_rules.cache_clear()
+    try:
+        with pytest.raises(ValueError, match="catalogue YAML des flux"):
+            flow_rules.load_flow_rules()
+    finally:
+        flow_rules.load_flow_rules.cache_clear()
+
+
+def test_custom_unsafe_html_sink_is_configurable_without_engine_changes(tmp_path, monkeypatch):
+    from cedjscan import call_rules
+
+    raw = _flow_rule_document()
+    raw["xss"]["unsafe_sinks"].append("custom_html.mark_as_safe")
+    custom_catalogue = parse_flow_rules(raw)
+    monkeypatch.setattr(call_rules, "FLOW_RULES", custom_catalogue)
+
+    (tmp_path / "app.py").write_text(
+        "import custom_html\\n"
+        "from flask import request\\n"
+        "def view():\\n"
+        "    return custom_html.mark_as_safe(request.args.get('q'))\\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(tmp_path, use_cache=False, workers=1)
+    assert "XSS-001" in {finding.rule for finding in result.findings}
