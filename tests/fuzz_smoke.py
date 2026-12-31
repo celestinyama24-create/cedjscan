@@ -39,7 +39,7 @@ def _snippet(index: int, rng: random.Random) -> str:
         payload = "x" * (2048 if index % 120 == 6 else 32)
         return f"{name} = {payload!r}"
     if kind == 7:
-        payload = rng.choice(("é漢字🙂", "\\x00", "\n\\t", "quote'\\""))
+        payload = rng.choice(("é漢字🙂", chr(0), chr(10), chr(9), "quote'"))
         return f"{name} = {payload!r}"
     if kind == 8:
         literal = rng.choice(("None", "True", "False", str(index), repr(f"v-{index}")))
