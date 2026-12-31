@@ -358,7 +358,9 @@ def test_custom_unsafe_html_sink_is_configurable_without_engine_changes(tmp_path
         encoding="utf-8",
     )
     result = scan_directory(tmp_path, use_cache=False, workers=1)
-    assert "XSS-001" in {finding.rule for finding in result.findings}
+    assert "XSS-001" in {finding.rule for finding in result.findings}, [
+        (finding.rule, finding.message) for finding in result.findings
+    ]
 
 
 
