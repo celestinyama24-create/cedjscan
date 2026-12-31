@@ -352,10 +352,10 @@ def test_custom_unsafe_html_sink_is_configurable_without_engine_changes(tmp_path
     monkeypatch.setattr(call_rules, "FLOW_RULES", custom_catalogue)
 
     (tmp_path / "app.py").write_text(
-        "import custom_html\\n"
-        "from flask import request\\n"
-        "def view():\\n"
-        "    return custom_html.mark_as_safe(request.args.get('q'))\\n",
+        "import custom_html\n"
+        "from flask import request\n"
+        "def view():\n"
+        "    return custom_html.mark_as_safe(request.args.get('q'))\n",
         encoding="utf-8",
     )
     result = scan_directory(tmp_path, use_cache=False, workers=1)
