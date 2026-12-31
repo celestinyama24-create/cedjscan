@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import re
 
+from .flow_rules import FLOW_RULES
 from .rule_constants import SECRET_NAMES, SEV_CRITICAL, SEV_HIGH, SEV_MEDIUM, SQL_SINKS
 
 
@@ -277,38 +278,14 @@ class _CallRulesMixin:
                     self._flag(node, finding.rule, finding.severity, finding.message, finding.fix)
         self._check_untrusted_file_path(node, module, method)
 
-        # SSRF : une URL issue d'une requête est transmise directement à un client HTTP.
+        # Les API réseau et la position de leur destination sont déclarées en YAML.
         url_expression = None
         is_http_sink = False
-        if module in {"requests", "requests.api", "httpx"} and method in {
-            "get", "post", "put", "patch", "delete", "head", "options", "request"
-        }:
+        http_methods = FLOW_RULES.http_methods_for(module or "")
+        url_index = http_methods.get(method or "")
+        if url_index is not None:
             is_http_sink = True
-            url_index = 1 if method == "request" else 0
             url_expression = node.args[url_index] if len(node.args) > url_index else None
-        elif module == "urllib.request" and method in {"urlopen", "urlretrieve"}:
-            is_http_sink = True
-            url_expression = node.args[0] if node.args else None
-        elif module == "http.client" and method in {"HTTPConnection", "HTTPSConnection"}:
-            # Le nom d'hôte est une destination réseau contrôlable, même sans URL complète.
-            is_http_sink = True
-            url_expression = node.args[0] if node.args else next(
-                (keyword.value for keyword in node.keywords if keyword.arg == "host"),
-                None,
-            )
-        elif module == "aiohttp" and method in {"request", "get", "post", "put", "patch", "delete", "head", "options"}:
-            is_http_sink = True
-            url_index = 1 if method == "request" else 0
-            url_expression = node.args[url_index] if len(node.args) > url_index else None
-        elif module == "urllib3" and method in {"request", "urlopen"}:
-            is_http_sink = True
-            # PoolManager.request/urlopen prennent (method, url, ...).
-            url_expression = node.args[1] if len(node.args) > 1 else None
-        elif module == "socket" and method == "create_connection":
-            # socket.create_connection() reçoit (host, port) ; le tuple doit
-            # être inspecté pour suivre une destination contrôlée par la requête.
-            is_http_sink = True
-            url_expression = node.args[0] if node.args else None
 
         # Couvre les appels chaînés aiohttp.ClientSession().get(...) et
         # urllib3.PoolManager().request(...), sans supposer le type de tout objet.
@@ -325,15 +302,15 @@ class _CallRulesMixin:
                 if isinstance(func.value, ast.Name)
                 else self.http_client_attrs[ast.unparse(func.value)]
             )
-            supported_methods = {"get", "post", "put", "patch", "delete", "head", "options", "request"}
-            if (
-                method in supported_methods and client_type != "urllib3.PoolManager"
-            ) or (
-                method in {"request", "urlopen"} and client_type == "urllib3.PoolManager"
-            ):
+            client_module = client_type.rpartition(".")[0]
+            client_methods = FLOW_RULES.http_methods_for(client_module)
+            client_url_index = client_methods.get(method or "")
+            if client_url_index is not None:
                 is_http_sink = True
-                url_index = 1 if method in {"request", "urlopen"} else 0
-                url_expression = node.args[url_index] if len(node.args) > url_index else None
+                url_expression = (
+                    node.args[client_url_index]
+                    if len(node.args) > client_url_index else None
+                )
 
         if (
             not is_http_sink
@@ -341,26 +318,18 @@ class _CallRulesMixin:
             and isinstance(func.value, ast.Call)
         ):
             receiver_module, receiver_method = self._call_target(func.value.func)
-            if (
-                receiver_module in {"requests", "httpx"}
-                and receiver_method in {"Session", "Client", "AsyncClient"}
-                and method in {"get", "post", "put", "patch", "delete", "head", "options", "request"}
-            ):
-                is_http_sink = True
-                url_index = 1 if method == "request" else 0
-                url_expression = node.args[url_index] if len(node.args) > url_index else None
-            elif receiver_module == "aiohttp" and receiver_method == "ClientSession" and method in {
-                "get", "post", "put", "patch", "delete", "head", "options", "request"
-            }:
-                is_http_sink = True
-                url_index = 1 if method == "request" else 0
-                url_expression = node.args[url_index] if len(node.args) > url_index else None
-            elif receiver_module == "urllib3" and receiver_method == "PoolManager" and method in {"request", "urlopen"}:
-                is_http_sink = True
-                url_expression = node.args[1] if len(node.args) > 1 else None
+            if (receiver_module or "", receiver_method or "") in FLOW_RULES.http_client_factories:
+                client_methods = FLOW_RULES.http_methods_for(receiver_module or "")
+                client_url_index = client_methods.get(method or "")
+                if client_url_index is not None:
+                    is_http_sink = True
+                    url_expression = (
+                        node.args[client_url_index]
+                        if len(node.args) > client_url_index else None
+                    )
         if is_http_sink:
             for keyword in node.keywords:
-                if keyword.arg in {"url", "uri", "host"}:
+                if keyword.arg in FLOW_RULES.http_sink_keywords:
                     url_expression = keyword.value
                     break
             if url_expression is not None and self._contains_request_path(url_expression):
