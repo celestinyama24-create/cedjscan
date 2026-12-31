@@ -439,10 +439,24 @@ def scan_directory(
         if cached is not None:
             file_results[python_path] = cached
         else:
+            # Keep process-pool payloads small: AST trees and source text are
+            # already available in the parent for dependency discovery, but
+            # serializing them for every worker duplicates large object graphs.
+            # Workers read their own file and parse it locally; only cache
+            # metadata and the compact function summary cross the process boundary.
+            worker_state = {
+                "source": None,
+                "tree": None,
+                "fingerprint": state["fingerprint"],
+                "key": state["key"],
+                "summary": state["summary"],
+                "imports": state["imports"],
+                "upload_status": state["upload_status"],
+            }
             tasks.append({
                 "kind": "python",
                 "path": str(python_path),
-                "state": state,
+                "state": worker_state,
                 "findings_fingerprint": findings_fingerprint,
             })
         upload_statuses[python_path] = state["upload_status"]
