@@ -5,6 +5,7 @@ import argparse
 import json
 import tempfile
 import time
+from statistics import median
 from pathlib import Path
 
 from cedjscan.scanner import scan_directory
@@ -31,14 +32,20 @@ def run_benchmark(baseline_path: Path | None, output_path: Path) -> dict[str, ob
     with tempfile.TemporaryDirectory(prefix="cedjscan-scale-") as temporary:
         project = Path(temporary) / "project"
         line_count = generate_project(project)
-        started = time.perf_counter()
-        result = scan_directory(project, use_cache=False, workers=4)
-        elapsed = time.perf_counter() - started
+        samples: list[float] = []
+        result = None
+        for _ in range(3):
+            started = time.perf_counter()
+            result = scan_directory(project, use_cache=False, workers=4)
+            samples.append(time.perf_counter() - started)
+        elapsed = median(samples)
 
     baseline_seconds: float | None = None
     if baseline_path is not None and baseline_path.is_file():
         baseline_data = json.loads(baseline_path.read_text(encoding="utf-8"))
-        baseline_seconds = float(baseline_data["baseline_seconds"])
+        recorded_baseline = baseline_data.get("baseline_seconds")
+        if recorded_baseline is not None:
+            baseline_seconds = float(recorded_baseline)
 
     regression_limit = (
         round(baseline_seconds * 1.20, 3)
@@ -50,8 +57,10 @@ def run_benchmark(baseline_path: Path | None, output_path: Path) -> dict[str, ob
         "files": FILES,
         "workers": 4,
         "elapsed_seconds": round(elapsed, 3),
+        "sample_seconds": [round(sample, 3) for sample in samples],
+        "sample_count": len(samples),
         "lines_per_second": round(line_count / elapsed, 1) if elapsed else 0,
-        "findings": len(result.findings),
+        "findings": len(result.findings) if result is not None else 0,
         "absolute_limit_seconds": ABSOLUTE_LIMIT_SECONDS,
         "baseline_seconds": baseline_seconds,
         "regression_limit_seconds": regression_limit,
