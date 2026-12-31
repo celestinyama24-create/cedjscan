@@ -280,7 +280,6 @@ class _CallRulesMixin:
 
         # Les API réseau et la position de leur destination sont déclarées en YAML.
         url_expression = None
-        url_keyword_names = FLOW_RULES.http_sink_keywords
         is_http_sink = False
         http_methods = FLOW_RULES.http_methods_for(module or "")
         url_index = http_methods.get(method or "")
