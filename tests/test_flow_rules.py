@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import copy
 from importlib.resources import files
 
 import pytest
@@ -96,3 +97,100 @@ def test_catalogue_resource_is_packaged_and_http_client_factories_are_recognized
     tree = ast.parse("import aiohttp\nclient = aiohttp.ClientSession()")
     visitor.visit(tree)
     assert visitor.http_client_types.get("client") == "aiohttp.ClientSession"
+
+
+def test_xss_response_sinks_and_unsafe_apis_are_catalogue_driven():
+    assert ("django.http", "HttpResponse") in FLOW_RULES.html_response_sinks
+    assert ("flask", "Response") in FLOW_RULES.html_response_sinks
+    assert ("fastapi.responses", "HTMLResponse") in FLOW_RULES.html_response_sinks
+    assert FLOW_RULES.is_unsafe_html_sink(None, "mark_safe")
+    assert FLOW_RULES.is_unsafe_html_sink("markupsafe", "Markup")
+    assert FLOW_RULES.is_template_string_sink(None, "render_template_string")
+    assert FLOW_RULES.is_jinja_environment("jinja2.sandbox", "SandboxedEnvironment")
+
+
+def test_new_http_sink_can_be_added_in_yaml_without_engine_changes(tmp_path, monkeypatch):
+    from cedjscan import call_rules
+
+    source = files("cedjscan").joinpath("rules/flow_rules.yaml").read_text(encoding="utf-8")
+    raw = yaml.safe_load(source)
+    raw["ssrf"]["sinks"]["custom_http"] = {"fetch": 0}
+    custom_catalogue = parse_flow_rules(raw)
+    monkeypatch.setattr(call_rules, "FLOW_RULES", custom_catalogue)
+
+    (tmp_path / "app.py").write_text(
+        "import custom_http\\n"
+        "from flask import request\\n"
+        "def view():\\n"
+        "    return custom_http.fetch(request.args.get('url'))\\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(tmp_path, use_cache=False, workers=1)
+    assert "SSRF-001" in {finding.rule for finding in result.findings}
+
+
+def test_new_html_sanitizer_can_be_added_in_yaml_without_engine_changes(tmp_path, monkeypatch):
+    from cedjscan import visitor_support
+
+    source = files("cedjscan").joinpath("rules/flow_rules.yaml").read_text(encoding="utf-8")
+    raw = yaml.safe_load(source)
+    raw["xss"]["escapers"].append("custom_escape.escape_html")
+    custom_catalogue = parse_flow_rules(raw)
+    monkeypatch.setattr(visitor_support, "FLOW_RULES", custom_catalogue)
+
+    (tmp_path / "app.py").write_text(
+        "import custom_escape\\n"
+        "from flask import Response, request\\n"
+        "def view():\\n"
+        "    return Response(custom_escape.escape_html(request.args.get('q')))\\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(tmp_path, use_cache=False, workers=1)
+    assert "XSS-003" not in {finding.rule for finding in result.findings}
+
+
+def test_new_framework_html_response_sink_can_be_added_in_yaml(tmp_path, monkeypatch):
+    from cedjscan import call_rules
+
+    source = files("cedjscan").joinpath("rules/flow_rules.yaml").read_text(encoding="utf-8")
+    raw = yaml.safe_load(source)
+    raw["frameworks"]["flask"]["html_response_sinks"].append({
+        "module": "custom_web",
+        "method": "HTMLResponse",
+        "body_index": 0,
+        "body_keywords": ["content"],
+        "content_type_keywords": ["media_type"],
+        "non_html_prefixes": ["text/plain", "application/json"],
+    })
+    custom_catalogue = parse_flow_rules(raw)
+    monkeypatch.setattr(call_rules, "FLOW_RULES", custom_catalogue)
+
+    (tmp_path / "app.py").write_text(
+        "import custom_web\\n"
+        "from flask import request\\n"
+        "def view():\\n"
+        "    return custom_web.HTMLResponse(request.args.get('q'))\\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(tmp_path, use_cache=False, workers=1)
+    assert "XSS-003" in {finding.rule for finding in result.findings}
+
+
+def test_new_sql_sink_can_be_added_in_yaml_without_engine_changes(tmp_path, monkeypatch):
+    from cedjscan import call_rules
+
+    source = files("cedjscan").joinpath("rules/flow_rules.yaml").read_text(encoding="utf-8")
+    raw = yaml.safe_load(source)
+    raw["sql"]["sinks"].append("execute_custom")
+    custom_catalogue = parse_flow_rules(raw)
+    monkeypatch.setattr(call_rules, "SQL_SINKS", set(custom_catalogue.sql_sinks))
+
+    (tmp_path / "app.py").write_text(
+        "from flask import request\\n"
+        "def view(cursor):\\n"
+        "    query = 'SELECT * FROM users WHERE id = ' + request.args.get('id')\\n"
+        "    cursor.execute_custom(query)\\n",
+        encoding="utf-8",
+    )
+    result = scan_directory(tmp_path, use_cache=False, workers=1)
+    assert "SQLI-002" in {finding.rule for finding in result.findings}
