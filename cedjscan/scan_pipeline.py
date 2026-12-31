@@ -350,7 +350,7 @@ def scan_directory(
             cache_key = cache.key_for(python_path, root)
             current_fingerprint = file_fingerprint(python_path)
             cached_entry = cache.load(cache_key, current_fingerprint) if current_fingerprint else None
-            if _valid_summary_cache(cached_entry):
+            if cached_entry is not None and _valid_summary_cache(cached_entry):
                 cached_imports = cached_entry.get("imports", [])
                 cached_upload = cached_entry.get("upload_status", [False, False, None])
                 discovered_imports[python_path] = list(cached_imports)
