@@ -5,7 +5,7 @@ from __future__ import annotations
 import ast
 import re
 
-from .flow_rules import FLOW_RULES
+from .rule_registry import get_rule_registry
 from .rule_constants import SECRET_NAMES, SEV_CRITICAL, SEV_HIGH, SEV_MEDIUM, SQL_SINKS
 
 
@@ -278,14 +278,19 @@ class _CallRulesMixin:
                     self._flag(node, finding.rule, finding.severity, finding.message, finding.fix)
         self._check_untrusted_file_path(node, module, method)
 
-        # Les API réseau et la position de leur destination sont déclarées en YAML.
+        # Les API réseau, fabriques de clients et positions d'URL sont déclarées en YAML.
+        registry = get_rule_registry()
         url_expression = None
+        url_keyword_names = ("url", "uri", "host")
         is_http_sink = False
-        http_methods = FLOW_RULES.http_methods_for(module or "")
-        url_index = http_methods.get(method or "")
-        if url_index is not None:
+        http_sink = registry.http_sinks.get((module or "", method or ""))
+        if http_sink is not None:
             is_http_sink = True
-            url_expression = node.args[url_index] if len(node.args) > url_index else None
+            url_keyword_names = http_sink.keyword_names
+            url_expression = (
+                node.args[http_sink.url_index]
+                if len(node.args) > http_sink.url_index else None
+            )
 
         # Couvre les appels chaînés aiohttp.ClientSession().get(...) et
         # urllib3.PoolManager().request(...), sans supposer le type de tout objet.
@@ -302,14 +307,13 @@ class _CallRulesMixin:
                 if isinstance(func.value, ast.Name)
                 else self.http_client_attrs[ast.unparse(func.value)]
             )
-            client_module = client_type.rpartition(".")[0]
-            client_methods = FLOW_RULES.http_methods_for(client_module)
-            client_url_index = client_methods.get(method or "")
-            if client_url_index is not None:
+            client_sink = registry.http_client_sinks.get((client_type, method or ""))
+            if client_sink is not None:
                 is_http_sink = True
+                url_keyword_names = client_sink.keyword_names
                 url_expression = (
-                    node.args[client_url_index]
-                    if len(node.args) > client_url_index else None
+                    node.args[client_sink.url_index]
+                    if len(node.args) > client_sink.url_index else None
                 )
 
         if (
@@ -318,18 +322,23 @@ class _CallRulesMixin:
             and isinstance(func.value, ast.Call)
         ):
             receiver_module, receiver_method = self._call_target(func.value.func)
-            if (receiver_module or "", receiver_method or "") in FLOW_RULES.http_client_factories:
-                client_methods = FLOW_RULES.http_methods_for(receiver_module or "")
-                client_url_index = client_methods.get(method or "")
-                if client_url_index is not None:
-                    is_http_sink = True
-                    url_expression = (
-                        node.args[client_url_index]
-                        if len(node.args) > client_url_index else None
-                    )
+            client_type = registry.http_client_factories.get(
+                (receiver_module or "", receiver_method or "")
+            )
+            client_sink = (
+                registry.http_client_sinks.get((client_type, method or ""))
+                if client_type is not None else None
+            )
+            if client_sink is not None:
+                is_http_sink = True
+                url_keyword_names = client_sink.keyword_names
+                url_expression = (
+                    node.args[client_sink.url_index]
+                    if len(node.args) > client_sink.url_index else None
+                )
         if is_http_sink:
             for keyword in node.keywords:
-                if keyword.arg in FLOW_RULES.http_sink_keywords:
+                if keyword.arg in url_keyword_names:
                     url_expression = keyword.value
                     break
             if url_expression is not None and self._contains_request_path(url_expression):
