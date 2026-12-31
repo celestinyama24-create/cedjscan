@@ -243,15 +243,17 @@ def _main(argv: Optional[List[str]] = None) -> int:
         config = load_scan_config(root, args.config)
         included_paths = changed_files_and_dependents(root, args.changed_since) if args.changed_since else None
         if args.changed_since:
-            print(f\"Analyse incrémentale : {len(included_paths)} fichier(s) modifié(s) ou dépendant(s).\", file=sys.stderr)
-        scan_options = {\"config\": config, \"included_paths\": included_paths}
-        if args.workers is not None:
-            scan_options[\"workers\"] = args.workers
-        result = scan_directory(root, **scan_options) if args.changed_since else (
-            scan_directory(root, config=config)
-            if args.workers is None
-            else scan_directory(root, config=config, workers=args.workers)
-        )
+            print(
+                f"Analyse incrémentale : {len(included_paths)} fichier(s) modifié(s) ou dépendant(s).",
+                file=sys.stderr,
+            )
+            result = scan_directory(
+                root, config=config, included_paths=included_paths, workers=args.workers
+            )
+        elif args.workers is None:
+            result = scan_directory(root, config=config)
+        else:
+            result = scan_directory(root, config=config, workers=args.workers)
         if args.git_history:
             history_count = scan_git_history(root, result)
             print(f"Historique Git : {history_count} constat(s) supplémentaire(s).", file=sys.stderr)
