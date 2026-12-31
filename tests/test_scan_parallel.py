@@ -65,26 +65,18 @@ def test_four_worker_scan_is_at_least_twice_as_fast_for_large_independent_files(
     project.mkdir()
     # Python AST/taint analysis is CPU-bound; use many independent modules so
     # process startup is amortized and the benchmark exercises the real engine.
-    safe_function_template = (
-        "def endpoint_{index}(request, cursor):\n"
-        "    user_value = request.args.get('name')\n"
-        "    query = 'SELECT * FROM users WHERE name = %s'\n"
-        "    cursor.execute(query, (user_value,))\n"
-        "    return query\n\n"
-    )
-    vulnerable_function_template = (
-        "def endpoint_vulnerable_{index}(request, cursor):\n"
-        "    user_value = request.args.get('name')\n"
-        "    query = 'SELECT * FROM users WHERE name = ' + user_value\n"
-        "    cursor.execute(query)\n"
-        "    return query\n\n"
+    function_template = (
+        "def endpoint_{index}(request, cursor):\\n"
+        "    user_value = request.args.get('name')\\n"
+        "    query = 'SELECT * FROM users WHERE name = ' + user_value\\n"
+        "    cursor.execute(query)  # cedjscan: ignore[SQLI-001] synthetic benchmark workload\\n"
+        "    return query\\n\\n"
     )
     for file_index in range(64):
         source = "".join(
-            safe_function_template.format(index=file_index * 250 + item)
-            for item in range(249)
+            function_template.format(index=file_index * 250 + item)
+            for item in range(250)
         )
-        source += vulnerable_function_template.format(index=file_index)
         (project / f"module_{file_index:03}.py").write_text(
             source, encoding="utf-8"
         )
