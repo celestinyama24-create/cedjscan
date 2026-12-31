@@ -54,75 +54,93 @@ def _returns_whole_row(expression: ast.AST, row_names: set[str]) -> bool:
     return False
 
 
+def _track_row_assignment(
+    statement: ast.stmt,
+    sql_constants: dict[str, str],
+    sensitive_row_names: set[str],
+    full_row_cursors: set[str],
+) -> None:
+    if not isinstance(statement, (ast.Assign, ast.AnnAssign)):
+        return
+    value = statement.value
+    targets = statement.targets if isinstance(statement, ast.Assign) else [statement.target]
+    named_targets = [target.id for target in targets if isinstance(target, ast.Name)]
+    carries_whole_row = _returns_whole_row(value, sensitive_row_names)
+    fetches_whole_row = (
+        isinstance(value, ast.Call)
+        and isinstance(value.func, ast.Attribute)
+        and value.func.attr in {"fetchone", "fetchall"}
+        and isinstance(value.func.value, ast.Name)
+        and value.func.value.id in full_row_cursors
+    )
+    for name in named_targets:
+        sql_constants.pop(name, None)
+        sensitive_row_names.discard(name)
+    if isinstance(value, ast.Constant) and isinstance(value.value, str):
+        for name in named_targets:
+            sql_constants[name] = value.value
+    if carries_whole_row or fetches_whole_row:
+        sensitive_row_names.update(named_targets)
+
+
+def _track_select_star_cursor(
+    statement: ast.stmt,
+    sql_constants: dict[str, str],
+    full_row_cursors: set[str],
+) -> None:
+    for call in (item for item in ast.walk(statement) if isinstance(item, ast.Call)):
+        if not isinstance(call.func, ast.Attribute) or call.func.attr not in {"execute", "exec_driver_sql"}:
+            continue
+        receiver = call.func.value
+        if not isinstance(receiver, ast.Name) or not call.args:
+            continue
+        query = _sql_text(call.args[0], sql_constants)
+        if query is None:
+            continue
+        if _SELECT_STAR.search(query):
+            full_row_cursors.add(receiver.id)
+        else:
+            full_row_cursors.discard(receiver.id)
+
+
+def _report_whole_row_return(
+    statement: ast.stmt,
+    sensitive_row_names: set[str],
+    filename: str,
+    result,
+    reported_lines: set[int],
+) -> None:
+    if not isinstance(statement, ast.Return) or statement.value is None:
+        return
+    if not _returns_whole_row(statement.value, sensitive_row_names):
+        return
+    line = getattr(statement, "lineno", 0)
+    if line in reported_lines:
+        return
+    reported_lines.add(line)
+    result.add(
+        filename,
+        line,
+        "DATA-001",
+        SEV_MEDIUM,
+        "Une ligne issue de SELECT * semble être renvoyée par une route HTTP ; vérifier qu'aucun champ privé (mot de passe, jeton ou donnée personnelle) n'est exposé.",
+        "Remplacer SELECT * par une liste explicite de colonnes publiques, construire une réponse avec schéma/DTO autorisé et appliquer les contrôles d'accès attendus.",
+    )
+
+
 def _scan_route(node: ast.FunctionDef | ast.AsyncFunctionDef, filename: str, result) -> None:
     sql_constants: dict[str, str] = {}
     full_row_cursors: set[str] = set()
     sensitive_row_names: set[str] = set()
     reported_lines: set[int] = set()
-
     for statement in node.body:
-        # Mémoriser uniquement les chaînes SQL littérales simples.
-        if isinstance(statement, (ast.Assign, ast.AnnAssign)):
-            value = statement.value
-            targets = statement.targets if isinstance(statement, ast.Assign) else [statement.target]
-            named_targets = [target.id for target in targets if isinstance(target, ast.Name)]
-
-            # Une réaffectation remplace l'ancienne valeur : ne pas conserver
-            # artificiellement la taint d'une ligne SQL dans une projection sûre.
-            carries_whole_row = _returns_whole_row(value, sensitive_row_names)
-            fetches_whole_row = (
-                isinstance(value, ast.Call)
-                and isinstance(value.func, ast.Attribute)
-                and value.func.attr in {"fetchone", "fetchall"}
-                and isinstance(value.func.value, ast.Name)
-                and value.func.value.id in full_row_cursors
-            )
-            for name in named_targets:
-                sql_constants.pop(name, None)
-                sensitive_row_names.discard(name)
-
-            if isinstance(value, ast.Constant) and isinstance(value.value, str):
-                for name in named_targets:
-                    sql_constants[name] = value.value
-
-            if carries_whole_row or fetches_whole_row:
-                for name in named_targets:
-                    sensitive_row_names.add(name)
-
-        # Un curseur est marqué seulement si son execute reçoit SELECT *.
-        for call in (item for item in ast.walk(statement) if isinstance(item, ast.Call)):
-            if not isinstance(call.func, ast.Attribute) or call.func.attr not in {"execute", "exec_driver_sql"}:
-                continue
-            receiver = call.func.value
-            if not isinstance(receiver, ast.Name) or not call.args:
-                continue
-            query = _sql_text(call.args[0], sql_constants)
-            if query is not None:
-                if _SELECT_STAR.search(query):
-                    full_row_cursors.add(receiver.id)
-                else:
-                    full_row_cursors.discard(receiver.id)
-
-        if not isinstance(statement, ast.Return) or statement.value is None:
-            continue
-        if not _returns_whole_row(statement.value, sensitive_row_names):
-            continue
-        # Le simple usage d'une ligne complète dans un retour HTTP est un
-        # candidat ; aucune supposition n'est faite sur les colonnes réellement
-        # sensibles ni sur les règles d'accès métier.
-        line = getattr(statement, "lineno", 0)
-        if line in reported_lines:
-            continue
-        reported_lines.add(line)
-        result.add(
-            filename,
-            line,
-            "DATA-001",
-            SEV_MEDIUM,
-            "Une ligne issue de SELECT * semble être renvoyée par une route HTTP ; vérifier qu'aucun champ privé (mot de passe, jeton ou donnée personnelle) n'est exposé.",
-            "Remplacer SELECT * par une liste explicite de colonnes publiques, construire une réponse avec schéma/DTO autorisé et appliquer les contrôles d'accès attendus.",
+        _track_row_assignment(
+            statement, sql_constants, sensitive_row_names, full_row_cursors
         )
-
+        _track_select_star_cursor(statement, sql_constants, full_row_cursors)
+        _report_whole_row_return(
+            statement, sensitive_row_names, filename, result, reported_lines
+        )
 
 def scan_sensitive_response_exposure(tree: ast.Module, filename: str, result) -> None:
     """Repère les retours de lignes SELECT * dans des routes HTTP simples."""
