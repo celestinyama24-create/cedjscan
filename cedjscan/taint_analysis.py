@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import ast
 
-from .rule_registry import get_rule_registry
+from .flow_rules import FLOW_RULES
 from typing import Optional
 
 def _sql_expression_kind(node: ast.AST) -> Optional[str]:
@@ -27,7 +27,7 @@ def _sql_expression_kind(node: ast.AST) -> Optional[str]:
 class _TaintAnalysisMixin:
     def _contains_request_path(self, node: ast.AST, _seen: set[str] | None = None) -> bool:
         """Repère une donnée de requête directe, propagée ou retournée par un helper local."""
-        request_fields = get_rule_registry().request_fields
+        request_fields = FLOW_RULES.all_request_fields
         seen = set() if _seen is None else _seen
         for item in ast.walk(node):
             if isinstance(item, ast.Name) and item.id in self.untrusted_path_names:
