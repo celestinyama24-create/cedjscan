@@ -274,6 +274,17 @@ def scan_python_file(
     _scan_python_file(path, result, external_function_taint_summaries, _Visitor)
 
 
-def scan_directory(root: Path, config: ScanConfig | None = None) -> ScanResult:
-    """Analyse un fichier unique ou récursivement un répertoire."""
-    return _scan_directory(root, _Visitor, config)
+def scan_directory(
+    root: Path,
+    config: ScanConfig | None = None,
+    *,
+    cache_dir: Path | None = None,
+    use_cache: bool = True,
+    workers: int | None = None,
+    included_paths: set[Path] | None = None,
+) -> ScanResult:
+    """Analyse un fichier ou répertoire avec cache activé par défaut."""
+    return _scan_directory(
+        root, _Visitor, config, cache_dir=cache_dir, use_cache=use_cache, workers=workers,
+        included_paths=included_paths,
+    )

@@ -406,3 +406,31 @@ def test_cli_offline_without_cache_is_not_reported_as_clean(tmp_path, capsys):
 def test_cli_rejects_offline_dependency_flag_without_dependency_audit():
     with pytest.raises(SystemExit):
         main(["--dependencies-offline"])
+
+
+def test_cli_passes_explicit_worker_count_to_scanner(tmp_path, monkeypatch, capsys):
+    from cedjscan.result_models import ScanResult
+
+    calls = []
+
+    def fake_scan(path, config=None, **kwargs):
+        calls.append(kwargs.get("workers"))
+        return ScanResult()
+
+    monkeypatch.setattr("secuscan.cli.scan_directory", fake_scan)
+    exit_code = main([str(tmp_path), "--workers", "1", "--no-history"])
+    capsys.readouterr()
+
+    assert exit_code == 0
+    assert calls == [1]
+
+
+def test_cli_rejects_worker_count_outside_one_to_four(tmp_path):
+    for count in ("0", "5"):
+        with pytest.raises(SystemExit):
+            main([str(tmp_path), "--workers", count])
+
+
+def test_cli_rejects_worker_count_for_history_command():
+    with pytest.raises(SystemExit):
+        main(["--history", "--workers", "2"])

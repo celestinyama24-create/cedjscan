@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-Dernière mise à jour : 2026-12-30
+Dernière mise à jour : 2026-12-31
 
 ## Fait
 
@@ -69,7 +69,7 @@ Dernière mise à jour : 2026-12-30
 - Limites documentées : valeurs Android résolues depuis les ressources, validation dynamique des routes de deep link, alias indirects de SharedPreferences et analyse interprocédurale Dart ne sont pas couverts. Les règles restent expérimentales.
 - CI Phase 3.2 : 833 tests réussis sur Python 3.10 à 3.14 ; couverture 95,32 % sur Python 3.12 ; module Android/Flutter à 100 % ; ruff/mypy, auto-analyse, corpus, scans propres, banc caché/référence et benchmark d'accès réussis.
 
-**Phases 2, 3.1, 3.2 et 3.3 terminées. Phase suivante : 3.4 — audit intégré des dépendances avec cache hors ligne.**
+**Phases 2, 3.1 à 3.4 et 4.1 à 4.4 terminées. Phase suivante : 5.1 — règles pilotées par des données YAML.**
 
 ### Phase 3.3 — détection des secrets (terminée)
 - `SEC-001` reconnaît les formats de jetons Telegram, Stripe (live/test), GitHub (classiques et fine-grained) et JWT ; ajoute une mesure d'entropie de Shannon pour les longues valeurs dans un contexte sensible et des exclusions pour placeholders, URL et valeurs faibles.
@@ -84,11 +84,40 @@ Dernière mise à jour : 2026-12-30
 - Cas de validation Flask `0.12.2` : avis OSV `PYSEC-2018-66`, alias `CVE-2018-1000656`, version corrigée `0.12.3`. Les erreurs réseau/cache sont conservées comme états `not_run`, `partial` ou `failed`, jamais transformées en audit propre.
 - CI Phase 3.4 : 927 tests réussis sur Python 3.10 à 3.14 ; couverture de 95,34 % à 95,39 % selon la version ; ruff/mypy, auto-analyse, banc caché, scans de référence, baselines propres et benchmark de contrôle d'accès réussis (12 contrôles).
 - Limites : seuls les packages PyPI à version exacte sont interrogés ; la couverture dépend des avis publiés dans OSV et le cache hors ligne ne peut pas connaître les avis publiés après sa dernière actualisation.
-## Reste à faire
+### Phase 4.1 — cache par empreinte (terminée)
+- Cache activé par défaut, une entrée par fichier ; empreinte SHA-256 du contenu et version du moteur.
+- Cache également les résumés de fonctions Python et les listes d'import ; l'empreinte d'un consommateur inclut les résumés des modules importés, de sorte qu'un changement de résumé invalide le consommateur concerné.
+- Résultats Python, fichiers indépendants et groupe de migrations SQL réutilisés ; écritures JSON atomiques, cache illisible/corrompu ignoré et erreur de cache non bloquante.
+- Validation : test de seconde analyse inchangée sous 10 % du temps de la première ; 937 tests réussis sur Python 3.10–3.14, couverture 95,39–95,43 %, ruff/mypy et 12 contrôles CI réussis.
 
-- Phase 4 : cache par empreinte ; parallélisme déterministe ; `--changed-since` ; banc CI 100 000 lignes sous 30 s et seuil de régression de 20 %.
-- Phase 5 : règles pilotées par YAML ; fuzzing 10 000 entrées ; ruff/mypy et complexité ; SECURITY.md, CONTRIBUTING.md et documentation de chaque règle.
-- Phase 6 : GitHub Action et hook pre-commit ; commentaires PR différentiels ; publication PyPI avec publication de confiance ; rapport client PDF de trois pages maximum.
+### Phase 4.2 — parallélisme déterministe (terminée)
+- Analyse des fichiers indépendants avec ProcessPoolExecutor, jusqu'à quatre workers ; résultats fusionnés par chemin trié.
+- Interface Python et CLI : `workers=1|4` et `--workers 1|4`.
+- Égalité stricte des constats séquentiels et parallèles vérifiée ; benchmark CPU multi-modules imposant un gain mesuré ≥2× réussi (seuil inchangé).
+- Préparation AST optimisée sans supprimer les résumés des modules locaux importés ; propagation inter-fichiers et invalidation du cache conservées.
+- Dernier commit de validation : `897330aef29ae9fa1f6fceb975e5cd1a8e3c831b`. CI complète verte sur Python 3.10–3.14 : 943 tests réussis, couverture 95,07 %, ruff/mypy, auto-analyse à zéro constat, bancs caché/référence, scans propres et benchmark contrôle d'accès réussis.
+- Le test de cache chaud et le benchmark parallèle ont conservé leurs seuils obligatoires ; aucun seuil n'a été abaissé.
+
+### Phase 4.3 — mode incrémental (terminée)
+- Option CLI `--changed-since <git-ref>` : validation stricte des références ; prise en compte des fichiers suivis modifiés/renommés et des fichiers non suivis ; exclusion des fichiers supprimés des constats.
+- Graphe d'import Python construit par AST : dépendants directs et transitifs, imports absolus/relatifs et initialisateurs de packages ; les modules supprimés restent dans le graphe pour sélectionner leurs appelants.
+- Les modules Python non sélectionnés restent disponibles comme contexte pour les résumés inter-fichiers, mais ne produisent aucun constat. Les migrations SQL sont analysées ensemble lorsqu'une migration est touchée ; le cache existant reste compatible.
+- Protections : références Git invalides, répertoire non Git, erreurs d'inspection Git, chemins hors dépôt, liens symboliques et alias de répertoire symbolique exclus.
+- Tests : CLI, cache chaud, imports de packages, dépendants transitifs, fichiers non Python, non suivis, renommages/suppressions et traversées de chemins.
+- CI complète : 960 tests réussis sur Python 3.12 ; 959 réussis et 1 test chronométré ignoré sur Python 3.10, 3.11, 3.13 et 3.14. Couverture 95,23 % à 95,27 % ; ruff/mypy, auto-analyse, corpus caché, scans de référence et benchmark de contrôle d'accès réussis.
+
+### Phase 4.4 — banc de performance CI (terminée)
+- Nouveau banc `tests/bench_scale.py` : génération déterministe de 100 000 lignes sur 100 fichiers, analyse avec quatre processus et cache désactivé.
+- Trois mesures indépendantes sont réalisées ; la médiane est comparée à la limite absolue de 30 secondes et à la référence +20 %. Le rapport JSON est téléversé comme artefact CI.
+- Référence de calibration Ubuntu 22.04 / Python 3.12 : 3,034 s ; seuil de régression : 3,641 s. Exécution de contrôle avec référence : médiane 1,728 s, zéro constat, porte réussie.
+- CI finale de la phase : banc 100k réussi, tests multi-Python et contrôles de qualité/sécurité réussis. Le benchmark CPU de 4.2 conserve son seuil ≥2× et s'exécute sur Python 3.12 uniquement ; les tests fonctionnels restent dans toute la matrice.
+
+### Phases restantes
+- Phase 5.1 : migrer les sources, puits et assainisseurs vers des règles YAML pour Django, Flask, FastAPI et aiohttp, sans changement des résultats existants.
+- Phase 5.2 : fuzzing de 10 000 entrées aléatoires/pathologiques, sans plantage ni blocage supérieur à 5 secondes.
+- Phase 5.3 : ruff/mypy, complexité maximale 15 et fonctions de moins de 100 lignes.
+- Phase 5.4 : SECURITY.md, CONTRIBUTING.md, CHANGELOG.md et limites/documentation des règles.
+- Phase 6.1–6.4 : GitHub Action et hook pre-commit, commentaires différentiels de PR, publication PyPI avec publication de confiance, rapport client PDF de trois pages maximum.
 
 ## Décisions et limites
 
@@ -100,7 +129,8 @@ Dernière mise à jour : 2026-12-30
 
 ## SUITE
 
-1. Phase 4.1 : cache par empreinte de fichier et de ses dépendances de résumé ; deuxième analyse d'un projet inchangé sous 10 % du temps de la première.
-2. Phase 4.2 : analyse parallèle par fichier, ordre déterministe ; gain d'au moins 2× sur quatre cœurs avec sortie identique au mode séquentiel.
-3. Phase 4.3 : `--changed-since <git-ref>` ; analyser les fichiers modifiés et leurs dépendants.
-4. Phase 4.4 : banc CI de 100 000 lignes sous 30 secondes ; alerte de régression à +20 %.
+1. Phase 5.1 : extraire les sources, puits et assainisseurs dans des règles YAML ; valider trois familles et préserver les résultats actuels.
+2. Phase 5.2 : ajouter le fuzzing de 10 000 entrées pathologiques avec limites de temps.
+3. Phase 5.3 : vérifier ruff, mypy, complexité ≤ 15 et fonctions ≤ 100 lignes.
+4. Phase 5.4 : compléter SECURITY.md, CONTRIBUTING.md, CHANGELOG.md et la documentation des limites/règles.
+5. Phase 6.1–6.4 : Action GitHub/pre-commit, commentaires de PR différentiels, publication PyPI de confiance et rapport PDF client.

@@ -199,6 +199,12 @@ cedjscan --history --language de
 
 Les messages de sauvegarde et les erreurs de consultation de l'historique suivent la même langue.
 
+## Cache local des analyses
+
+Le cache est activé automatiquement pour les analyses de répertoires. Le moteur répartit aussi les fichiers indépendants sur un maximum de quatre processus et fusionne les constats par chemin trié pour conserver un ordre déterministe. Utilisez `--workers 1` pour le mode séquentiel ou `--workers 4` pour forcer quatre workers. Il conserve les résultats par empreinte SHA-256 de fichier et version du moteur ; pour le code Python, l'empreinte inclut aussi les résumés des modules importés afin d'invalider les analyses dépendantes lorsqu'un résumé change. Les migrations SQL sont mises en cache comme un groupe, car leur ordre et leurs déclarations peuvent interagir.
+
+Emplacement par défaut : `~/.cache/cedjscan/scans` sous Linux/macOS ou `%LOCALAPPDATA%\CEDJSCAN\cache\scans` sous Windows. La variable `CEDJSCAN_SCAN_CACHE_DIR` permet de choisir un autre dossier. Le cache est une optimisation : une entrée corrompue est recalculée et une erreur d'écriture ne bloque pas l'analyse. L'API Python `scan_directory(..., use_cache=False)` permet de désactiver le cache pour un contrôle ponctuel.
+
 ## Détection des générateurs aléatoires non sûrs
 
 La règle `CRYPTO-002` signale l'affectation de valeurs issues du module Python `random`
@@ -230,8 +236,12 @@ production ; les besoins du développement local peuvent différer.
 ## Utilisation
 
 ```bash
-# Analyser le code source
+# Analyser le code source (parallélisme automatique, jusqu'à 4 processus)
 cedjscan ./mon-projet
+
+# Forcer le mode séquentiel ou quatre workers
+cedjscan ./mon-projet --workers 1
+cedjscan ./mon-projet --workers 4
 
 # Analyser le code et les dépendances déclarées
 cedjscan ./mon-projet --dependencies
@@ -480,3 +490,20 @@ CEDJSCAN est un logiciel propriétaire. **Tous droits réservés.** Aucune autor
 ## Identifiants techniques et compatibilité
 
 Le paquet Python canonique est `cedjscan`, le dossier source est `cedjscan/` et la commande recommandée est `cedjscan`. L'ancien namespace `secuscan` et la commande `secuscan` restent disponibles comme alias de compatibilité. Les rapports historiques identifiés par `"tool": "secuscan"` et l'ancien dossier `~/.secuscan/history` restent acceptés.
+
+
+## Analyse incrémentale Git (phase 4.3)
+
+Depuis un dépôt Git local, utilisez une référence existante pour limiter les constats aux fichiers modifiés et à leurs dépendants Python directs ou transitifs :
+
+```bash
+cedjscan . --changed-since main
+cedjscan ./mon-projet --changed-since v1.2.0 --workers 4
+```
+
+Les modifications non validées (indexées ou dans le répertoire de travail) sont prises en compte. Les fichiers supprimés sont ignorés ; les renommages suivent leur nouveau chemin. Les modules Python non sélectionnés restent disponibles comme contexte d'import, sans produire de constats dans le résultat incrémental. Les migrations SQL sont traitées ensemble lorsqu'une migration est modifiée. Cette option ne se combine pas avec `--fix` ou `--apply`.
+
+## Banc de performance CI (phase 4.4)
+
+La CI génère un projet Python de **100 000 lignes réparties sur 100 fichiers** et répète trois analyses avec quatre processus, sans réutiliser le cache ; la médiane des trois mesures est retenue. Le scan doit rester sous 30 secondes. Une référence mesurée sur le runner Ubuntu 22.04 / Python 3.12 fixe aussi une alerte de régression à +20 % : référence initiale 3,034 s, seuil actuel 3,641 s. Le rapport JSON est publié comme artefact de la CI. Ces temps sont des mesures du runner CI, pas une promesse de durée identique sur toutes les machines.
+

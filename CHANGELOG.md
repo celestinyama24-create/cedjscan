@@ -1,4 +1,11 @@
 ## [Unreleased]
+- Phase 4.4 en cours : banc CI de 100 000 lignes / 100 fichiers avec quatre processus, sans cache ; limite absolue de 30 s et alerte de régression à +20 % de la référence mesurée.
+- Calibration médiane (trois scans sans cache) sur Ubuntu 22.04 / Python 3.12 : 3,034 s pour 100 000 lignes ; seuil de régression calculé à 3,641 s. Exécution de contrôle avec référence : 1,728 s, porte réussie.
+- Phase 4.2 validée : analyse parallèle déterministe jusqu'à quatre processus, résultats identiques au mode séquentiel et gain mesuré ≥2× ; CI complète : 943 tests sur Python 3.10–3.14, couverture 95,07 %, ruff/mypy et contrôles de sécurité réussis.
+- Phase 4.3 en cours : ajout de `--changed-since <git-ref>`, calcul des fichiers modifiés et des dépendants Python transitifs ; les modules de contexte restent disponibles pour préserver l'analyse inter-fichiers.
+- Optimisation de la préparation AST sans supprimer les résumés inter-fichiers : les modules importés localement conservent leurs résumés pour la propagation taint et l'invalidation correcte du cache.
+- Phase 4.1 terminée : cache local automatique par empreinte SHA-256 de chaque fichier, version du moteur et résumés des modules importés ; invalidation des consommateurs dépendants, groupe de migrations SQL et écritures atomiques.
+- Seconde analyse inchangée validée sous 10 % du temps de la première ; 937 tests sur Python 3.10–3.14, couverture de 95,39 % à 95,43 %, 12 contrôles CI réussis.
 - Phase 3.4 terminée : audit intégré des dépendances PyPI par l'API OSV, sans exécutable `pip-audit` externe ; prise en charge des fichiers `requirements*.txt` épinglés et des lockfiles PEP 751.
 - Cache OSV local par paquet/version avec fraîcheur de sept jours ; mode `--dependencies-offline`, avertissement en cas de cache périmé et échec explicite lorsqu'une entrée manque. Ajout de `--dependency-cache-dir`.
 - Validation Flask 0.12.2 : avis `PYSEC-2018-66` / `CVE-2018-1000656`, corrigé à partir de Flask 0.12.3. CI : 927 tests sur Python 3.10–3.14, couverture minimale 95,34 %, 12 contrôles réussis.

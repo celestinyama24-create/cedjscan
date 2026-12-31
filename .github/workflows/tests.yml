@@ -28,6 +28,28 @@ jobs:
           python -m compileall -q cedjscan secuscan
           python -m pip install build
           python -m build
+      - name: Diagnose available CPU capacity
+        run: |
+          python - <<'PY'
+          import os
+          import platform
+          print(f"platform={platform.platform()}")
+          print(f"os.cpu_count={os.cpu_count()}")
+          process_cpu_count = getattr(os, "process_cpu_count", None)
+          print(f"os.process_cpu_count={process_cpu_count() if process_cpu_count else 'unavailable'}")
+          affinity = getattr(os, "sched_getaffinity", None)
+          print(f"cpu_affinity={len(affinity(0)) if affinity else 'unavailable'}")
+          for quota_file in (
+              "/sys/fs/cgroup/cpu.max",
+              "/sys/fs/cgroup/cpu/cpu.cfs_quota_us",
+              "/sys/fs/cgroup/cpu/cpu.cfs_period_us",
+              "/sys/fs/cgroup/cpuset.cpus.effective",
+          ):
+              try:
+                  print(f"{quota_file}={open(quota_file, encoding='utf-8').read().strip()}")
+              except OSError:
+                  pass
+          PY
       - name: Run tests
         run: pytest --cov=cedjscan --cov-report=term-missing
       - name: Run CEDJSCAN self-analysis (expect zero findings)
@@ -65,5 +87,26 @@ jobs:
         with:
           name: cedjscan-self-analysis
           path: artifacts/self-scan.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  scale-benchmark:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install CEDJSCAN
+        run: python -m pip install --upgrade pip && pip install -e .
+      - name: Benchmark 100,000 source lines
+        run: python tests/bench_scale.py --output artifacts/scale-benchmark.json
+      - name: Upload scale benchmark report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: cedjscan-100k-line-benchmark
+          path: artifacts/scale-benchmark.json
           if-no-files-found: warn
           retention-days: 30

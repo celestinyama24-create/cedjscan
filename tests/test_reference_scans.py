@@ -56,13 +56,20 @@ def test_unreadable_python_file_is_reported_without_crashing(tmp_path, monkeypat
     source = tmp_path / "blocked.py"
     source.write_text("print('hello')\n", encoding="utf-8")
     original_read_text = Path.read_text
+    original_read_bytes = Path.read_bytes
 
     def guarded_read_text(self, *args, **kwargs):
         if self == source:
             raise PermissionError("permission denied")
         return original_read_text(self, *args, **kwargs)
 
+    def guarded_read_bytes(self, *args, **kwargs):
+        if self == source:
+            raise PermissionError("permission denied")
+        return original_read_bytes(self, *args, **kwargs)
+
     monkeypatch.setattr(Path, "read_text", guarded_read_text)
+    monkeypatch.setattr(Path, "read_bytes", guarded_read_bytes)
     result = scan_directory(tmp_path)
     assert "PARSE-001" in _rules(result)
 
