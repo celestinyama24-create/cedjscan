@@ -458,9 +458,10 @@ def scan_directory(
 
     upload_statuses: dict[Path, tuple[bool, bool, int | None]] = {}
     for python_path in python_paths:
+        state = python_states[python_path]
+        upload_statuses[python_path] = state["upload_status"]
         if selected_paths is not None and python_path.resolve() not in selected_paths:
             continue
-        state = python_states[python_path]
         dependency_fingerprint = _summary_dependency_fingerprint(
             state["imports"], external_summaries
         )
@@ -493,8 +494,6 @@ def scan_directory(
                 "state": worker_state,
                 "findings_fingerprint": findings_fingerprint,
             })
-        upload_statuses[python_path] = state["upload_status"]
-
     # SQL migration findings depend on the whole ordered migration set.
     sql_group_result = ScanResult()
     if sql_paths and (selected_paths is None or any(path.resolve() in selected_paths for path in sql_paths)):
@@ -549,7 +548,12 @@ def scan_directory(
     has_size_limit = False
     for python_path in python_paths:
         has_upload, limit_declared, upload_line = upload_statuses[python_path]
-        if has_upload and upload_line is not None and upload_location is None:
+        if (
+            has_upload
+            and upload_line is not None
+            and upload_location is None
+            and (selected_paths is None or python_path.resolve() in selected_paths)
+        ):
             upload_location = (python_path, upload_line)
         if limit_declared:
             has_size_limit = True
