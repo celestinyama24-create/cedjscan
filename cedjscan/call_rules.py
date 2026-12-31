@@ -845,114 +845,128 @@ class _CallRulesMixin:
         self._check_shell_apis(node, module, method)
 
 
-    def _check_call_output_deserialization(self, node: ast.Call, func: ast.AST, module: str | None, method: str | None) -> None:
-        # Les puits de réponse HTML, les API non sûres et les environnements Jinja
-        # sont déclarés dans le catalogue YAML commun aux frameworks.
-        response_spec = FLOW_RULES.html_response_sinks.get((module or "", method or ""))
-        if response_spec is not None:
-            response_body = (
-                node.args[response_spec.body_index]
-                if len(node.args) > response_spec.body_index else None
+    def _check_html_response_sink(
+        self, node: ast.Call, module: str | None, method: str | None
+    ) -> None:
+        spec = FLOW_RULES.html_response_sinks.get((module or "", method or ""))
+        if spec is None:
+            return
+        body = node.args[spec.body_index] if len(node.args) > spec.body_index else None
+        for keyword in node.keywords:
+            if keyword.arg in spec.body_keywords:
+                body = keyword.value
+                break
+        response_type = next(
+            (
+                keyword.value for keyword in node.keywords
+                if keyword.arg in spec.content_type_keywords
+            ),
+            None,
+        )
+        media_type = (
+            response_type.value.lower()
+            if isinstance(response_type, ast.Constant)
+            and isinstance(response_type.value, str)
+            else None
+        )
+        explicit_non_html = media_type is not None and any(
+            media_type.startswith(prefix.lower()) for prefix in spec.non_html_prefixes
+        )
+        explicit_html = media_type is not None and media_type.startswith("text/html")
+        if (
+            body is not None
+            and (not spec.require_html_media_type or explicit_html)
+            and self._contains_unescaped_request_path(body)
+            and not explicit_non_html
+        ):
+            self._flag(
+                node, "XSS-003", SEV_HIGH,
+                "Une donnée contrôlée par une requête est renvoyée directement dans une réponse susceptible d'être interprétée comme du HTML (XSS réfléchie).",
+                "Échapper le contenu avec html.escape() ou markupsafe.escape(), ou utiliser un template avec échappement automatique ; définir un type de contenu non HTML si la réponse n'est pas destinée à afficher du HTML.",
             )
-            for keyword in node.keywords:
-                if keyword.arg in response_spec.body_keywords:
-                    response_body = keyword.value
-                    break
-            response_type = next(
-                (
-                    keyword.value for keyword in node.keywords
-                    if keyword.arg in response_spec.content_type_keywords
-                ),
-                None,
-            )
-            media_type = (
-                response_type.value.lower()
-                if isinstance(response_type, ast.Constant)
-                and isinstance(response_type.value, str)
-                else None
-            )
-            explicit_non_html = media_type is not None and any(
-                media_type.startswith(prefix.lower())
-                for prefix in response_spec.non_html_prefixes
-            )
-            explicit_html = media_type is not None and media_type.startswith("text/html")
-            if (
-                response_body is not None
-                and (not response_spec.require_html_media_type or explicit_html)
-                and self._contains_unescaped_request_path(response_body)
-                and not explicit_non_html
-            ):
-                self._flag(
-                    node, "XSS-003", SEV_HIGH,
-                    "Une donnée contrôlée par une requête est renvoyée directement dans une réponse susceptible d'être interprétée comme du HTML (XSS réfléchie).",
-                    "Échapper le contenu avec html.escape() ou markupsafe.escape(), ou utiliser un template avec échappement automatique ; définir un type de contenu non HTML si la réponse n'est pas destinée à afficher du HTML.",
-                )
 
-        if FLOW_RULES.is_unsafe_html_sink(module, method):
-            if method == "mark_safe":
-                message = "mark_safe() désactive l'échappement automatique : XSS possible si le contenu est dynamique."
-                fix = "Échapper les données ; utiliser format_html() lorsque c'est adapté."
-            elif method == "Markup":
-                message = "Markup() marque le contenu comme HTML sûr et désactive son échappement ; une donnée non fiable peut provoquer une XSS."
-                fix = "Ne pas envelopper de données non fiables dans Markup(). Utiliser markupsafe.escape() ou laisser l'échappement automatique actif."
-            else:
-                message = "Cette API désactive l'échappement HTML et peut exposer une donnée non fiable à une XSS."
-                fix = "Échapper les données avant de les marquer comme HTML sûr."
-            self._flag(node, "XSS-001", SEV_HIGH, message, fix)
+    def _check_unsafe_html_sink(
+        self, node: ast.Call, module: str | None, method: str | None
+    ) -> None:
+        if not FLOW_RULES.is_unsafe_html_sink(module, method):
+            return
+        if method == "mark_safe":
+            message = "mark_safe() désactive l'échappement automatique : XSS possible si le contenu est dynamique."
+            fix = "Échapper les données ; utiliser format_html() lorsque c'est adapté."
+        elif method == "Markup":
+            message = "Markup() marque le contenu comme HTML sûr et désactive son échappement ; une donnée non fiable peut provoquer une XSS."
+            fix = "Ne pas envelopper de données non fiables dans Markup(). Utiliser markupsafe.escape() ou laisser l'échappement automatique actif."
+        else:
+            message = "Cette API désactive l'échappement HTML et peut exposer une donnée non fiable à une XSS."
+            fix = "Échapper les données avant de les marquer comme HTML sûr."
+        self._flag(node, "XSS-001", SEV_HIGH, message, fix)
 
-        if FLOW_RULES.is_template_string_sink(module, method):
-            template_arg = node.args[0] if node.args else None
-            is_static_template = (
-                isinstance(template_arg, ast.Constant) and isinstance(template_arg.value, str)
-            ) or (
-                isinstance(template_arg, ast.Name) and template_arg.id in self.static_template_names
-            )
-            has_safe_filter = (
-                isinstance(template_arg, ast.Constant)
-                and isinstance(template_arg.value, str)
-                and re.search(r"\|\s*safe\b", template_arg.value) is not None
-            )
-            if isinstance(template_arg, ast.Name) and template_arg.id in self.static_template_names:
-                has_safe_filter = template_arg.id in self.unsafe_template_names
-            if not is_static_template or has_safe_filter:
-                message = (
-                    "Filtre |safe dans un modèle : contenu potentiellement non échappé (XSS)."
-                    if has_safe_filter else
-                    "Modèle de render_template_string() construit dynamiquement : injection de template (SSTI) possible."
-                )
-                self._flag(
-                    node, "XSS-002", SEV_HIGH, message,
-                    "Utiliser render_template() avec un fichier de template statique ; ne jamais construire le modèle à partir de données non fiables ni désactiver l'échappement.",
-                )
+    def _check_template_string_sink(
+        self, node: ast.Call, module: str | None, method: str | None
+    ) -> None:
+        if not FLOW_RULES.is_template_string_sink(module, method):
+            return
+        template = node.args[0] if node.args else None
+        is_static = (
+            isinstance(template, ast.Constant) and isinstance(template.value, str)
+        ) or (
+            isinstance(template, ast.Name) and template.id in self.static_template_names
+        )
+        has_safe_filter = (
+            isinstance(template, ast.Constant)
+            and isinstance(template.value, str)
+            and re.search(r"\|\s*safe\b", template.value) is not None
+        )
+        if isinstance(template, ast.Name) and template.id in self.static_template_names:
+            has_safe_filter = template.id in self.unsafe_template_names
+        if is_static and not has_safe_filter:
+            return
+        message = (
+            "Filtre |safe dans un modèle : contenu potentiellement non échappé (XSS)."
+            if has_safe_filter else
+            "Modèle de render_template_string() construit dynamiquement : injection de template (SSTI) possible."
+        )
+        self._flag(
+            node, "XSS-002", SEV_HIGH, message,
+            "Utiliser render_template() avec un fichier de template statique ; ne jamais construire le modèle à partir de données non fiables ni désactiver l'échappement.",
+        )
 
-        if FLOW_RULES.is_jinja_environment(module, method):
-            autoescape = next(
-                (keyword.value for keyword in node.keywords if keyword.arg == "autoescape"),
-                None,
+    def _check_jinja_autoescape(
+        self, node: ast.Call, module: str | None, method: str | None
+    ) -> None:
+        if not FLOW_RULES.is_jinja_environment(module, method):
+            return
+        autoescape = next(
+            (keyword.value for keyword in node.keywords if keyword.arg == "autoescape"),
+            None,
+        )
+        if isinstance(autoescape, ast.Constant) and autoescape.value is False:
+            self._flag(
+                node, "XSS-010", SEV_MEDIUM,
+                "L'environnement Jinja2 désactive explicitement l'auto-échappement HTML.",
+                "Activer autoescape=True ou utiliser select_autoescape pour les templates HTML/XML.",
             )
-            if isinstance(autoescape, ast.Constant) and autoescape.value is False:
-                self._flag(
-                    node, "XSS-010", SEV_MEDIUM,
-                    "L'environnement Jinja2 désactive explicitement l'auto-échappement HTML.",
-                    "Activer autoescape=True ou utiliser select_autoescape pour les templates HTML/XML.",
-                )
 
-        if module == "yaml" and method in {"load", "load_all", "unsafe_load", "unsafe_load_all"}:
-            safe_loader_names = {("yaml", "SafeLoader"), ("yaml", "CSafeLoader")}
-            is_safe = any(
-                keyword.arg == "Loader"
-                and self._call_target(keyword.value) in safe_loader_names
-                for keyword in node.keywords
+    def _check_yaml_deserialization(
+        self, node: ast.Call, module: str | None, method: str | None
+    ) -> None:
+        if module != "yaml" or method not in {"load", "load_all", "unsafe_load", "unsafe_load_all"}:
+            return
+        safe_loaders = {("yaml", "SafeLoader"), ("yaml", "CSafeLoader")}
+        safe = any(
+            keyword.arg == "Loader" and self._call_target(keyword.value) in safe_loaders
+            for keyword in node.keywords
+        )
+        if method in {"unsafe_load", "unsafe_load_all"} or not safe:
+            self._flag(
+                node, "DESER-001", SEV_HIGH,
+                "Chargement YAML avec un chargeur non sûr ou sans Loader sûr : un document malveillant peut provoquer une désérialisation dangereuse.",
+                "Utiliser yaml.safe_load() ou yaml.load(..., Loader=yaml.SafeLoader).",
             )
-            if method in {"unsafe_load", "unsafe_load_all"} or not is_safe:
-                self._flag(
-                    node, "DESER-001", SEV_HIGH,
-                    "Chargement YAML avec un chargeur non sûr ou sans Loader sûr : un document malveillant peut provoquer une désérialisation dangereuse.",
-                    "Utiliser yaml.safe_load() ou yaml.load(..., Loader=yaml.SafeLoader).",
-                )
 
-        # tempfile.mktemp() only chooses a name; it does not create the file.
-        # Another process can claim the path before the caller opens it.
+    def _check_tempfile_mktemp(
+        self, node: ast.Call, module: str | None, method: str | None
+    ) -> None:
         if module == "tempfile" and method == "mktemp":
             self._flag(
                 node, "TMP-001", SEV_MEDIUM,
@@ -960,8 +974,9 @@ class _CallRulesMixin:
                 "Utiliser tempfile.mkstemp() ou tempfile.NamedTemporaryFile() afin de créer le fichier de manière atomique.",
             )
 
-        # Désérialiseurs compatibles pickle : leurs formats peuvent exécuter du
-        # code lors du chargement d'un contenu contrôlé par un tiers.
+    def _check_pickle_deserializer(
+        self, node: ast.Call, module: str | None, method: str | None
+    ) -> None:
         unsafe_deserializers = {
             "pickle": {"load", "loads"},
             "marshal": {"load", "loads"},
@@ -969,83 +984,107 @@ class _CallRulesMixin:
             "cloudpickle": {"load", "loads"},
             "joblib": {"load"},
             "shelve": {"open"},
-            # jsonpickle peut reconstruire des objets Python arbitraires ;
-            # son décodeur ne doit pas recevoir de données non fiables.
             "jsonpickle": {"decode"},
         }
-        if module in unsafe_deserializers and method in unsafe_deserializers[module]:
-            api = f"{module}.{method}()"
+        if module not in unsafe_deserializers or method not in unsafe_deserializers[module]:
+            return
+        api = f"{module}.{method}()"
+        self._flag(
+            node, "DESER-002", SEV_HIGH,
+            f"{api} charge un format de sérialisation non sûr : un fichier ou flux malveillant peut provoquer l'exécution de code.",
+            "Ne charger que des données provenant d'une source de confiance ; préférer JSON ou un format de données sans exécution d'objets.",
+        )
+
+    def _check_torch_deserialization(
+        self, node: ast.Call, module: str | None, method: str | None
+    ) -> None:
+        if module != "torch" or method != "load":
+            return
+        weights_only = next(
+            (keyword.value for keyword in node.keywords if keyword.arg == "weights_only"),
+            None,
+        )
+        if isinstance(weights_only, ast.Constant) and weights_only.value is True:
+            return
+        self._flag(
+            node, "DESER-002", SEV_HIGH,
+            "torch.load() peut désérialiser des objets Python et exécuter du code lorsque weights_only n'est pas activé explicitement.",
+            "Utiliser torch.load(..., weights_only=True) lorsque le format du modèle le permet et ne charger que des fichiers de confiance.",
+        )
+
+    def _check_numpy_deserialization(
+        self, node: ast.Call, module: str | None, method: str | None
+    ) -> None:
+        if module != "numpy" or method != "load":
+            return
+        allow_pickle = next(
+            (keyword.value for keyword in node.keywords if keyword.arg == "allow_pickle"),
+            None,
+        )
+        if isinstance(allow_pickle, ast.Constant) and allow_pickle.value is True:
             self._flag(
                 node, "DESER-002", SEV_HIGH,
-                f"{api} charge un format de sérialisation non sûr : un fichier ou flux malveillant peut provoquer l'exécution de code.",
-                "Ne charger que des données provenant d'une source de confiance ; préférer JSON ou un format de données sans exécution d'objets.",
+                "numpy.load(..., allow_pickle=True) active le chargement d'objets pickle non sûrs.",
+                "Utiliser allow_pickle=False et ne charger que des tableaux provenant de sources de confiance.",
             )
 
-        # PyTorch : weights_only=True limite le chargement aux tenseurs et types
-        # autorisés. Sans cette option, le comportement dépend de la version.
-        if module == "torch" and method == "load":
-            weights_only = next(
-                (keyword.value for keyword in node.keywords if keyword.arg == "weights_only"),
-                None,
+    def _check_hardcoded_secret_keyword(self, node: ast.Call, keyword: ast.keyword) -> None:
+        value = keyword.value
+        if (
+            keyword.arg and SECRET_NAMES.fullmatch(keyword.arg)
+            and isinstance(value, ast.Constant)
+            and isinstance(value.value, str)
+            and len(value.value) >= 4
+            and not re.match(r"https?://", value.value)
+        ):
+            self._flag(
+                node, "SEC-001", SEV_CRITICAL,
+                f"Secret codé en dur dans l'argument « {keyword.arg} ».",
+                "Déplacer le secret dans une variable d'environnement.",
             )
-            if not (isinstance(weights_only, ast.Constant) and weights_only.value is True):
-                self._flag(
-                    node, "DESER-002", SEV_HIGH,
-                    "torch.load() peut désérialiser des objets Python et exécuter du code lorsque weights_only n'est pas activé explicitement.",
-                    "Utiliser torch.load(..., weights_only=True) lorsque le format du modèle le permet et ne charger que des fichiers de confiance.",
-                )
 
-        # NumPy autorise le pickle uniquement lorsque allow_pickle=True est activé.
-        if module == "numpy" and method == "load":
-            allow_pickle = next(
-                (keyword.value for keyword in node.keywords if keyword.arg == "allow_pickle"),
-                None,
+    def _check_tls_verify_keyword(self, node: ast.Call, keyword: ast.keyword) -> None:
+        if keyword.arg == "verify" and isinstance(keyword.value, ast.Constant) and keyword.value.value is False:
+            self._flag(
+                node, "TLS-001", SEV_HIGH,
+                "verify=False désactive la vérification du certificat TLS.",
+                "Garder verify=True et configurer correctement les certificats si nécessaire.",
             )
-            if isinstance(allow_pickle, ast.Constant) and allow_pickle.value is True:
-                self._flag(
-                    node, "DESER-002", SEV_HIGH,
-                    "numpy.load(..., allow_pickle=True) active le chargement d'objets pickle non sûrs.",
-                    "Utiliser allow_pickle=False et ne charger que des tableaux provenant de sources de confiance.",
-                )
 
-        for kw in node.keywords:
-            if (
-                kw.arg and SECRET_NAMES.fullmatch(kw.arg)
-                and isinstance(kw.value, ast.Constant)
-                and isinstance(kw.value.value, str)
-                and len(kw.value.value) >= 4
-                and not re.match(r"https?://", kw.value.value)
-            ):
-                self._flag(
-                    node, "SEC-001", SEV_CRITICAL,
-                    f"Secret codé en dur dans l'argument « {kw.arg} ».",
-                    "Déplacer le secret dans une variable d'environnement.",
-                )
-            if kw.arg == "verify" and isinstance(kw.value, ast.Constant) and kw.value.value is False:
-                self._flag(
-                    node, "TLS-001", SEV_HIGH,
-                    "verify=False désactive la vérification du certificat TLS.",
-                    "Garder verify=True et configurer correctement les certificats si nécessaire.",
-                )
-            is_config_update = (
-                isinstance(func, ast.Attribute)
-                and func.attr == "update"
-                and isinstance(func.value, ast.Attribute)
-                and func.value.attr == "config"
+    def _is_flask_config_update(self, func: ast.AST) -> bool:
+        return (
+            isinstance(func, ast.Attribute)
+            and func.attr == "update"
+            and isinstance(func.value, ast.Attribute)
+            and func.value.attr == "config"
+        )
+
+    def _check_debug_keyword(
+        self, node: ast.Call, keyword: ast.keyword, func: ast.AST, method: str | None
+    ) -> None:
+        if (
+            keyword.arg in {"debug", "DEBUG"}
+            and isinstance(keyword.value, ast.Constant)
+            and keyword.value.value is True
+            and (method == "run" or self._is_flask_config_update(func))
+        ):
+            self._flag(
+                node, "CFG-001", SEV_MEDIUM,
+                "Le mode debug est explicitement activé ; cela peut exposer des informations sensibles si cette configuration est utilisée en production.",
+                "Désactiver DEBUG dans les paramètres de production et vérifier la configuration effective au déploiement.",
             )
-            if (
-                kw.arg in {"debug", "DEBUG"}
-                and isinstance(kw.value, ast.Constant)
-                and kw.value.value is True
-                and (method == "run" or is_config_update)
-            ):
-                self._flag(
-                    node, "CFG-001", SEV_MEDIUM,
-                    "Le mode debug est explicitement activé ; cela peut exposer des informations sensibles si cette configuration est utilisée en production.",
-                    "Désactiver DEBUG dans les paramètres de production et vérifier la configuration effective au déploiement.",
-                )
 
-        # ssl._create_unverified_context disables certificate and hostname checks.
+    def _check_call_keywords(
+        self, node: ast.Call, func: ast.AST, method: str | None
+    ) -> None:
+        for keyword in node.keywords:
+            self._check_hardcoded_secret_keyword(node, keyword)
+            self._check_tls_verify_keyword(node, keyword)
+            self._check_debug_keyword(node, keyword, func, method)
+
+    def _check_unverified_ssl_context(
+        self, node: ast.Call, module: str | None, method: str | None
+    ) -> None:
         if module == "ssl" and method == "_create_unverified_context":
             self._flag(
                 node, "TLS-002", SEV_HIGH,
@@ -1053,9 +1092,28 @@ class _CallRulesMixin:
                 "Utiliser ssl.create_default_context() et conserver la vérification des certificats et des noms d'hôte.",
             )
 
+    def _check_dynamic_eval_exec(
+        self, node: ast.Call, func: ast.AST, module: str | None, method: str | None
+    ) -> None:
         if module is None and isinstance(func, ast.Name) and method in {"eval", "exec"}:
             self._flag(
                 node, "EVAL-001" if method == "eval" else "EVAL-002", SEV_HIGH,
                 f"Utilisation de {method}() : exécution de code potentiellement arbitraire.",
                 "Supprimer eval/exec ; utiliser ast.literal_eval() pour les données simples.",
             )
+
+    def _check_call_output_deserialization(
+        self, node: ast.Call, func: ast.AST, module: str | None, method: str | None
+    ) -> None:
+        self._check_html_response_sink(node, module, method)
+        self._check_unsafe_html_sink(node, module, method)
+        self._check_template_string_sink(node, module, method)
+        self._check_jinja_autoescape(node, module, method)
+        self._check_yaml_deserialization(node, module, method)
+        self._check_tempfile_mktemp(node, module, method)
+        self._check_pickle_deserializer(node, module, method)
+        self._check_torch_deserialization(node, module, method)
+        self._check_numpy_deserialization(node, module, method)
+        self._check_call_keywords(node, func, method)
+        self._check_unverified_ssl_context(node, module, method)
+        self._check_dynamic_eval_exec(node, func, module, method)
