@@ -1,7 +1,7 @@
 ## [Unreleased]
 - Phase 5.1 terminée : catalogue YAML validé pour les sources de requêtes Django, Flask, FastAPI et aiohttp, les puits SQLi/SSRF et les assainisseurs XSS ; chargement sûr avec `yaml.safe_load`, schéma/version stricts et inclusion du catalogue dans wheel/sdist.
 - Compatibilité de phase 5.1 : ensembles historiques conservés et corpus de détection existants inchangés ; tests dédiés des quatre frameworks, des positions d'arguments HTTP, des clients et des assainisseurs.
-- Validation phase 5.1 : 970 tests réussis sur Python 3.12 ; 969 réussis et 1 test chronométré ignoré sur Python 3.10, 3.11, 3.13 et 3.14 ; couverture 95,19–95,23 %, ruff/mypy et contrôles de sécurité réussis.
+- Validation phase 5.1 : 999 tests réussis sur Python 3.12 ; 998 réussis et 1 test chronométré ignoré sur Python 3.10, 3.11, 3.13 et 3.14 ; couverture 95,51–95,55 %, ruff/mypy et contrôles de sécurité réussis.
 - Phase 4.4 terminée : banc CI de 100 000 lignes / 100 fichiers, quatre processus, trois scans sans cache et médiane ; limite absolue de 30 s et alerte de régression à +20 %. Référence Ubuntu 22.04 / Python 3.12 : 3,034 s ; seuil : 3,641 s ; contrôle mesuré : 1,728 s, porte réussie.
 - Phase 4.3 terminée : `--changed-since <git-ref>`, fichiers modifiés/non suivis, renommages/suppressions, dépendants Python directs et transitifs, cache et migrations SQL groupées ; protections Git et chemins symboliques testées.
 - Phase 4.3 : 960 tests sur Python 3.12 ; 959 réussis et 1 test chronométré ignoré sur Python 3.10, 3.11, 3.13 et 3.14 ; couverture 95,23–95,27 %, ruff/mypy et scans de sécurité réussis.
