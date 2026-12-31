@@ -69,7 +69,7 @@ Dernière mise à jour : 2026-12-31
 - Limites documentées : valeurs Android résolues depuis les ressources, validation dynamique des routes de deep link, alias indirects de SharedPreferences et analyse interprocédurale Dart ne sont pas couverts. Les règles restent expérimentales.
 - CI Phase 3.2 : 833 tests réussis sur Python 3.10 à 3.14 ; couverture 95,32 % sur Python 3.12 ; module Android/Flutter à 100 % ; ruff/mypy, auto-analyse, corpus, scans propres, banc caché/référence et benchmark d'accès réussis.
 
-**Phases 2, 3.1 à 3.4 et 4.1 à 4.2 terminées. Phase en cours : 4.3 — analyse incrémentale depuis une référence Git.**
+**Phases 2, 3.1 à 3.4 et 4.1 à 4.4 terminées. Phase suivante : 5.1 — règles pilotées par des données YAML.**
 
 ### Phase 3.3 — détection des secrets (terminée)
 - `SEC-001` reconnaît les formats de jetons Telegram, Stripe (live/test), GitHub (classiques et fine-grained) et JWT ; ajoute une mesure d'entropie de Shannon pour les longues valeurs dans un contexte sensible et des exclusions pour placeholders, URL et valeurs faibles.
@@ -98,17 +98,26 @@ Dernière mise à jour : 2026-12-31
 - Dernier commit de validation : `897330aef29ae9fa1f6fceb975e5cd1a8e3c831b`. CI complète verte sur Python 3.10–3.14 : 943 tests réussis, couverture 95,07 %, ruff/mypy, auto-analyse à zéro constat, bancs caché/référence, scans propres et benchmark contrôle d'accès réussis.
 - Le test de cache chaud et le benchmark parallèle ont conservé leurs seuils obligatoires ; aucun seuil n'a été abaissé.
 
-### Phase 4.3 — mode incrémental (en cours)
-- Option CLI `--changed-since <git-ref>` ; validation stricte de la référence, détection des fichiers modifiés/renommés et exclusion des fichiers supprimés.
-- Graphe d'import Python local construit par AST ; sélection des dépendants directs et transitifs, ordre déterministe.
-- Le moteur conserve les modules Python non sélectionnés comme contexte pour résoudre les résumés inter-fichiers, mais n'émet des constats que pour les fichiers sélectionnés. Les migrations SQL restent analysées comme un groupe cohérent lorsqu'une migration est touchée.
-- Tests ajoutés pour dépendances transitives, exclusion des fichiers inchangés, renommage/suppression et références invalides ; validation CI en cours.
+### Phase 4.3 — mode incrémental (terminée)
+- Option CLI `--changed-since <git-ref>` : validation stricte des références ; prise en compte des fichiers suivis modifiés/renommés et des fichiers non suivis ; exclusion des fichiers supprimés des constats.
+- Graphe d'import Python construit par AST : dépendants directs et transitifs, imports absolus/relatifs et initialisateurs de packages ; les modules supprimés restent dans le graphe pour sélectionner leurs appelants.
+- Les modules Python non sélectionnés restent disponibles comme contexte pour les résumés inter-fichiers, mais ne produisent aucun constat. Les migrations SQL sont analysées ensemble lorsqu'une migration est touchée ; le cache existant reste compatible.
+- Protections : références Git invalides, répertoire non Git, erreurs d'inspection Git, chemins hors dépôt, liens symboliques et alias de répertoire symbolique exclus.
+- Tests : CLI, cache chaud, imports de packages, dépendants transitifs, fichiers non Python, non suivis, renommages/suppressions et traversées de chemins.
+- CI complète : 960 tests réussis sur Python 3.12 ; 959 réussis et 1 test chronométré ignoré sur Python 3.10, 3.11, 3.13 et 3.14. Couverture 95,23 % à 95,27 % ; ruff/mypy, auto-analyse, corpus caché, scans de référence et benchmark de contrôle d'accès réussis.
+
+### Phase 4.4 — banc de performance CI (terminée)
+- Nouveau banc `tests/bench_scale.py` : génération déterministe de 100 000 lignes sur 100 fichiers, analyse avec quatre processus et cache désactivé.
+- Trois mesures indépendantes sont réalisées ; la médiane est comparée à la limite absolue de 30 secondes et à la référence +20 %. Le rapport JSON est téléversé comme artefact CI.
+- Référence de calibration Ubuntu 22.04 / Python 3.12 : 3,034 s ; seuil de régression : 3,641 s. Exécution de contrôle avec référence : médiane 1,728 s, zéro constat, porte réussie.
+- CI finale de la phase : banc 100k réussi, tests multi-Python et contrôles de qualité/sécurité réussis. Le benchmark CPU de 4.2 conserve son seuil ≥2× et s'exécute sur Python 3.12 uniquement ; les tests fonctionnels restent dans toute la matrice.
 
 ### Phases restantes
-- Terminer 4.3 : tests CLI, cache, chemins relatifs et cas limites ; documentation et CI verte.
-- 4.4 : banc CI de 100 000 lignes sous 30 s ; alerte de régression à +20 %.
-- Phase 5 : règles pilotées par YAML ; fuzzing 10 000 entrées ; ruff/mypy et complexité ; SECURITY.md, CONTRIBUTING.md et documentation de chaque règle.
-- Phase 6 : GitHub Action et hook pre-commit ; commentaires PR différentiels ; publication PyPI avec publication de confiance ; rapport client PDF de trois pages maximum.
+- Phase 5.1 : migrer les sources, puits et assainisseurs vers des règles YAML pour Django, Flask, FastAPI et aiohttp, sans changement des résultats existants.
+- Phase 5.2 : fuzzing de 10 000 entrées aléatoires/pathologiques, sans plantage ni blocage supérieur à 5 secondes.
+- Phase 5.3 : ruff/mypy, complexité maximale 15 et fonctions de moins de 100 lignes.
+- Phase 5.4 : SECURITY.md, CONTRIBUTING.md, CHANGELOG.md et limites/documentation des règles.
+- Phase 6.1–6.4 : GitHub Action et hook pre-commit, commentaires différentiels de PR, publication PyPI avec publication de confiance, rapport client PDF de trois pages maximum.
 
 ## Décisions et limites
 
@@ -120,5 +129,8 @@ Dernière mise à jour : 2026-12-31
 
 ## SUITE
 
-1. Terminer et valider la phase 4.3 : `--changed-since <git-ref>`, dépendants transitifs, cas Git supprimés/renommés/non suivis, cache et CI complète.
-2. Phase 4.4 : banc CI de 100 000 lignes sous 30 secondes ; régression maximale +20 %.
+1. Phase 5.1 : extraire les sources, puits et assainisseurs dans des règles YAML ; valider trois familles et préserver les résultats actuels.
+2. Phase 5.2 : ajouter le fuzzing de 10 000 entrées pathologiques avec limites de temps.
+3. Phase 5.3 : vérifier ruff, mypy, complexité ≤ 15 et fonctions ≤ 100 lignes.
+4. Phase 5.4 : compléter SECURITY.md, CONTRIBUTING.md, CHANGELOG.md et la documentation des limites/règles.
+5. Phase 6.1–6.4 : Action GitHub/pre-commit, commentaires de PR différentiels, publication PyPI de confiance et rapport PDF client.
