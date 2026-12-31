@@ -176,3 +176,64 @@ def test_incremental_scan_respects_existing_cache(tmp_path):
     assert {Path(item.file).name for item in result.findings} == {
         "shared.py", "middle.py", "app.py"
     }
+
+
+def test_git_inspection_errors_are_wrapped(tmp_path, monkeypatch):
+    import cedjscan.incremental_scan as incremental
+
+    def fail(*args, **kwargs):
+        raise OSError("git unavailable")
+
+    monkeypatch.setattr(incremental.subprocess, "run", fail)
+    with pytest.raises(IncrementalScanError, match="Impossible d'inspecter"):
+        incremental._git(tmp_path, "status")
+
+
+def test_module_resolution_supports_package_initializers(tmp_path):
+    from cedjscan.incremental_scan import _resolve_module
+
+    initializer = tmp_path / "pkg" / "__init__.py"
+    assert _resolve_module("pkg", {"pkg.__init__": initializer}) == initializer
+    assert _resolve_module("missing", {}) is None
+
+
+def test_import_graph_handles_packages_relative_imports_and_invalid_python(tmp_path):
+    from cedjscan.incremental_scan import _imports
+
+    package = tmp_path / "pkg"
+    package.mkdir()
+    initializer = package / "__init__.py"
+    module = package / "module.py"
+    dependency = package / "dependency.py"
+    initializer.write_text("from . import module\n", encoding="utf-8")
+    module.write_text("from .dependency import value\n", encoding="utf-8")
+    dependency.write_text("value = 1\n", encoding="utf-8")
+    modules = {
+        "pkg": initializer,
+        "pkg.module": module,
+        "pkg.dependency": dependency,
+    }
+
+    assert module in _imports(initializer, tmp_path, modules)
+    assert dependency in _imports(module, tmp_path, modules)
+
+    broken = package / "broken.py"
+    broken.write_text("def broken(:\n", encoding="utf-8")
+    assert _imports(broken, tmp_path, modules) == set()
+
+
+def test_incremental_selection_ignores_symlink_escape_and_tracks_non_python_changes(tmp_path):
+    root = _repository(tmp_path)
+    baseline = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True, capture_output=True, text=True,
+    ).stdout.strip()
+    outside = tmp_path / "outside.py"
+    outside.write_text("value = 1\n", encoding="utf-8")
+    (root / "escape.py").symlink_to(outside)
+    (root / "settings.yaml").write_text("enabled: true\n", encoding="utf-8")
+
+    selected = changed_files_and_dependents(root, baseline)
+
+    assert root / "settings.yaml" in selected
+    assert root / "escape.py" not in selected
