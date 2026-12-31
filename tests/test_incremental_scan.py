@@ -60,6 +60,9 @@ def test_incremental_scan_excludes_unaffected_python_files(tmp_path):
     result = scan_directory(root, included_paths=selected, use_cache=False, workers=1)
     finding_files = {Path(item.file).name for item in result.findings}
     assert finding_files == {"shared.py", "middle.py", "app.py"}
+    assert [item.file for item in result.findings] == sorted(
+        item.file for item in result.findings
+    )
 
 
 def test_deleted_file_is_not_scanned_and_rename_uses_new_path(tmp_path):
@@ -120,3 +123,56 @@ def test_cli_changed_since_returns_error_for_unknown_ref(tmp_path, capsys):
     root = _repository(tmp_path)
     assert main([str(root), "--changed-since", "missing-ref", "--no-history"]) == 2
     assert "Référence Git invalide" in capsys.readouterr().err
+
+
+def test_deleted_python_module_still_selects_its_dependents(tmp_path):
+    root = _repository(tmp_path)
+    baseline = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True, capture_output=True, text=True,
+    ).stdout.strip()
+    _git(root, "rm", "shared.py")
+
+    selected = changed_files_and_dependents(root, baseline)
+
+    assert root / "shared.py" not in selected
+    assert root / "middle.py" in selected
+    assert root / "app.py" in selected
+
+
+def test_untracked_python_files_are_included(tmp_path):
+    root = _repository(tmp_path)
+    (root / "new_module.py").write_text("def helper():\n    return 'safe'\n", encoding="utf-8")
+    (root / "new_caller.py").write_text(
+        "from new_module import helper\n\ndef call():\n    return helper()\n",
+        encoding="utf-8",
+    )
+
+    selected = changed_files_and_dependents(root, "HEAD")
+
+    assert root / "new_module.py" in selected
+    assert root / "new_caller.py" in selected
+
+
+def test_incremental_scan_respects_existing_cache(tmp_path):
+    root = _repository(tmp_path)
+    cache_dir = tmp_path / "scan-cache"
+    scan_directory(root, cache_dir=cache_dir, use_cache=True, workers=1)
+    baseline = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True, capture_output=True, text=True,
+    ).stdout.strip()
+    shared_file = root / "shared.py"
+    shared_file.write_text(
+        shared_file.read_text(encoding="utf-8").replace("return value", "return str(value)"),
+        encoding="utf-8",
+    )
+    selected = changed_files_and_dependents(root, baseline)
+
+    result = scan_directory(
+        root, included_paths=selected, cache_dir=cache_dir, use_cache=True, workers=1
+    )
+
+    assert {Path(item.file).name for item in result.findings} == {
+        "shared.py", "middle.py", "app.py"
+    }
