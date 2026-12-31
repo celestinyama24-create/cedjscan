@@ -63,10 +63,22 @@ def test_parallel_scan_rejects_zero_workers(tmp_path):
 def test_four_worker_scan_is_at_least_twice_as_fast_for_large_independent_files(tmp_path):
     project = tmp_path / "large-project"
     project.mkdir()
-    template_line = "<article><p>{{ account.profile.display_name }}</p></article>\n"
-    for index in range(80):
-        (project / f"page_{index:03}.html").write_text(
-            template_line * 15000, encoding="utf-8"
+    # Python AST/taint analysis is CPU-bound; use many independent modules so
+    # process startup is amortized and the benchmark exercises the real engine.
+    function_template = (
+        "def endpoint_{index}(request, cursor):\n"
+        "    user_value = request.args.get('name')\n"
+        "    query = 'SELECT * FROM users WHERE name = ' + user_value\n"
+        "    cursor.execute(query)\n"
+        "    return query\n\n"
+    )
+    for file_index in range(64):
+        source = "".join(
+            function_template.format(index=file_index * 250 + item)
+            for item in range(250)
+        )
+        (project / f"module_{file_index:03}.py").write_text(
+            source, encoding="utf-8"
         )
 
     started = time.perf_counter()
