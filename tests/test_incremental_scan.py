@@ -237,3 +237,47 @@ def test_incremental_selection_ignores_symlink_escape_and_tracks_non_python_chan
 
     assert root / "settings.yaml" in selected
     assert root / "escape.py" not in selected
+
+
+def test_incremental_git_edge_cases_are_ignored_safely(tmp_path, monkeypatch):
+    import cedjscan.incremental_scan as incremental
+
+    root = _repository(tmp_path)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "renamed.py").write_text("value = 1\n", encoding="utf-8")
+    (root / "linked").symlink_to(outside, target_is_directory=True)
+
+    def fake_git(_root, *args):
+        if args[0] == "rev-parse":
+            return "commit\n"
+        if args[0] == "diff":
+            return (
+                "malformed\n"
+                f"M\t{outside / 'renamed.py'}\n"
+                "M\tmissing.py\n"
+                "R100\told.py\tlinked/renamed.py\n"
+            )
+        if args[0] == "ls-files":
+            return f"{outside / 'renamed.py'}\n../outside/renamed.py\n"
+        raise AssertionError(args)
+
+    monkeypatch.setattr(incremental, "_git", fake_git)
+    selected = changed_files_and_dependents(root, "HEAD")
+    assert root / "missing.py" not in selected
+    assert outside / "renamed.py" not in selected
+
+
+def test_incremental_rejects_option_like_git_reference(tmp_path):
+    root = _repository(tmp_path)
+    with pytest.raises(IncrementalScanError, match="Référence Git invalide"):
+        changed_files_and_dependents(root, "--all")
+
+
+def test_import_graph_handles_plain_import_statements(tmp_path):
+    from cedjscan.incremental_scan import _imports
+
+    module = tmp_path / "caller.py"
+    dependency = tmp_path / "pkg" / "module.py"
+    module.write_text("import pkg.module\n", encoding="utf-8")
+    assert _imports(module, tmp_path, {"pkg.module": dependency}) == {dependency}
