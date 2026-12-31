@@ -1,7 +1,8 @@
 {
-  "baseline_seconds": 2.403,
+  "baseline_seconds": null,
   "lines": 100000,
   "files": 100,
   "workers": 4,
-  "runner": "ubuntu-22.04 / Python 3.12"
+  "runner": "ubuntu-22.04 / Python 3.12",
+  "calibration": "median of 3 uncached scans"
 }
