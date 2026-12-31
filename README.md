@@ -505,5 +505,5 @@ Les modifications non validées (indexées ou dans le répertoire de travail) so
 
 ## Banc de performance CI (phase 4.4)
 
-La CI génère un projet Python de **100 000 lignes réparties sur 100 fichiers** et mesure son analyse avec quatre processus, sans réutiliser le cache. Le scan doit rester sous 30 secondes. Une référence mesurée sur le runner Ubuntu 22.04 / Python 3.12 fixe aussi une alerte de régression à +20 % : référence initiale 2,403 s, seuil actuel 2,884 s. Le rapport JSON est publié comme artefact de la CI. Ces temps sont des mesures du runner CI, pas une promesse de durée identique sur toutes les machines.
+La CI génère un projet Python de **100 000 lignes réparties sur 100 fichiers** et mesure son analyse avec quatre processus, sans réutiliser le cache. Le scan doit rester sous 30 secondes. Une référence mesurée sur le runner Ubuntu 22.04 / Python 3.12 fixe aussi une alerte de régression à +20 % : référence initiale 3,034 s, seuil actuel 3,641 s. Le rapport JSON est publié comme artefact de la CI. Ces temps sont des mesures du runner CI, pas une promesse de durée identique sur toutes les machines.
 
