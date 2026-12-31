@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import ast
 
-from .flow_rules import FLOW_RULES
+from .rule_registry import get_rule_registry
 
 
 class _VisitorSupportMixin:
@@ -46,22 +46,21 @@ class _VisitorSupportMixin:
         if not isinstance(node, ast.Call):
             return False
         module, method = self._call_target(node.func)
-        if (module, method) in FLOW_RULES.html_formatters:
+        registry = get_rule_registry()
+        format_argument = registry.html_format_argument(module, method)
+        if format_argument is not None:
             # format_html échappe les arguments de substitution ; la chaîne
             # de format doit rester statique et contrôlée par le développeur.
             return bool(
-                node.args
-                and isinstance(node.args[0], ast.Constant)
-                and isinstance(node.args[0].value, str)
+                len(node.args) > format_argument
+                and isinstance(node.args[format_argument], ast.Constant)
+                and isinstance(node.args[format_argument].value, str)
             )
-        if (module, method) in FLOW_RULES.html_escapers:
+        if registry.is_html_escape(module, method):
             return True
-        imported = self.imported_names.get(method, "")
+        imported = self.imported_names.get(method or "", "")
         imported_module, separator, imported_method = imported.rpartition(".")
-        return bool(
-            separator
-            and (imported_module, imported_method) in FLOW_RULES.html_escapers
-        )
+        return bool(separator and registry.is_html_escape(imported_module, imported_method))
 
     def _contains_unescaped_request_path(self, node: ast.AST) -> bool:
         """Checks tainted expressions while honoring an escaping wrapper around each one."""
