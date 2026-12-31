@@ -83,6 +83,18 @@ def _imports_from_tree(tree: ast.Module) -> list[str]:
     return sorted(modules)
 
 
+def _discover_python_file(
+    path: Path,
+) -> tuple[Path, list[str], tuple[bool, bool, int | None]]:
+    """Prépare les dépendances et les métadonnées d'upload pour un module."""
+    try:
+        source = path.read_text(encoding="utf-8-sig", errors="replace")
+        tree = ast.parse(source, filename=str(path))
+        return path, _imports_from_tree(tree), _flask_upload_size_limit_status(path, tree)
+    except (OSError, SyntaxError, UnicodeError, RecursionError, MemoryError):
+        return path, [], (False, False, None)
+
+
 def _summary_to_cache(
     summary: dict[str, list[dict[str, object]]]
 ) -> dict[str, list[dict[str, object]]]:
@@ -324,27 +336,34 @@ def scan_directory(
         else:
             independent_paths.append(path)
 
-    # Pass 1: reuse or compute each module's function summaries and import list.
-    # A summary visitor is needed only when a module imports another module in
-    # this project. Skipping it for independent modules avoids a full duplicate
-    # AST/data-flow traversal before the actual per-file scan.
+    effective_workers = workers if workers is not None else min(4, os.cpu_count() or 1)
+    if workers is None and not visitor_cls.__module__.startswith("cedjscan."):
+        effective_workers = 1
+
+    # Discover imports and upload metadata in parallel too. Previously this
+    # full-project AST pass ran serially before the process pool, limiting the
+    # maximum speedup even when the actual file scans used four processes.
+    if effective_workers > 1 and len(python_paths) >= 4:
+        with ProcessPoolExecutor(max_workers=effective_workers) as discovery_pool:
+            discovered = list(discovery_pool.map(
+                _discover_python_file,
+                python_paths,
+                chunksize=max(1, len(python_paths) // (effective_workers * 4)),
+            ))
+    else:
+        discovered = [_discover_python_file(path) for path in python_paths]
+    discovered_imports = {path: imports for path, imports, _ in discovered}
+    discovered_upload_status = {path: status for path, _, status in discovered}
+
+    # A summary visitor is needed only for modules that import local helpers,
+    # and for local modules imported by another file. Avoid retaining every
+    # large AST in the parent process; only parse again where summaries matter.
     local_module_names = {
         _module_name(path, root, directory_scan) for path in python_paths
     }
-    # Summaries are required both by modules that import local helpers and by
-    # the helper modules imported by those consumers.
     imported_local_modules: set[str] = set()
-    preparsed_trees: dict[Path, ast.Module] = {}
-    for candidate in python_paths:
-        try:
-            candidate_tree = ast.parse(
-                candidate.read_text(encoding="utf-8-sig", errors="replace"),
-                filename=str(candidate),
-            )
-            preparsed_trees[candidate] = candidate_tree
-        except (OSError, SyntaxError, UnicodeError, RecursionError, MemoryError):
-            continue
-        for imported in _imports_from_tree(candidate_tree):
+    for candidate, imports in discovered_imports.items():
+        for imported in imports:
             imported_local_modules.update(
                 local for local in local_module_names
                 if imported == local or imported.startswith(f"{local}.")
@@ -360,43 +379,37 @@ def scan_directory(
             source = None
             fingerprint = None
         entry = cache.load(key, fingerprint) if cache is not None and fingerprint else None
-        tree: ast.Module | None = preparsed_trees.get(python_path)
+        tree: ast.Module | None = None
+        imports = discovered_imports.get(python_path, [])
+        upload_status = discovered_upload_status.get(
+            python_path, (False, False, None)
+        )
         if entry is not None and _valid_summary_cache(entry):
             summary = _summary_from_cache(entry["summary"]) or {}
             imports_value = entry.get("imports")
-            imports = imports_value if isinstance(imports_value, list) else []
-            upload_value = entry.get("upload_status")
-            upload_status = (
-                upload_value[0], upload_value[1], upload_value[2]
-            ) if isinstance(upload_value, list) else (False, False, None)
+            if isinstance(imports_value, list):
+                imports = imports_value
         else:
             summary = {}
-            imports = []
-            upload_status = (False, False, None)
-            if source is not None:
+            module_name = _module_name(python_path, root, directory_scan)
+            has_local_import = any(
+                imported == local
+                or imported.startswith(f"{local}.")
+                or local.startswith(f"{imported}.")
+                for imported in imports
+                for local in local_module_names
+            )
+            if source is not None and (has_local_import or module_name in imported_local_modules):
                 try:
-                    tree = tree or ast.parse(source, filename=str(python_path))
-                    imports = _imports_from_tree(tree)
-                    module_name = _module_name(python_path, root, directory_scan)
-                    has_local_import = any(
-                        imported == local
-                        or imported.startswith(f"{local}.")
-                        or local.startswith(f"{imported}.")
-                        for imported in imports
-                        for local in local_module_names
-                    )
-                    if has_local_import or module_name in imported_local_modules:
-                        summary_visitor = visitor_cls(str(python_path), ScanResult())
-                        try:
-                            summary_visitor.visit(tree)
-                            summary = summary_visitor.function_taint_summaries
-                        except (RecursionError, MemoryError):
-                            summary = {}
-                    upload_status = _flask_upload_size_limit_status(python_path, tree)
+                    tree = ast.parse(source, filename=str(python_path))
+                    summary_visitor = visitor_cls(str(python_path), ScanResult())
+                    try:
+                        summary_visitor.visit(tree)
+                        summary = summary_visitor.function_taint_summaries
+                    except (RecursionError, MemoryError):
+                        summary = {}
                 except (SyntaxError, UnicodeError, RecursionError, MemoryError):
                     summary = {}
-                    imports = []
-                    upload_status = (False, False, None)
         module_name = _module_name(python_path, root, directory_scan)
         for function_name, summaries in summary.items():
             if isinstance(function_name, str) and isinstance(summaries, list):
@@ -491,9 +504,6 @@ def scan_directory(
             else:
                 tasks.append({"kind": "secret", "path": str(sql_path)})
 
-    effective_workers = workers if workers is not None else min(4, os.cpu_count() or 1)
-    if workers is None and not visitor_cls.__module__.startswith("cedjscan."):
-        effective_workers = 1
     if effective_workers > 1 and len(tasks) >= 4:
         with ProcessPoolExecutor(
             max_workers=effective_workers,
