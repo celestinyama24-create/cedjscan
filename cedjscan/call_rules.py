@@ -666,42 +666,39 @@ class _CallRulesMixin:
 
 
     def _check_call_output_deserialization(self, node: ast.Call, func: ast.AST, module: str | None, method: str | None) -> None:
-        # Reflected XSS: framework response objects generally serve strings as HTML.
-        # JSON response helpers are intentionally excluded because their content type is JSON.
-        response_sink = (
-            (module == "django.http" and method == "HttpResponse")
-            or (module == "flask" and method in {"Response", "make_response"})
-            or (module in {"starlette.responses", "fastapi.responses"} and method == "HTMLResponse")
-            or (
-                module in {"starlette.responses", "fastapi.responses"}
-                and method == "Response"
-                and any(
-                    keyword.arg == "media_type"
-                    and isinstance(keyword.value, ast.Constant)
-                    and isinstance(keyword.value.value, str)
-                    and keyword.value.value.lower().startswith("text/html")
-                    for keyword in node.keywords
-                )
+        # Les puits de réponse HTML, les API non sûres et les environnements Jinja
+        # sont déclarés dans le catalogue YAML commun aux frameworks.
+        response_spec = FLOW_RULES.html_response_sinks.get((module or "", method or ""))
+        if response_spec is not None:
+            response_body = (
+                node.args[response_spec.body_index]
+                if len(node.args) > response_spec.body_index else None
             )
-        )
-        if response_sink:
-            response_body = node.args[0] if node.args else None
             for keyword in node.keywords:
-                if keyword.arg in {"content", "response"}:
+                if keyword.arg in response_spec.body_keywords:
                     response_body = keyword.value
                     break
             response_type = next(
-                (keyword.value for keyword in node.keywords if keyword.arg in {"content_type", "mimetype", "media_type"}),
+                (
+                    keyword.value for keyword in node.keywords
+                    if keyword.arg in response_spec.content_type_keywords
+                ),
                 None,
             )
-            explicit_non_html = (
-                isinstance(response_type, ast.Constant)
+            media_type = (
+                response_type.value.lower()
+                if isinstance(response_type, ast.Constant)
                 and isinstance(response_type.value, str)
-                and (response_type.value.lower().startswith("text/plain")
-                     or response_type.value.lower().startswith("application/json"))
+                else None
             )
+            explicit_non_html = media_type is not None and any(
+                media_type.startswith(prefix.lower())
+                for prefix in response_spec.non_html_prefixes
+            )
+            explicit_html = media_type is not None and media_type.startswith("text/html")
             if (
                 response_body is not None
+                and (not response_spec.require_html_media_type or explicit_html)
                 and self._contains_unescaped_request_path(response_body)
                 and not explicit_non_html
             ):
@@ -711,21 +708,19 @@ class _CallRulesMixin:
                     "Échapper le contenu avec html.escape() ou markupsafe.escape(), ou utiliser un template avec échappement automatique ; définir un type de contenu non HTML si la réponse n'est pas destinée à afficher du HTML.",
                 )
 
-        if method == "mark_safe":
-            self._flag(
-                node, "XSS-001", SEV_HIGH,
-                "mark_safe() désactive l'échappement automatique : XSS possible si le contenu est dynamique.",
-                "Échapper les données ; utiliser format_html() lorsque c'est adapté.",
-            )
+        if FLOW_RULES.is_unsafe_html_sink(module, method):
+            if method == "mark_safe":
+                message = "mark_safe() désactive l'échappement automatique : XSS possible si le contenu est dynamique."
+                fix = "Échapper les données ; utiliser format_html() lorsque c'est adapté."
+            elif method == "Markup":
+                message = "Markup() marque le contenu comme HTML sûr et désactive son échappement ; une donnée non fiable peut provoquer une XSS."
+                fix = "Ne pas envelopper de données non fiables dans Markup(). Utiliser markupsafe.escape() ou laisser l'échappement automatique actif."
+            else:
+                message = "Cette API désactive l'échappement HTML et peut exposer une donnée non fiable à une XSS."
+                fix = "Échapper les données avant de les marquer comme HTML sûr."
+            self._flag(node, "XSS-001", SEV_HIGH, message, fix)
 
-        if method == "Markup" and module in {"markupsafe", "markupsafe._speedups"}:
-            self._flag(
-                node, "XSS-001", SEV_HIGH,
-                "Markup() marque le contenu comme HTML sûr et désactive son échappement ; une donnée non fiable peut provoquer une XSS.",
-                "Ne pas envelopper de données non fiables dans Markup(). Utiliser markupsafe.escape() ou laisser l'échappement automatique actif.",
-            )
-
-        if method == "render_template_string":
+        if FLOW_RULES.is_template_string_sink(module, method):
             template_arg = node.args[0] if node.args else None
             is_static_template = (
                 isinstance(template_arg, ast.Constant) and isinstance(template_arg.value, str)
@@ -735,7 +730,7 @@ class _CallRulesMixin:
             has_safe_filter = (
                 isinstance(template_arg, ast.Constant)
                 and isinstance(template_arg.value, str)
-                and re.search(r"\|\s*safe\b", template_arg.value) is not None
+                and re.search(r"\\|\\s*safe\\b", template_arg.value) is not None
             )
             if isinstance(template_arg, ast.Name) and template_arg.id in self.static_template_names:
                 has_safe_filter = template_arg.id in self.unsafe_template_names
@@ -750,12 +745,7 @@ class _CallRulesMixin:
                     "Utiliser render_template() avec un fichier de template statique ; ne jamais construire le modèle à partir de données non fiables ni désactiver l'échappement.",
                 )
 
-        # Jinja2 n'active pas automatiquement l'échappement HTML lorsqu'il
-        # est utilisé directement : une configuration explicitement désactivée
-        # doit donc être signalée, y compris avec l'environnement sandboxé.
-        if module in {"jinja2", "jinja2.environment", "jinja2.sandbox"} and method in {
-            "Environment", "SandboxedEnvironment", "NativeEnvironment"
-        }:
+        if FLOW_RULES.is_jinja_environment(module, method):
             autoescape = next(
                 (keyword.value for keyword in node.keywords if keyword.arg == "autoescape"),
                 None,
