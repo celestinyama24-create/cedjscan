@@ -323,7 +323,6 @@ class _ClassAnalysisMixin:
                     or _sql_expression_kind(argument)
                 ):
                     attributes[attribute] = kind
-                    break
         return attributes
 
     def _constructor_taint(self, call: ast.Call, class_name: str) -> tuple[set[str], dict[str, str]]:
