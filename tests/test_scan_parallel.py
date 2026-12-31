@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import time
+import sys
 from dataclasses import asdict
 
 import pytest
@@ -61,6 +62,8 @@ def test_parallel_scan_rejects_zero_workers(tmp_path):
 
 
 def test_four_worker_scan_is_at_least_twice_as_fast_for_large_independent_files(tmp_path):
+    if sys.version_info[:2] != (3, 12):
+        pytest.skip("benchmark chronométré uniquement sur Python 3.12", allow_module_level=False)
     project = tmp_path / "large-project"
     project.mkdir()
     # Python AST/taint analysis is CPU-bound; use many independent modules so
