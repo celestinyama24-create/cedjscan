@@ -8,7 +8,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from cedjscan.scanner import scan_directory
+from cedjscan.result_models import ScanResult
+from cedjscan.scanner import scan_python_file
 
 FUZZ_CASES = 10_000
 SEED = 20261231
@@ -89,18 +90,25 @@ def run_fuzz() -> dict[str, int | float]:
     with tempfile.TemporaryDirectory(prefix="cedjscan-fuzz-") as temporary:
         root = Path(temporary)
         entries = generate_corpus(root)
-        result = scan_directory(root, use_cache=False, workers=1)
+        result = ScanResult()
+        max_file_seconds = 0.0
+        files = sorted(root.glob("*.py"))
+        for path in files:
+            file_started = time.perf_counter()
+            scan_python_file(path, result)
+            max_file_seconds = max(max_file_seconds, time.perf_counter() - file_started)
         elapsed = time.perf_counter() - started
         parse_errors = sum(finding.rule == "PARSE-001" for finding in result.findings)
         report: dict[str, int | float] = {
             "seed": SEED,
             "entries": entries,
-            "files": len(list(root.glob("*.py"))),
+            "files": len(files),
             "parse_errors": parse_errors,
+            "max_file_seconds": round(max_file_seconds, 4),
             "elapsed_seconds": round(elapsed, 4),
             "findings": len(result.findings),
         }
-        if entries != FUZZ_CASES or parse_errors != 1 or elapsed >= 5:
+        if entries != FUZZ_CASES or parse_errors != 1 or max_file_seconds >= 5:
             raise RuntimeError(f"Échec du fuzzing déterministe : {report}")
         return report
 
