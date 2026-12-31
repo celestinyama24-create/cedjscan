@@ -39,7 +39,7 @@ def _snippet(index: int, rng: random.Random) -> str:
         payload = "x" * (2048 if index % 120 == 6 else 32)
         return f"{name} = {payload!r}"
     if kind == 7:
-        payload = rng.choice(("é漢字🙂", "\\x00", "\\n\\t", "quote'\\""))
+        payload = rng.choice(("é漢字🙂", "\\x00", "\n\\t", "quote'\\""))
         return f"{name} = {payload!r}"
     if kind == 8:
         literal = rng.choice(("None", "True", "False", str(index), repr(f"v-{index}")))
@@ -75,11 +75,11 @@ def generate_corpus(root: Path) -> int:
                 ]
             )
         (root / f"module_{file_index:03d}.py").write_text(
-            "\\n".join(lines) + "\\n", encoding="utf-8"
+            "\n".join(lines) + "\n", encoding="utf-8"
         )
 
     (root / "malformed_input.py").write_text(
-        "def deliberately_broken(:\\n    return 1\\n", encoding="utf-8"
+        "def deliberately_broken(:\n    return 1\n", encoding="utf-8"
     )
     return files_count * entries_per_file
 
