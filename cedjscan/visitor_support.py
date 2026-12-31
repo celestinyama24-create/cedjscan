@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import ast
 
+from .flow_rules import FLOW_RULES
+
 
 class _VisitorSupportMixin:
     def visit_With(self, node: ast.With) -> None:  # noqa: N802
@@ -44,7 +46,7 @@ class _VisitorSupportMixin:
         if not isinstance(node, ast.Call):
             return False
         module, method = self._call_target(node.func)
-        if module == "django.utils.html" and method == "format_html":
+        if (module, method) in FLOW_RULES.html_formatters:
             # format_html échappe les arguments de substitution ; la chaîne
             # de format doit rester statique et contrôlée par le développeur.
             return bool(
@@ -52,12 +54,14 @@ class _VisitorSupportMixin:
                 and isinstance(node.args[0], ast.Constant)
                 and isinstance(node.args[0].value, str)
             )
-        if method != "escape":
-            return False
-        if module in {"html", "markupsafe", "django.utils.html"}:
+        if (module, method) in FLOW_RULES.html_escapers:
             return True
         imported = self.imported_names.get(method, "")
-        return imported in {"html.escape", "markupsafe.escape", "django.utils.html.escape"}
+        imported_module, separator, imported_method = imported.rpartition(".")
+        return bool(
+            separator
+            and (imported_module, imported_method) in FLOW_RULES.html_escapers
+        )
 
     def _contains_unescaped_request_path(self, node: ast.AST) -> bool:
         """Checks tainted expressions while honoring an escaping wrapper around each one."""
