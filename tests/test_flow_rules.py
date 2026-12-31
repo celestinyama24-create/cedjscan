@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import copy
 
 import cedjscan.flow_rules as flow_rules
 from importlib.resources import files
@@ -9,6 +10,7 @@ from importlib.resources import files
 import pytest
 import yaml
 
+from cedjscan import flow_rules
 from cedjscan.flow_rules import FLOW_RULES, parse_flow_rules
 from cedjscan.result_models import ScanResult
 from cedjscan.scanner import _Visitor, scan_directory
@@ -358,3 +360,128 @@ def test_custom_unsafe_html_sink_is_configurable_without_engine_changes(tmp_path
     )
     result = scan_directory(tmp_path, use_cache=False, workers=1)
     assert "XSS-001" in {finding.rule for finding in result.findings}
+
+
+
+def _base_rules_document():
+    source = files("cedjscan").joinpath("rules/flow_rules.yaml").read_text(encoding="utf-8")
+    return yaml.safe_load(source)
+
+
+def test_flow_rule_low_level_validators_reject_invalid_shapes():
+    with pytest.raises(ValueError, match="doit être un objet"):
+        flow_rules._mapping([], "test")
+    with pytest.raises(ValueError, match="doit être un objet"):
+        flow_rules._mapping({1: "value"}, "test")
+    with pytest.raises(ValueError, match="liste de chaînes"):
+        flow_rules._string_set("not-a-list", "test")
+    with pytest.raises(ValueError, match="liste de chaînes"):
+        flow_rules._string_set([""], "test")
+    with pytest.raises(ValueError, match="doublon"):
+        flow_rules._string_set(["same", "same"], "test")
+    with pytest.raises(ValueError, match="Nom qualifié"):
+        flow_rules._qualified_names(["escape"], "test")
+
+
+@pytest.mark.parametrize(
+    ("sink", "message"),
+    [
+        ({"module": "x", "method": "Y", "unexpected": True}, "Clé inconnue"),
+        ({"module": "", "method": "Y"}, "module et une méthode"),
+        ({"module": "x", "method": ""}, "module et une méthode"),
+        ({"module": "x", "method": "Y", "body_index": True}, "body_index"),
+        ({"module": "x", "method": "Y", "body_index": -1}, "body_index"),
+        ({"module": "x", "method": "Y", "body_keywords": "content"}, "body_keywords"),
+        ({"module": "x", "method": "Y", "body_keywords": ["content", "content"]}, "Doublon"),
+        ({"module": "x", "method": "Y", "require_html_media_type": "yes"}, "booléen"),
+    ],
+)
+def test_html_response_sink_schema_rejects_invalid_entries(sink, message):
+    with pytest.raises(ValueError, match=message):
+        flow_rules._parse_response_sink(sink, "test")
+
+
+def test_flow_rule_root_and_framework_schema_errors():
+    document = _base_rules_document()
+    document["version"] = True
+    with pytest.raises(ValueError, match="version 1"):
+        parse_flow_rules(document)
+    document = _base_rules_document()
+    document["unexpected"] = True
+    with pytest.raises(ValueError, match="racine"):
+        parse_flow_rules(document)
+    document = _base_rules_document()
+    document["frameworks"].pop("aiohttp")
+    with pytest.raises(ValueError, match="frameworks"):
+        parse_flow_rules(document)
+    document = _base_rules_document()
+    document["frameworks"]["flask"].pop("request_fields")
+    with pytest.raises(ValueError, match="request_fields manquant"):
+        parse_flow_rules(document)
+    document = _base_rules_document()
+    document["frameworks"]["flask"]["unknown"] = []
+    with pytest.raises(ValueError, match="Clés inconnues"):
+        parse_flow_rules(document)
+
+
+def test_flow_rule_framework_html_sink_and_formatter_validation():
+    document = _base_rules_document()
+    document["frameworks"]["flask"]["html_response_sinks"] = {}
+    with pytest.raises(ValueError, match="doit être une liste"):
+        parse_flow_rules(document)
+    document = _base_rules_document()
+    duplicate = copy.deepcopy(document["frameworks"]["flask"]["html_response_sinks"][0])
+    document["frameworks"]["django"]["html_response_sinks"].append(duplicate)
+    with pytest.raises(ValueError, match="dupliqué"):
+        parse_flow_rules(document)
+    document = _base_rules_document()
+    document["frameworks"]["django"]["html_format_sanitizers"] = {}
+    with pytest.raises(ValueError, match="doit être une liste"):
+        parse_flow_rules(document)
+    document = _base_rules_document()
+    document["frameworks"]["django"]["html_format_sanitizers"][0]["format_arg"] = True
+    with pytest.raises(ValueError, match="format_arg"):
+        parse_flow_rules(document)
+    document = _base_rules_document()
+    duplicate = copy.deepcopy(document["frameworks"]["django"]["html_format_sanitizers"][0])
+    document["frameworks"]["flask"]["html_format_sanitizers"] = [duplicate]
+    with pytest.raises(ValueError, match="dupliqué"):
+        parse_flow_rules(document)
+
+
+def test_flow_rule_sql_ssrf_and_xss_sections_reject_invalid_schemas():
+    document = _base_rules_document()
+    document["sql"]["extra"] = []
+    with pytest.raises(ValueError, match="schéma sql/ssrf"):
+        parse_flow_rules(document)
+    document = _base_rules_document()
+    document["xss"]["extra"] = []
+    with pytest.raises(ValueError, match="schéma xss"):
+        parse_flow_rules(document)
+    document = _base_rules_document()
+    document["ssrf"]["sinks"] = []
+    with pytest.raises(ValueError, match="ssrf.sinks"):
+        parse_flow_rules(document)
+    document = _base_rules_document()
+    document["ssrf"]["sinks"][""] = {"get": 0}
+    with pytest.raises(ValueError, match="module HTTP"):
+        parse_flow_rules(document)
+    document = _base_rules_document()
+    document["ssrf"]["sinks"]["requests"]["get"] = True
+    with pytest.raises(ValueError, match="arguments HTTP"):
+        parse_flow_rules(document)
+
+
+def test_flow_rule_loader_reports_invalid_packaged_yaml(monkeypatch):
+    class BrokenResource:
+        def joinpath(self, _name):
+            return self
+
+        def read_text(self, encoding="utf-8"):
+            return "version: [broken"
+
+    monkeypatch.setattr(flow_rules, "files", lambda _package: BrokenResource())
+    flow_rules.load_flow_rules.cache_clear()
+    with pytest.raises(ValueError, match="Impossible de lire"):
+        flow_rules.load_flow_rules()
+    flow_rules.load_flow_rules.cache_clear()
