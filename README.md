@@ -530,8 +530,8 @@ Les sources de requêtes, les puits et les assainisseurs des trois familles SQLi
 - **Sources** : champs de requête utilisés par Django, Flask, FastAPI et aiohttp.
 - **SQLi** : noms des méthodes considérées comme puits SQL.
 - **SSRF** : modules, méthodes, position de l'argument URL et fabriques de clients HTTP reconnus.
-- **XSS** : fonctions d'échappement HTML et formateurs sûrs reconnus.
+- **XSS** : fonctions d'échappement HTML, formateurs sûrs, réponses HTML, API qui désactivent l'échappement, puits de templates et environnements Jinja.
 
 Le moteur charge ce fichier avec `yaml.safe_load`, valide sa version et son schéma avant toute utilisation, puis conserve le catalogue en mémoire. Le fichier YAML est inclus dans les distributions wheel et sdist. Cette séparation permet d'ajouter ou de corriger un nom de source, de puits ou d'assainisseur dans les données sans modifier le moteur AST ; les décisions d'analyse et le suivi du flux restent exécutés par le code Python.
 
-Les tests vérifient les quatre familles de sources framework, les positions des arguments HTTP, les assainisseurs et la conservation des constats SSRF existants.
+Les tests vérifient les quatre familles de sources framework, les positions des arguments HTTP, les assainisseurs, l'ajout de nouveaux puits/sinks par YAML et la conservation des constats existants.
