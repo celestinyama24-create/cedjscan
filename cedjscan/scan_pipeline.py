@@ -331,6 +331,22 @@ def scan_directory(
     local_module_names = {
         _module_name(path, root, directory_scan) for path in python_paths
     }
+    # Summaries are required both by modules that import local helpers and by
+    # the helper modules imported by those consumers.
+    imported_local_modules: set[str] = set()
+    for candidate in python_paths:
+        try:
+            candidate_tree = ast.parse(
+                candidate.read_text(encoding="utf-8-sig", errors="replace"),
+                filename=str(candidate),
+            )
+        except (OSError, SyntaxError, UnicodeError, RecursionError, MemoryError):
+            continue
+        for imported in _imports_from_tree(candidate_tree):
+            imported_local_modules.update(
+                local for local in local_module_names
+                if imported == local or imported.startswith(f"{local}.")
+            )
     external_summaries: dict[tuple[str, str], list[dict[str, object]]] = {}
     for python_path in python_paths:
         key = cache.key_for(python_path, root) if cache is not None else ""
@@ -366,7 +382,7 @@ def scan_directory(
                         for imported in imports
                         for local in local_module_names
                     )
-                    if has_local_import:
+                    if has_local_import or module_name in imported_local_modules:
                         summary_visitor = visitor_cls(str(python_path), ScanResult())
                         try:
                             summary_visitor.visit(tree)
