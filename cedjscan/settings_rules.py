@@ -23,19 +23,8 @@ class _SettingsRulesMixin:
         return True
 
     @classmethod
-    def _secret_fallback_value(cls, value: ast.AST) -> ast.Constant | None:
-        """Return only a literal fallback in common environment-secret idioms."""
-        if isinstance(value, ast.BoolOp) and isinstance(value.op, ast.Or):
-            # The right-most operand is the effective fallback in
-            # SECRET = os.getenv("SECRET") or "literal".
-            candidate = value.values[-1] if value.values else None
-            return candidate if cls._usable_secret_literal(candidate) else None
-
-        if not isinstance(value, ast.Call):
-            return None
-
-        func = value.func
-        is_environment_lookup = (
+    def _environment_lookup(cls, func: ast.AST) -> bool:
+        return (
             isinstance(func, ast.Attribute)
             and func.attr == "get"
             and isinstance(func.value, ast.Attribute)
@@ -48,9 +37,11 @@ class _SettingsRulesMixin:
             and isinstance(func.value, ast.Name)
             and func.value.id == "os"
         )
-        if not is_environment_lookup:
-            return None
 
+    @classmethod
+    def _environment_secret_fallback(cls, value: ast.Call) -> ast.Constant | None:
+        if not cls._environment_lookup(value.func):
+            return None
         fallback = value.args[1] if len(value.args) >= 2 else None
         if fallback is None:
             fallback = next(
@@ -58,6 +49,16 @@ class _SettingsRulesMixin:
                 None,
             )
         return fallback if cls._usable_secret_literal(fallback) else None
+
+    @classmethod
+    def _secret_fallback_value(cls, value: ast.AST) -> ast.Constant | None:
+        """Return only a literal fallback in common environment-secret idioms."""
+        if isinstance(value, ast.BoolOp) and isinstance(value.op, ast.Or):
+            candidate = value.values[-1] if value.values else None
+            return candidate if cls._usable_secret_literal(candidate) else None
+        if isinstance(value, ast.Call):
+            return cls._environment_secret_fallback(value)
+        return None
 
     def _check_secret_assignment(self, target: ast.AST, value: ast.AST, node: ast.AST) -> None:
         name = target.id if isinstance(target, ast.Name) else (
@@ -78,86 +79,112 @@ class _SettingsRulesMixin:
                 "Retirer la valeur littérale de secours et exiger une variable d'environnement ou un gestionnaire de secrets configuré au déploiement.",
             )
 
-    def _check_django_security_setting(
-        self, target: ast.AST, value: ast.AST, node: ast.AST
-    ) -> None:
-        """Flag explicitly unsafe Django deployment settings."""
-        name = None
+    @staticmethod
+    def _django_setting_name(target: ast.AST) -> str | None:
         if isinstance(target, ast.Name):
-            name = target.id
-        elif isinstance(target, ast.Attribute):
-            name = target.attr
-        elif isinstance(target, ast.Constant) and isinstance(target.value, str):
-            name = target.value
-        elif (
+            return target.id
+        if isinstance(target, ast.Attribute):
+            return target.attr
+        if isinstance(target, ast.Constant) and isinstance(target.value, str):
+            return target.value
+        if (
             isinstance(target, ast.Subscript)
             and isinstance(target.slice, ast.Constant)
             and isinstance(target.slice.value, str)
         ):
-            name = target.slice.value
-        if name in {
-            "SECURE_SSL_REDIRECT",
-            "SECURE_CONTENT_TYPE_NOSNIFF",
-        } and isinstance(value, ast.Constant) and value.value is False:
+            return target.slice.value
+        return None
+
+    def _check_django_boolean_setting(
+        self, name: str, value: ast.AST, node: ast.AST
+    ) -> bool:
+        if name not in {"SECURE_SSL_REDIRECT", "SECURE_CONTENT_TYPE_NOSNIFF"}:
+            return False
+        if isinstance(value, ast.Constant) and value.value is False:
             self._flag(
                 node, "CFG-002", SEV_MEDIUM,
                 f"Le paramètre Django {name} est explicitement désactivé.",
                 "Activer ce paramètre en production afin de renforcer le transport HTTPS et les en-têtes de sécurité.",
             )
-        elif name == "SECURE_HSTS_SECONDS":
-            hsts_value = None
-            if isinstance(value, ast.Constant):
-                hsts_value = value.value
-            elif (
-                isinstance(value, ast.UnaryOp)
-                and isinstance(value.op, ast.USub)
-                and isinstance(value.operand, ast.Constant)
-                and isinstance(value.operand.value, int)
-                and not isinstance(value.operand.value, bool)
-            ):
-                hsts_value = -value.operand.value
-            if (
-                isinstance(hsts_value, int)
-                and not isinstance(hsts_value, bool)
-                and hsts_value <= 0
-            ):
-                self._flag(
-                    node, "CFG-002", SEV_MEDIUM,
-                    "SECURE_HSTS_SECONDS est nul ou négatif : le navigateur ne reçoit pas de politique HSTS effective.",
-                    "Configurer une durée HSTS positive après avoir confirmé que tout le site fonctionne en HTTPS.",
-                )
-        elif name == "ALLOWED_HOSTS" and isinstance(value, (ast.List, ast.Tuple, ast.Set)):
-            if any(
-                isinstance(item, ast.Constant) and item.value == "*"
-                for item in value.elts
-            ):
-                self._flag(
-                    node, "CFG-002", SEV_MEDIUM,
-                    "ALLOWED_HOSTS autorise tous les hôtes avec le joker « * ».",
-                    "Définir explicitement les noms d'hôte attendus dans ALLOWED_HOSTS.",
-                )
+        return True
+
+    def _check_django_hsts_setting(self, value: ast.AST, node: ast.AST) -> None:
+        hsts_value = None
+        if isinstance(value, ast.Constant):
+            hsts_value = value.value
         elif (
-            name == "SECURE_REFERRER_POLICY"
+            isinstance(value, ast.UnaryOp)
+            and isinstance(value.op, ast.USub)
+            and isinstance(value.operand, ast.Constant)
+            and isinstance(value.operand.value, int)
+            and not isinstance(value.operand.value, bool)
+        ):
+            hsts_value = -value.operand.value
+        if isinstance(hsts_value, int) and not isinstance(hsts_value, bool) and hsts_value <= 0:
+            self._flag(
+                node, "CFG-002", SEV_MEDIUM,
+                "SECURE_HSTS_SECONDS est nul ou négatif : le navigateur ne reçoit pas de politique HSTS effective.",
+                "Configurer une durée HSTS positive après avoir confirmé que tout le site fonctionne en HTTPS.",
+            )
+
+    def _check_django_allowed_hosts(self, value: ast.AST, node: ast.AST) -> None:
+        if not isinstance(value, (ast.List, ast.Tuple, ast.Set)):
+            return
+        wildcard = any(
+            isinstance(item, ast.Constant) and item.value == "*"
+            for item in value.elts
+        )
+        if wildcard:
+            self._flag(
+                node, "CFG-002", SEV_MEDIUM,
+                "ALLOWED_HOSTS autorise tous les hôtes avec le joker « * ».",
+                "Définir explicitement les noms d'hôte attendus dans ALLOWED_HOSTS.",
+            )
+
+    def _check_django_string_setting(
+        self, name: str, expected: str, message: str, recommendation: str, node: ast.AST, value: ast.AST
+    ) -> None:
+        if (
+            name == expected
             and isinstance(value, ast.Constant)
             and isinstance(value.value, str)
-            and value.value.strip().lower() == "unsafe-url"
-        ):
-            self._flag(
-                node, "CFG-003", SEV_MEDIUM,
-                "SECURE_REFERRER_POLICY utilise « unsafe-url » et peut transmettre l'URL complète à des sites tiers.",
-                "Préférer une politique limitant les informations du référent, par exemple strict-origin-when-cross-origin ou no-referrer.",
+            and value.value.strip().lower() == (
+                "unsafe-url" if expected == "SECURE_REFERRER_POLICY" else "unsafe-none"
             )
-        elif (
-            name == "SECURE_CROSS_ORIGIN_OPENER_POLICY"
-            and isinstance(value, ast.Constant)
-            and isinstance(value.value, str)
-            and value.value.strip().lower() == "unsafe-none"
         ):
-            self._flag(
-                node, "CFG-003", SEV_MEDIUM,
-                "SECURE_CROSS_ORIGIN_OPENER_POLICY utilise « unsafe-none » et désactive l'isolation des contextes de navigation.",
-                "Conserver same-origin lorsque l'application le permet, ou choisir une politique COOP adaptée après vérification des flux inter-fenêtres.",
-            )
+            self._flag(node, "CFG-003", SEV_MEDIUM, message, recommendation)
+
+    def _check_django_security_setting(
+        self, target: ast.AST, value: ast.AST, node: ast.AST
+    ) -> None:
+        """Flag explicitly unsafe Django deployment settings."""
+        name = self._django_setting_name(target)
+        if not name:
+            return
+        if self._check_django_boolean_setting(name, value, node):
+            return
+        if name == "SECURE_HSTS_SECONDS":
+            self._check_django_hsts_setting(value, node)
+            return
+        if name == "ALLOWED_HOSTS":
+            self._check_django_allowed_hosts(value, node)
+            return
+        self._check_django_string_setting(
+            name,
+            "SECURE_REFERRER_POLICY",
+            "SECURE_REFERRER_POLICY utilise « unsafe-url » et peut transmettre l'URL complète à des sites tiers.",
+            "Préférer une politique limitant les informations du référent, par exemple strict-origin-when-cross-origin ou no-referrer.",
+            node,
+            value,
+        )
+        self._check_django_string_setting(
+            name,
+            "SECURE_CROSS_ORIGIN_OPENER_POLICY",
+            "SECURE_CROSS_ORIGIN_OPENER_POLICY utilise « unsafe-none » et désactive l'isolation des contextes de navigation.",
+            "Conserver same-origin lorsque l'application le permet, ou choisir une politique COOP adaptée après vérification des flux inter-fenêtres.",
+            node,
+            value,
+        )
 
     def _check_django_cookie_setting(
         self, target: ast.AST, value: ast.AST, node: ast.AST
