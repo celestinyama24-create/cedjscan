@@ -66,7 +66,11 @@ def parse_flow_rules(data: Any) -> FlowRuleCatalog:
         )
 
     sql, ssrf, xss = data.get("sql"), data.get("ssrf"), data.get("xss")
-    if not all(isinstance(section, dict) for section in (sql, ssrf, xss)):
+    if (
+        not isinstance(sql, dict)
+        or not isinstance(ssrf, dict)
+        or not isinstance(xss, dict)
+    ):
         raise ValueError("Catalogue de flux invalide : sections sql, ssrf et xss obligatoires.")
     if set(sql) != {"sinks"} or set(ssrf) != {"sinks", "sink_keywords", "client_factories"}:
         raise ValueError("Catalogue de flux invalide : schéma sql/ssrf inattendu.")
