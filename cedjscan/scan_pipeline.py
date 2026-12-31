@@ -334,12 +334,14 @@ def scan_directory(
     # Summaries are required both by modules that import local helpers and by
     # the helper modules imported by those consumers.
     imported_local_modules: set[str] = set()
+    preparsed_trees: dict[Path, ast.Module] = {}
     for candidate in python_paths:
         try:
             candidate_tree = ast.parse(
                 candidate.read_text(encoding="utf-8-sig", errors="replace"),
                 filename=str(candidate),
             )
+            preparsed_trees[candidate] = candidate_tree
         except (OSError, SyntaxError, UnicodeError, RecursionError, MemoryError):
             continue
         for imported in _imports_from_tree(candidate_tree):
@@ -358,7 +360,7 @@ def scan_directory(
             source = None
             fingerprint = None
         entry = cache.load(key, fingerprint) if cache is not None and fingerprint else None
-        tree: ast.Module | None = None
+        tree: ast.Module | None = preparsed_trees.get(python_path)
         if entry is not None and _valid_summary_cache(entry):
             summary = _summary_from_cache(entry["summary"]) or {}
             imports_value = entry.get("imports")
@@ -373,7 +375,7 @@ def scan_directory(
             upload_status = (False, False, None)
             if source is not None:
                 try:
-                    tree = ast.parse(source, filename=str(python_path))
+                    tree = tree or ast.parse(source, filename=str(python_path))
                     imports = _imports_from_tree(tree)
                     has_local_import = any(
                         imported == local
