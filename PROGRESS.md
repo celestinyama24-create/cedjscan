@@ -114,10 +114,10 @@ Dernière mise à jour : 2026-12-31
 
 ### Phase 5.1 — règles pilotées par des données YAML (terminée)
 - Catalogue versionné `cedjscan/rules/flow_rules.yaml`, chargé avec `yaml.safe_load` et validé avant utilisation : version, quatre frameworks attendus, types, clés, doublons, noms qualifiés et indices d'arguments HTTP contrôlés. Le catalogue est mis en cache en mémoire et inclus dans les distributions wheel/sdist.
-- Sources de requêtes externalisées pour Django, Flask, FastAPI et aiohttp ; puits SQLi, API HTTP/positions d'URL et fabriques de clients SSRF ; fonctions d'échappement et formateurs XSS. Les ensembles historiques sont conservés ; aucune nouvelle règle de détection ni seuil n'a été introduit.
+- Sources de requêtes externalisées pour Django, Flask, FastAPI et aiohttp ; puits SQLi, API HTTP/positions d'URL et fabriques de clients SSRF ; assainisseurs, formateurs, réponses HTML, API HTML non sûres, templates et environnements Jinja externalisés pour XSS. Les ensembles historiques sont conservés ; aucune nouvelle règle de détection ni seuil n'a été introduit.
 - Moteur raccordé au catalogue dans `scanner.py`, `taint_analysis.py`, `call_rules.py`, `import_analysis.py`, `visitor_support.py` et `rule_constants.py`. Dépendance runtime déclarée : `PyYAML>=6.0,<7`.
-- Tests de contrat du YAML, des quatre sources framework, des puits et arguments HTTP, des fabriques de clients et des assainisseurs ; les corpus de détection existants restent inchangés.
-- CI finale : 970 tests réussis sur Python 3.12 ; 969 réussis et 1 test chronométré ignoré sur Python 3.10, 3.11, 3.13 et 3.14. Couverture 95,19 % à 95,23 % ; ruff/mypy, auto-analyse, corpus caché, références, scan propre, contrôle d'accès et banc de performance réussis.
+- Tests de contrat du YAML, des quatre sources framework, des puits et arguments HTTP, des fabriques de clients, des assainisseurs, des puits de réponse HTML et de l'ajout d'une règle par simple modification YAML ; les corpus de détection existants restent inchangés.
+- CI finale : 999 tests réussis sur Python 3.12 ; 998 réussis et 1 test chronométré ignoré sur Python 3.10, 3.11, 3.13 et 3.14. Couverture 95,51 % à 95,55 % ; ruff/mypy, auto-analyse, corpus caché, références, scan propre, contrôle d'accès et banc de performance réussis.
 
 ### Phases restantes
 - Phase 5.2 : fuzzing de 10 000 entrées aléatoires/pathologiques, sans plantage ni blocage supérieur à 5 secondes.
