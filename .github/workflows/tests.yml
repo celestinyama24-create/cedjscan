@@ -79,3 +79,24 @@ jobs:
           path: artifacts/self-scan.json
           if-no-files-found: warn
           retention-days: 30
+
+  scale-benchmark:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install CEDJSCAN
+        run: python -m pip install --upgrade pip && pip install -e .
+      - name: Benchmark 100,000 source lines
+        run: python tests/bench_scale.py --output artifacts/scale-benchmark.json
+      - name: Upload scale benchmark report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: cedjscan-100k-line-benchmark
+          path: artifacts/scale-benchmark.json
+          if-no-files-found: warn
+          retention-days: 30
