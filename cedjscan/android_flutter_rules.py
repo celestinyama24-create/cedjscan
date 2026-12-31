@@ -150,6 +150,36 @@ def scan_android_manifest(path: Path, result: ScanResult) -> None:
     _check_cleartext_traffic(path, source, application, result)
 
 
+def _blank_comment_range(
+    source: str, output: list[str], start: int, end: int
+) -> None:
+    for position in range(start, end):
+        if source[position] != "\\n":
+            output[position] = " "
+
+
+def _line_comment_end(source: str, start: int) -> int:
+    end = source.find("\\n", start)
+    return len(source) if end < 0 else end
+
+
+def _block_comment_end(source: str, start: int) -> int:
+    end = source.find("*/", start + 2)
+    return len(source) if end < 0 else end + 2
+
+
+def _advance_dart_string(
+    source: str, index: int, quote: str, triple: bool
+) -> tuple[int, str | None, bool]:
+    if triple and source.startswith(quote * 3, index):
+        return index + 3, None, False
+    if not triple and source[index] == quote and (
+        index == 0 or source[index - 1] != "\\\\"
+    ):
+        return index + 1, None, False
+    return index + 1, quote, triple
+
+
 def _without_dart_comments(source: str) -> str:
     """Blank Dart comments outside strings while preserving offsets and newlines."""
     output = list(source)
@@ -158,42 +188,26 @@ def _without_dart_comments(source: str) -> str:
     triple = False
     while index < len(source):
         if quote is not None:
-            if triple and source.startswith(quote * 3, index):
-                index += 3
-                quote = None
-                triple = False
-                continue
-            if not triple and source[index] == quote and (index == 0 or source[index - 1] != "\\"):
-                quote = None
-                index += 1
-                continue
-            index += 1
+            index, quote, triple = _advance_dart_string(source, index, quote, triple)
             continue
         if source.startswith("//", index):
-            end = source.find("\n", index)
-            end = len(source) if end < 0 else end
-            for pos in range(index, end):
-                output[pos] = " "
+            end = _line_comment_end(source, index)
+            _blank_comment_range(source, output, index, end)
             index = end
             continue
         if source.startswith("/*", index):
-            end = source.find("*/", index + 2)
-            end = len(source) if end < 0 else end + 2
-            for pos in range(index, end):
-                if source[pos] != "\n":
-                    output[pos] = " "
+            end = _block_comment_end(source, index)
+            _blank_comment_range(source, output, index, end)
             index = end
             continue
         if source.startswith("'''", index) or source.startswith('"""', index):
-            quote = source[index]
-            triple = True
+            quote, triple = source[index], True
             index += 3
             continue
         if source[index] in {"'", '"'}:
             quote = source[index]
         index += 1
     return "".join(output)
-
 
 def scan_dart_file(path: Path, result: ScanResult) -> None:
     """Find plaintext HTTP endpoints and sensitive values stored in SharedPreferences."""
