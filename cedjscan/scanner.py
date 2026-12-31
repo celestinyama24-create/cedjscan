@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ast
 from .call_rules import _CallRulesMixin
+from .flow_rules import FLOW_RULES
 from .visitor_support import _VisitorSupportMixin
 from .config import ScanConfig
 from .result_models import Finding, ScanResult  # noqa: F401 - public compatibility re-export
