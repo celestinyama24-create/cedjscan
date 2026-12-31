@@ -517,6 +517,19 @@ def _prepare_python_tasks(
     return upload_statuses
 
 
+def _prepare_sql_secret_tasks(
+    paths: list[Path], root: Path, cache: ScanCache | None,
+    file_results: dict[Path, ScanResult], tasks: list[dict[str, Any]],
+) -> None:
+    for path in paths:
+        fingerprint = file_fingerprint(path) if cache is not None else None
+        cached = _cached_file_result(path, root, cache, fingerprint)
+        if cached is not None:
+            file_results[path] = cached
+        else:
+            tasks.append({"kind": "secret", "path": str(path)})
+
+
 def _scan_sql_group(
     sql_paths: list[Path], root: Path, selected_paths: set[Path] | None,
     cache: ScanCache | None, file_results: dict[Path, ScanResult],
@@ -546,7 +559,7 @@ def _scan_sql_group(
                 "__group__:sql", group_fingerprint,
                 {"findings": findings_to_cache(group_result.findings)},
             )
-    _prepare_independent_tasks(sql_paths, root, cache, file_results, tasks)
+    _prepare_sql_secret_tasks(sql_paths, root, cache, file_results, tasks)
     return group_result
 
 
