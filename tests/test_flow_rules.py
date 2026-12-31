@@ -118,10 +118,10 @@ def test_new_http_sink_can_be_added_in_yaml_without_engine_changes(tmp_path, mon
     monkeypatch.setattr(call_rules, "FLOW_RULES", custom_catalogue)
 
     (tmp_path / "app.py").write_text(
-        "import custom_http\\n"
-        "from flask import request\\n"
-        "def view():\\n"
-        "    return custom_http.fetch(request.args.get('url'))\\n",
+        "import custom_http\n"
+        "from flask import request\n"
+        "def view():\n"
+        "    return custom_http.fetch(request.args.get('url'))\n",
         encoding="utf-8",
     )
     result = scan_directory(tmp_path, use_cache=False, workers=1)
@@ -138,10 +138,10 @@ def test_new_html_sanitizer_can_be_added_in_yaml_without_engine_changes(tmp_path
     monkeypatch.setattr(visitor_support, "FLOW_RULES", custom_catalogue)
 
     (tmp_path / "app.py").write_text(
-        "import custom_escape\\n"
-        "from flask import Response, request\\n"
-        "def view():\\n"
-        "    return Response(custom_escape.escape_html(request.args.get('q')))\\n",
+        "import custom_escape\n"
+        "from flask import Response, request\n"
+        "def view():\n"
+        "    return Response(custom_escape.escape_html(request.args.get('q')))\n",
         encoding="utf-8",
     )
     result = scan_directory(tmp_path, use_cache=False, workers=1)
@@ -165,10 +165,10 @@ def test_new_framework_html_response_sink_can_be_added_in_yaml(tmp_path, monkeyp
     monkeypatch.setattr(call_rules, "FLOW_RULES", custom_catalogue)
 
     (tmp_path / "app.py").write_text(
-        "import custom_web\\n"
-        "from flask import request\\n"
-        "def view():\\n"
-        "    return custom_web.HTMLResponse(request.args.get('q'))\\n",
+        "import custom_web\n"
+        "from flask import request\n"
+        "def view():\n"
+        "    return custom_web.HTMLResponse(request.args.get('q'))\n",
         encoding="utf-8",
     )
     result = scan_directory(tmp_path, use_cache=False, workers=1)
@@ -185,10 +185,10 @@ def test_new_sql_sink_can_be_added_in_yaml_without_engine_changes(tmp_path, monk
     monkeypatch.setattr(call_rules, "SQL_SINKS", set(custom_catalogue.sql_sinks))
 
     (tmp_path / "app.py").write_text(
-        "from flask import request\\n"
-        "def view(cursor):\\n"
-        "    query = 'SELECT * FROM users WHERE id = ' + request.args.get('id')\\n"
-        "    cursor.execute_custom(query)\\n",
+        "from flask import request\n"
+        "def view(cursor):\n"
+        "    query = 'SELECT * FROM users WHERE id = ' + request.args.get('id')\n"
+        "    cursor.execute_custom(query)\n",
         encoding="utf-8",
     )
     result = scan_directory(tmp_path, use_cache=False, workers=1)
