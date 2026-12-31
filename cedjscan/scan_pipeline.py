@@ -377,6 +377,7 @@ def scan_directory(
                 try:
                     tree = tree or ast.parse(source, filename=str(python_path))
                     imports = _imports_from_tree(tree)
+                    module_name = _module_name(python_path, root, directory_scan)
                     has_local_import = any(
                         imported == local
                         or imported.startswith(f"{local}.")
