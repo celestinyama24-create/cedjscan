@@ -91,12 +91,12 @@ def changed_files_and_dependents(root: Path, git_ref: str) -> set[Path]:
             continue
         status_code = fields[0]
         if status_code.startswith("R") and len(fields) >= 3:
-            old_path = (root / fields[1]).resolve()
-            candidate = (root / fields[2]).resolve()
+            old_path = root / fields[1]
+            candidate = root / fields[2]
             if old_path.suffix.lower() == ".py" and candidate.suffix.lower() == ".py":
-                renamed_module_aliases[_module_name(old_path, root)] = candidate
+                renamed_module_aliases[_module_name(old_path, root)] = candidate.resolve()
         else:
-            candidate = (root / fields[-1]).resolve()
+            candidate = root / fields[-1]
             if status_code.startswith("D") and candidate.suffix.lower() == ".py":
                 deleted_python_paths.add(candidate)
                 continue
@@ -104,10 +104,32 @@ def changed_files_and_dependents(root: Path, git_ref: str) -> set[Path]:
             candidate.relative_to(root)
         except ValueError:
             continue
-        if status_code.startswith("D") or not candidate.is_file() or candidate.is_symlink():
+        if status_code.startswith("D") or candidate.is_symlink() or not candidate.is_file():
             continue
-        if candidate.suffix.lower() in {".py", ".sql", ".dart", ".html", ".htm", ".jinja", ".jinja2", ".j2", ".yaml", ".yml", ".json"} or candidate.name == "AndroidManifest.xml" or candidate.name.startswith(".env"):
-            changed.add(candidate)
+        resolved = candidate.resolve()
+        try:
+            resolved.relative_to(root)
+        except ValueError:
+            continue
+        if resolved.suffix.lower() in {".py", ".sql", ".dart", ".html", ".htm", ".jinja", ".jinja2", ".j2", ".yaml", ".yml", ".json"} or resolved.name == "AndroidManifest.xml" or resolved.name.startswith(".env"):
+            changed.add(resolved)
+
+    # New untracked files are changes too; ignored files remain excluded by Git.
+    for relative in _git(root, "ls-files", "--others", "--exclude-standard").splitlines():
+        candidate = root / relative
+        try:
+            candidate.relative_to(root)
+        except ValueError:
+            continue
+        if candidate.is_symlink() or not candidate.is_file():
+            continue
+        resolved = candidate.resolve()
+        try:
+            resolved.relative_to(root)
+        except ValueError:
+            continue
+        if resolved.suffix.lower() in {".py", ".sql", ".dart", ".html", ".htm", ".jinja", ".jinja2", ".j2", ".yaml", ".yml", ".json"} or resolved.name == "AndroidManifest.xml" or resolved.name.startswith(".env"):
+            changed.add(resolved)
 
     python_files = sorted(root.rglob("*.py"))
     python_files = [path.resolve() for path in python_files if not path.is_symlink()]
