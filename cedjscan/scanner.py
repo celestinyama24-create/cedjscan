@@ -281,8 +281,10 @@ def scan_directory(
     cache_dir: Path | None = None,
     use_cache: bool = True,
     workers: int | None = None,
+    included_paths: set[Path] | None = None,
 ) -> ScanResult:
     """Analyse un fichier ou répertoire avec cache activé par défaut."""
     return _scan_directory(
-        root, _Visitor, config, cache_dir=cache_dir, use_cache=use_cache, workers=workers
+        root, _Visitor, config, cache_dir=cache_dir, use_cache=use_cache, workers=workers,
+        included_paths=included_paths,
     )
