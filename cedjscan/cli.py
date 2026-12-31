@@ -244,7 +244,7 @@ def _main(argv: Optional[List[str]] = None) -> int:
         included_paths = changed_files_and_dependents(root, args.changed_since) if args.changed_since else None
         if args.changed_since:
             print(
-                f"Analyse incrémentale : {len(included_paths)} fichier(s) modifié(s) ou dépendant(s).",
+                f"Analyse incrémentale : {len(included_paths or ())} fichier(s) modifié(s) ou dépendant(s).",
                 file=sys.stderr,
             )
             result = scan_directory(
