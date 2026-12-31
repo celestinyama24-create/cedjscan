@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-Dernière mise à jour : 2026-12-30
+Dernière mise à jour : 2026-12-31
 
 ## Fait
 
@@ -90,11 +90,18 @@ Dernière mise à jour : 2026-12-30
 - Résultats Python, fichiers indépendants et groupe de migrations SQL réutilisés ; écritures JSON atomiques, cache illisible/corrompu ignoré et erreur de cache non bloquante.
 - Validation : test de seconde analyse inchangée sous 10 % du temps de la première ; 937 tests réussis sur Python 3.10–3.14, couverture 95,39–95,43 %, ruff/mypy et 12 contrôles CI réussis.
 
-## Reste à faire
+### Phase 4.2 — parallélisme déterministe (implémenté, validation en cours)
+- Analyse des fichiers indépendants avec ProcessPoolExecutor, jusqu'à quatre workers ; résultats fusionnés par chemin trié.
+- Interface Python et CLI : `workers=1|4` et `--workers 1|4`.
+- Test d'égalité stricte des constats séquentiels et parallèles.
+- Benchmark CPU multi-modules ajouté ; seuil obligatoire : gain mesuré d'au moins 2×, sans abaisser le seuil.
+- Optimisation de la préparation AST : éviter le parcours complet des modules qui ne fournissent pas de résumé à un autre module ; les résumés des modules locaux importés restent calculés pour préserver la détection inter-fichiers et l'invalidation du cache.
+- Correctifs de dépendances importées et de réutilisation des arbres AST poussés. Dernier commit : `863df326bc4de7d2c5825e4b1c4fed190adb4818`.
+- CI de ce commit : qualité statique, banc caché, scan propre et benchmark contrôle d'accès réussis ; tests multi-Python et scan de référence encore en cours au dernier contrôle. La phase reste non validée jusqu'à réussite de tous les tests et mesure ≥2×.
 
-- Phase 4.2 (prochaine) : analyse parallèle par fichier, ordre déterministe et gain d'au moins 2× sur quatre cœurs, avec sortie identique au mode séquentiel.
-- Phase 4.3 : `--changed-since <git-ref>` ; analyser les fichiers modifiés et leurs dépendants.
-- Phase 4.4 : banc CI de 100 000 lignes sous 30 s ; alerte de régression à +20 %.
+### Phases restantes
+- 4.3 : `--changed-since <git-ref>` ; analyser les fichiers modifiés et leurs dépendants.
+- 4.4 : banc CI de 100 000 lignes sous 30 s ; alerte de régression à +20 %.
 - Phase 5 : règles pilotées par YAML ; fuzzing 10 000 entrées ; ruff/mypy et complexité ; SECURITY.md, CONTRIBUTING.md et documentation de chaque règle.
 - Phase 6 : GitHub Action et hook pre-commit ; commentaires PR différentiels ; publication PyPI avec publication de confiance ; rapport client PDF de trois pages maximum.
 
