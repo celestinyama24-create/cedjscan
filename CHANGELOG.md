@@ -1,4 +1,6 @@
 ## [Unreleased]
+- Phase 4.2 en cours de validation : parallélisme déterministe par fichier (jusqu'à quatre workers), fusion des résultats triés et comparaison séquentiel/parallèle. Le benchmark impose un gain mesuré ≥2× ; aucune validation déclarée avant réussite de la CI complète.
+- Optimisation de la préparation AST sans supprimer les résumés inter-fichiers : les modules importés localement conservent leurs résumés pour la propagation taint et l'invalidation correcte du cache.
 - Phase 4.1 terminée : cache local automatique par empreinte SHA-256 de chaque fichier, version du moteur et résumés des modules importés ; invalidation des consommateurs dépendants, groupe de migrations SQL et écritures atomiques.
 - Seconde analyse inchangée validée sous 10 % du temps de la première ; 937 tests sur Python 3.10–3.14, couverture de 95,39 % à 95,43 %, 12 contrôles CI réussis.
 - Phase 3.4 terminée : audit intégré des dépendances PyPI par l'API OSV, sans exécutable `pip-audit` externe ; prise en charge des fichiers `requirements*.txt` épinglés et des lockfiles PEP 751.
