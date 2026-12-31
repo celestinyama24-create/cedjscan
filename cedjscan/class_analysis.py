@@ -283,62 +283,92 @@ class _ClassAnalysisMixin:
             name = self.instance_aliases[name]
         return name
 
+    def _constructor_argument(
+        self, call: ast.Call, initializer, index: int
+    ) -> ast.AST | None:
+        if index < len(call.args):
+            return call.args[index]
+        parameters = self._initializer_parameters(initializer)
+        if index >= len(parameters):
+            return None
+        parameter_name = parameters[index].arg
+        return next(
+            (keyword.value for keyword in call.keywords if keyword.arg == parameter_name),
+            None,
+        )
+
+    def _constructor_path_attributes(self, call: ast.Call, class_name: str) -> set[str]:
+        initializer = self._resolve_class_method(class_name, "__init__")
+        attributes: set[str] = set()
+        for attribute, indexes in self.class_path_attr_params.get(class_name, {}).items():
+            if any(
+                (argument := self._constructor_argument(call, initializer, index)) is not None
+                and self._contains_request_path(argument)
+                for index in indexes
+            ):
+                attributes.add(attribute)
+        return attributes
+
+    def _constructor_sql_attributes(self, call: ast.Call, class_name: str) -> dict[str, str]:
+        initializer = self._resolve_class_method(class_name, "__init__")
+        attributes: dict[str, str] = {}
+        for attribute, indexed_kinds in self.class_sql_attr_params.get(class_name, {}).items():
+            for index, kind in indexed_kinds.items():
+                argument = self._constructor_argument(call, initializer, index)
+                if argument is None or isinstance(argument, ast.Constant):
+                    continue
+                if (
+                    self._contains_dynamic_sql(argument)
+                    or self._contains_request_path(argument)
+                    or _sql_expression_kind(argument)
+                ):
+                    attributes[attribute] = kind
+                    break
+        return attributes
+
     def _constructor_taint(self, call: ast.Call, class_name: str) -> tuple[set[str], dict[str, str]]:
         path_attrs = set(self.class_direct_path_attrs.get(class_name, set()))
+        path_attrs.update(self._constructor_path_attributes(call, class_name))
         sql_attrs = dict(self.class_direct_sql_attrs.get(class_name, {}))
-        for attr, indexes in self.class_path_attr_params.get(class_name, {}).items():
-            for index in indexes:
-                argument = call.args[index] if index < len(call.args) else None
-                if argument is None:
-                    initializer = self._resolve_class_method(class_name, "__init__")
-                    params = list(initializer.args.posonlyargs) + list(initializer.args.args) + list(initializer.args.kwonlyargs) if initializer is not None else []
-                    if params and params[0].arg in {"self", "cls"}:
-                        params = params[1:]
-                    if index < len(params):
-                        argument = next((kw.value for kw in call.keywords if kw.arg == params[index].arg), None)
-                if argument is not None and self._contains_request_path(argument):
-                    path_attrs.add(attr)
-        for attr, indexed_kinds in self.class_sql_attr_params.get(class_name, {}).items():
-            for index, kind in indexed_kinds.items():
-                argument = call.args[index] if index < len(call.args) else None
-                if argument is None:
-                    initializer = self._resolve_class_method(class_name, "__init__")
-                    params = list(initializer.args.posonlyargs) + list(initializer.args.args) + list(initializer.args.kwonlyargs) if initializer is not None else []
-                    if params and params[0].arg in {"self", "cls"}:
-                        params = params[1:]
-                    if index < len(params):
-                        argument = next((kw.value for kw in call.keywords if kw.arg == params[index].arg), None)
-                if argument is not None and (not isinstance(argument, ast.Constant) or self._contains_dynamic_sql(argument) or self._contains_request_path(argument) or _sql_expression_kind(argument)):
-                    sql_attrs[attr] = kind
+        sql_attrs.update(self._constructor_sql_attributes(call, class_name))
         return path_attrs, sql_attrs
 
-    def _analyze_instance_method(self, call: ast.Call) -> None:
+    def _instance_receiver_context(
+        self, call: ast.Call
+    ) -> tuple[str | None, set[str], dict[str, str]]:
         if not isinstance(call.func, ast.Attribute):
-            return
+            return None, set(), {}
         receiver = call.func.value
-        class_name = None
-        path_attrs: set[str] = set()
-        sql_attrs: dict[str, str] = {}
         if isinstance(receiver, ast.Name):
             canonical = self._canonical_instance(receiver.id)
-            class_name = self.instance_classes.get(canonical)
-            path_attrs = set(self.instance_path_attrs.get(canonical, set()))
-            sql_attrs = dict(self.instance_sql_attrs.get(canonical, {}))
-        elif isinstance(receiver, ast.Call) and isinstance(receiver.func, ast.Name):
-            if receiver.func.id == "super" and self._active_class:
-                bases = self.class_bases.get(self._active_class, [])
-                class_name = bases[0] if bases else None
-                path_attrs = self.untrusted_self_attrs.copy()
-                sql_attrs = self.dynamic_sql_self_attrs.copy()
-            else:
-                class_name = receiver.func.id
-                if class_name in self.class_methods:
-                    path_attrs, sql_attrs = self._constructor_taint(receiver, class_name)
-        if not class_name or class_name not in self.class_methods:
-            return
-        method_node, method_owner = self._resolve_class_method_owner(class_name, call.func.attr)
-        if method_node is None or (not path_attrs and not sql_attrs):
-            return
+            return (
+                self.instance_classes.get(canonical),
+                set(self.instance_path_attrs.get(canonical, set())),
+                dict(self.instance_sql_attrs.get(canonical, {})),
+            )
+        if not isinstance(receiver, ast.Call) or not isinstance(receiver.func, ast.Name):
+            return None, set(), {}
+        if receiver.func.id == "super" and self._active_class:
+            bases = self.class_bases.get(self._active_class, [])
+            return (
+                bases[0] if bases else None,
+                self.untrusted_self_attrs.copy(),
+                self.dynamic_sql_self_attrs.copy(),
+            )
+        class_name = receiver.func.id
+        if class_name not in self.class_methods:
+            return None, set(), {}
+        path_attrs, sql_attrs = self._constructor_taint(receiver, class_name)
+        return class_name, path_attrs, sql_attrs
+
+    def _visit_instance_method_with_context(
+        self,
+        method_node: ast.FunctionDef | ast.AsyncFunctionDef,
+        method_owner: str | None,
+        class_name: str,
+        path_attrs: set[str],
+        sql_attrs: dict[str, str],
+    ) -> None:
         previous_path = self.untrusted_self_attrs.copy()
         previous_sql = self.dynamic_sql_self_attrs.copy()
         previous_active = self._active_class
@@ -351,3 +381,18 @@ class _ClassAnalysisMixin:
             self.untrusted_self_attrs = previous_path
             self.dynamic_sql_self_attrs = previous_sql
             self._active_class = previous_active
+
+    def _analyze_instance_method(self, call: ast.Call) -> None:
+        if not isinstance(call.func, ast.Attribute):
+            return
+        class_name, path_attrs, sql_attrs = self._instance_receiver_context(call)
+        if not class_name or class_name not in self.class_methods:
+            return
+        method_node, method_owner = self._resolve_class_method_owner(
+            class_name, call.func.attr
+        )
+        if method_node is None or (not path_attrs and not sql_attrs):
+            return
+        self._visit_instance_method_with_context(
+            method_node, method_owner, class_name, path_attrs, sql_attrs
+        )
