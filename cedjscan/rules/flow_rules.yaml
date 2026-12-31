@@ -1,0 +1,88 @@
+version: 1
+
+frameworks:
+  django:
+    request_fields: [GET, POST, FILES, COOKIES]
+  flask:
+    request_fields: [args, form, values, json, data, headers]
+  fastapi:
+    request_fields: [query_params, params, json, body, headers]
+  aiohttp:
+    request_fields: [query, match_info, body, headers]
+
+sql:
+  sinks:
+    - execute
+    - executemany
+    - executescript
+    - exec_driver_sql
+    - raw
+    - extra
+    - query_db
+    - execute_query
+    - run_query
+
+ssrf:
+  sinks:
+    requests:
+      get: 0
+      post: 0
+      put: 0
+      patch: 0
+      delete: 0
+      head: 0
+      options: 0
+      request: 1
+    requests.api:
+      get: 0
+      post: 0
+      put: 0
+      patch: 0
+      delete: 0
+      head: 0
+      options: 0
+      request: 1
+    httpx:
+      get: 0
+      post: 0
+      put: 0
+      patch: 0
+      delete: 0
+      head: 0
+      options: 0
+      request: 1
+    aiohttp:
+      get: 0
+      post: 0
+      put: 0
+      patch: 0
+      delete: 0
+      head: 0
+      options: 0
+      request: 1
+    urllib.request:
+      urlopen: 0
+      urlretrieve: 0
+    http.client:
+      HTTPConnection: 0
+      HTTPSConnection: 0
+    urllib3:
+      request: 1
+      urlopen: 1
+    socket:
+      create_connection: 0
+  sink_keywords: [url, uri, host]
+  client_factories:
+    - requests.Session
+    - httpx.Client
+    - httpx.AsyncClient
+    - aiohttp.ClientSession
+    - urllib3.PoolManager
+
+xss:
+  escapers:
+    - html.escape
+    - markupsafe.escape
+    - django.utils.html.escape
+  formatters:
+    - django.utils.html.format_html
