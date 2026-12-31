@@ -39,6 +39,16 @@ jobs:
           print(f"os.process_cpu_count={process_cpu_count() if process_cpu_count else 'unavailable'}")
           affinity = getattr(os, "sched_getaffinity", None)
           print(f"cpu_affinity={len(affinity(0)) if affinity else 'unavailable'}")
+          for quota_file in (
+              "/sys/fs/cgroup/cpu.max",
+              "/sys/fs/cgroup/cpu/cpu.cfs_quota_us",
+              "/sys/fs/cgroup/cpu/cpu.cfs_period_us",
+              "/sys/fs/cgroup/cpuset.cpus.effective",
+          ):
+              try:
+                  print(f"{quota_file}={open(quota_file, encoding='utf-8').read().strip()}")
+              except OSError:
+                  pass
           PY
       - name: Run tests
         run: pytest --cov=cedjscan --cov-report=term-missing
