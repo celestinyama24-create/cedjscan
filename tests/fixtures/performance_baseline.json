@@ -1,5 +1,5 @@
 {
-  "baseline_seconds": null,
+  "baseline_seconds": 3.034,
   "lines": 100000,
   "files": 100,
   "workers": 4,
