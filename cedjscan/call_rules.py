@@ -231,66 +231,111 @@ class _CallRulesMixin:
                 "Utiliser extractall(..., filter='data') ou extract(..., filter='data') et valider séparément la destination d'extraction.",
             )
 
-    def _check_call_data_flow_network(self, node: ast.Call, func: ast.AST, module: str | None, method: str | None) -> None:
-        # Suit les mutations explicites des dictionnaires qui stockent des fragments SQL.
-        if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
-            container_name = func.value.id
-            if func.attr == "update":
-                updated_keys: set[str | int] = set()
-                items = self.dynamic_sql_container_items.setdefault(container_name, {})
-                if node.args:
-                    source = node.args[0]
-                    if isinstance(source, ast.Dict):
-                        for key_node, value in zip(source.keys, source.values):
-                            if isinstance(key_node, ast.Constant) and isinstance(key_node.value, (str, int)):
-                                key = key_node.value
-                                updated_keys.add(key)
-                                kind = self._dynamic_sql_kind(value)
-                                if kind:
-                                    items[key] = kind
-                                else:
-                                    items.pop(key, None)
-                    elif isinstance(source, ast.Name):
-                        updated_keys.update(self.known_sql_container_keys.get(source.id, set()))
-                        for key in updated_keys:
-                            kind = self.dynamic_sql_container_items.get(source.id, {}).get(key)
-                            if kind:
-                                items[key] = kind
-                            else:
-                                items.pop(key, None)
-                for keyword in node.keywords:
-                    if keyword.arg is not None:
-                        updated_keys.add(keyword.arg)
-                        kind = self._dynamic_sql_kind(keyword.value)
-                        if kind:
-                            items[keyword.arg] = kind
-                        else:
-                            items.pop(keyword.arg, None)
-                if updated_keys:
-                    self.known_sql_container_keys.setdefault(container_name, set()).update(updated_keys)
-            elif func.attr == "setdefault" and len(node.args) >= 1:
-                key_node = node.args[0]
-                if isinstance(key_node, ast.Constant) and isinstance(key_node.value, (str, int)):
-                    key = key_node.value
-                    known_keys = self.known_sql_container_keys.setdefault(container_name, set())
-                    if key not in known_keys:
-                        known_keys.add(key)
-                        if len(node.args) >= 2:
-                            kind = self._dynamic_sql_kind(node.args[1])
-                            if kind:
-                                self.dynamic_sql_container_items.setdefault(container_name, {})[key] = kind
+    def _update_dynamic_sql_mapping(
+        self, node: ast.Call, container_name: str
+    ) -> None:
+        updated_keys: set[str | int] = set()
+        items = self.dynamic_sql_container_items.setdefault(container_name, {})
+        if node.args:
+            source = node.args[0]
+            if isinstance(source, ast.Dict):
+                self._merge_literal_sql_mapping(source, items, updated_keys)
+            elif isinstance(source, ast.Name):
+                self._merge_named_sql_mapping(source.id, items, updated_keys)
+        self._merge_keyword_sql_mapping(node, items, updated_keys)
+        if updated_keys:
+            self.known_sql_container_keys.setdefault(container_name, set()).update(updated_keys)
 
-        # Une fonction locale peut transmettre un paramètre à un sink.
-        # Le signal n'est propagé que si l'argument réel est lui-même contaminé.
-        imported_summaries = self.external_function_taint_summaries.get((module or "", method or ""), [])
-        local_summaries = self.function_taint_summaries.get(method or "", []) if module is None else []
-        for summary in [*local_summaries, *imported_summaries]:
+    def _merge_literal_sql_mapping(
+        self,
+        source: ast.Dict,
+        items: dict[str | int, str],
+        updated_keys: set[str | int],
+    ) -> None:
+        for key_node, value in zip(source.keys, source.values):
+            if not isinstance(key_node, ast.Constant) or not isinstance(key_node.value, (str, int)):
+                continue
+            key = key_node.value
+            updated_keys.add(key)
+            kind = self._dynamic_sql_kind(value)
+            if kind:
+                items[key] = kind
+            else:
+                items.pop(key, None)
+
+    def _merge_named_sql_mapping(
+        self,
+        source_name: str,
+        items: dict[str | int, str],
+        updated_keys: set[str | int],
+    ) -> None:
+        source_keys = self.known_sql_container_keys.get(source_name, set())
+        updated_keys.update(source_keys)
+        source_items = self.dynamic_sql_container_items.get(source_name, {})
+        for key in updated_keys:
+            kind = source_items.get(key)
+            if kind:
+                items[key] = kind
+            else:
+                items.pop(key, None)
+
+    def _merge_keyword_sql_mapping(
+        self,
+        node: ast.Call,
+        items: dict[str | int, str],
+        updated_keys: set[str | int],
+    ) -> None:
+        for keyword in node.keywords:
+            if keyword.arg is None:
+                continue
+            updated_keys.add(keyword.arg)
+            kind = self._dynamic_sql_kind(keyword.value)
+            if kind:
+                items[keyword.arg] = kind
+            else:
+                items.pop(keyword.arg, None)
+
+    def _setdefault_dynamic_sql_mapping(
+        self, node: ast.Call, container_name: str
+    ) -> None:
+        if not node.args:
+            return
+        key_node = node.args[0]
+        if not isinstance(key_node, ast.Constant) or not isinstance(key_node.value, (str, int)):
+            return
+        key = key_node.value
+        known_keys = self.known_sql_container_keys.setdefault(container_name, set())
+        if key in known_keys:
+            return
+        known_keys.add(key)
+        if len(node.args) < 2:
+            return
+        kind = self._dynamic_sql_kind(node.args[1])
+        if kind:
+            self.dynamic_sql_container_items.setdefault(container_name, {})[key] = kind
+
+    def _track_dynamic_sql_container_mutation(
+        self, node: ast.Call, func: ast.AST
+    ) -> None:
+        if not isinstance(func, ast.Attribute) or not isinstance(func.value, ast.Name):
+            return
+        container_name = func.value.id
+        if func.attr == "update":
+            self._update_dynamic_sql_mapping(node, container_name)
+        elif func.attr == "setdefault":
+            self._setdefault_dynamic_sql_mapping(node, container_name)
+
+    def _propagate_function_taint(
+        self, node: ast.Call, module: str | None, method: str | None
+    ) -> None:
+        imported = self.external_function_taint_summaries.get((module or "", method or ""), [])
+        local = self.function_taint_summaries.get(method or "", []) if module is None else []
+        for summary in [*local, *imported]:
             index = summary["index"]
-            parameter_name = summary["name"]
             argument = node.args[index] if index < len(node.args) else None
             if argument is None:
                 argument = next(
-                    (keyword.value for keyword in node.keywords if keyword.arg == parameter_name),
+                    (keyword.value for keyword in node.keywords if keyword.arg == summary["name"]),
                     None,
                 )
             if argument is None:
@@ -298,102 +343,130 @@ class _CallRulesMixin:
             if self._contains_request_path(argument):
                 for finding in summary["path_findings"]:
                     self._flag(node, finding.rule, finding.severity, finding.message, finding.fix)
-            is_dynamic_sql = self._contains_dynamic_sql(argument)
-            if is_dynamic_sql:
+            if self._contains_dynamic_sql(argument):
                 for finding in summary["sql_findings"]:
                     self._flag(node, finding.rule, finding.severity, finding.message, finding.fix)
+
+    def _direct_http_destination(
+        self, node: ast.Call, module: str | None, method: str | None
+    ) -> tuple[bool, ast.AST | None]:
+        index = FLOW_RULES.http_methods_for(module or "").get(method or "")
+        if index is None:
+            return False, None
+        return True, node.args[index] if len(node.args) > index else None
+
+    def _named_client_http_destination(
+        self, node: ast.Call, func: ast.AST, method: str | None
+    ) -> tuple[bool, ast.AST | None]:
+        if not isinstance(func, ast.Attribute):
+            return False, None
+        if isinstance(func.value, ast.Name) and func.value.id in self.http_client_types:
+            client_type = self.http_client_types[func.value.id]
+        elif (
+            isinstance(func.value, ast.Attribute)
+            and ast.unparse(func.value) in self.http_client_attrs
+        ):
+            client_type = self.http_client_attrs[ast.unparse(func.value)]
+        else:
+            return False, None
+        index = FLOW_RULES.http_methods_for(client_type.rpartition(".")[0]).get(method or "")
+        return (True, node.args[index] if len(node.args) > index else None) if index is not None else (False, None)
+
+    def _factory_client_http_destination(
+        self, node: ast.Call, func: ast.AST, method: str | None
+    ) -> tuple[bool, ast.AST | None]:
+        if not isinstance(func, ast.Attribute) or not isinstance(func.value, ast.Call):
+            return False, None
+        receiver_module, receiver_method = self._call_target(func.value.func)
+        factory = (receiver_module or "", receiver_method or "")
+        if factory not in FLOW_RULES.http_client_factories:
+            return False, None
+        index = FLOW_RULES.http_methods_for(receiver_module or "").get(method or "")
+        return (True, node.args[index] if len(node.args) > index else None) if index is not None else (False, None)
+
+    def _http_sink_destination(
+        self, node: ast.Call, func: ast.AST, module: str | None, method: str | None
+    ) -> tuple[bool, ast.AST | None]:
+        is_sink, destination = self._direct_http_destination(node, module, method)
+        if is_sink:
+            return is_sink, destination
+        is_sink, destination = self._named_client_http_destination(node, func, method)
+        if is_sink:
+            return is_sink, destination
+        return self._factory_client_http_destination(node, func, method)
+
+    def _check_ssrf_sink(
+        self, node: ast.Call, func: ast.AST, module: str | None, method: str | None
+    ) -> None:
+        is_sink, destination = self._http_sink_destination(node, func, module, method)
+        if not is_sink:
+            return
+        for keyword in node.keywords:
+            if keyword.arg in FLOW_RULES.http_sink_keywords:
+                destination = keyword.value
+                break
+        if destination is None or not self._contains_request_path(destination):
+            return
+        self._flag(
+            node, "SSRF-001", SEV_HIGH,
+            "Une URL contrôlée par une donnée de requête est transmise à un client HTTP ; une requête vers un service interne ou une adresse non prévue est possible.",
+            "Appliquer une liste d'hôtes autorisés, valider le schéma et l'adresse résolue, bloquer les plages privées/métadonnées selon le besoin et contrôler les redirections.",
+        )
+
+    @staticmethod
+    def _is_redirect_api(module: str | None, method: str | None) -> bool:
+        return (
+            module in {"flask", "django.shortcuts"} and method == "redirect"
+        ) or (
+            module == "django.http" and method == "HttpResponseRedirect"
+        ) or (
+            module in {"starlette.responses", "fastapi.responses"}
+            and method == "RedirectResponse"
+        )
+
+    @staticmethod
+    def _redirect_destination(node: ast.Call) -> ast.AST | None:
+        destination = node.args[0] if node.args else None
+        for keyword in node.keywords:
+            if keyword.arg in {"location", "url"}:
+                destination = keyword.value
+                break
+        return destination
+
+    def _check_open_redirect(
+        self, node: ast.Call, module: str | None, method: str | None
+    ) -> None:
+        if not self._is_redirect_api(module, method):
+            return
+        destination = self._redirect_destination(node)
+        if destination is None:
+            return
+        local_route_builder = (
+            isinstance(destination, ast.Call)
+            and self._call_target(destination.func) in {
+                ("flask", "url_for"), ("django.urls", "reverse")
+            }
+        )
+        if (
+            local_route_builder
+            or not self._contains_request_path(destination)
+            or self._has_safe_redirect_validation(destination)
+        ):
+            return
+        self._flag(
+            node, "REDIR-001", SEV_MEDIUM,
+            "La destination d'une redirection dépend d'une donnée de requête ; un contrôle du seul netloc ne valide pas le schéma et peut laisser passer une destination dangereuse.",
+            "Pour une redirection relative, vérifier que scheme et netloc sont tous deux vides après parsing ; sinon, n'accepter que http/https et des hôtes explicitement autorisés avant la redirection.",
+        )
+
+    def _check_call_data_flow_network(
+        self, node: ast.Call, func: ast.AST, module: str | None, method: str | None
+    ) -> None:
+        self._track_dynamic_sql_container_mutation(node, func)
+        self._propagate_function_taint(node, module, method)
         self._check_untrusted_file_path(node, module, method)
-
-        # Les API réseau et la position de leur destination sont déclarées en YAML.
-        url_expression = None
-        is_http_sink = False
-        http_methods = FLOW_RULES.http_methods_for(module or "")
-        url_index = http_methods.get(method or "")
-        if url_index is not None:
-            is_http_sink = True
-            url_expression = node.args[url_index] if len(node.args) > url_index else None
-
-        # Couvre les appels chaînés aiohttp.ClientSession().get(...) et
-        # urllib3.PoolManager().request(...), sans supposer le type de tout objet.
-        if (
-            not is_http_sink
-            and isinstance(func, ast.Attribute)
-            and (
-                (isinstance(func.value, ast.Name) and func.value.id in self.http_client_types)
-                or (isinstance(func.value, ast.Attribute) and ast.unparse(func.value) in self.http_client_attrs)
-            )
-        ):
-            client_type = (
-                self.http_client_types[func.value.id]
-                if isinstance(func.value, ast.Name)
-                else self.http_client_attrs[ast.unparse(func.value)]
-            )
-            client_module = client_type.rpartition(".")[0]
-            client_methods = FLOW_RULES.http_methods_for(client_module)
-            client_url_index = client_methods.get(method or "")
-            if client_url_index is not None:
-                is_http_sink = True
-                url_expression = (
-                    node.args[client_url_index]
-                    if len(node.args) > client_url_index else None
-                )
-
-        if (
-            not is_http_sink
-            and isinstance(func, ast.Attribute)
-            and isinstance(func.value, ast.Call)
-        ):
-            receiver_module, receiver_method = self._call_target(func.value.func)
-            if (receiver_module or "", receiver_method or "") in FLOW_RULES.http_client_factories:
-                client_methods = FLOW_RULES.http_methods_for(receiver_module or "")
-                client_url_index = client_methods.get(method or "")
-                if client_url_index is not None:
-                    is_http_sink = True
-                    url_expression = (
-                        node.args[client_url_index]
-                        if len(node.args) > client_url_index else None
-                    )
-        if is_http_sink:
-            for keyword in node.keywords:
-                if keyword.arg in FLOW_RULES.http_sink_keywords:
-                    url_expression = keyword.value
-                    break
-            if url_expression is not None and self._contains_request_path(url_expression):
-                self._flag(
-                    node, "SSRF-001", SEV_HIGH,
-                    "Une URL contrôlée par une donnée de requête est transmise à un client HTTP ; une requête vers un service interne ou une adresse non prévue est possible.",
-                    "Appliquer une liste d'hôtes autorisés, valider le schéma et l'adresse résolue, bloquer les plages privées/métadonnées selon le besoin et contrôler les redirections.",
-                )
-
-        # Open redirect : une destination issue d'une requête est transmise à redirect().
-        if (
-            (module in {"flask", "django.shortcuts"} and method == "redirect")
-            or (module == "django.http" and method == "HttpResponseRedirect")
-            or (module in {"starlette.responses", "fastapi.responses"} and method == "RedirectResponse")
-        ):
-            destination = node.args[0] if node.args else None
-            for keyword in node.keywords:
-                if keyword.arg in {"location", "url"}:
-                    destination = keyword.value
-                    break
-            local_route_builder = (
-                isinstance(destination, ast.Call)
-                and self._call_target(destination.func) in {
-                    ("flask", "url_for"),
-                    ("django.urls", "reverse"),
-                }
-            )
-            if (
-                destination is not None
-                and not local_route_builder
-                and self._contains_request_path(destination)
-                and not self._has_safe_redirect_validation(destination)
-            ):
-                self._flag(
-                    node, "REDIR-001", SEV_MEDIUM,
-                    "La destination d'une redirection dépend d'une donnée de requête ; un contrôle du seul netloc ne valide pas le schéma et peut laisser passer une destination dangereuse.",
-                    "Pour une redirection relative, vérifier que scheme et netloc sont tous deux vides après parsing ; sinon, n'accepter que http/https et des hôtes explicitement autorisés avant la redirection.",
-                )
+        self._check_ssrf_sink(node, func, module, method)
+        self._check_open_redirect(node, module, method)
 
 
     def _has_safe_redirect_validation(self, destination: ast.AST) -> bool:
