@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import ast
 
-from .rule_registry import get_rule_registry
+from .flow_rules import FLOW_RULES
 
 
 class _ImportAnalysisMixin:
@@ -46,4 +46,6 @@ class _ImportAnalysisMixin:
         if not isinstance(expression, ast.Call):
             return None
         module, method = self._call_target(expression.func)
-        return get_rule_registry().http_client_factories.get((module or "", method or ""))
+        if (module, method) in FLOW_RULES.http_client_factories:
+            return f"{module}.{method}"
+        return None
