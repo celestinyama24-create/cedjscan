@@ -25,6 +25,109 @@ def _attr(element: ET.Element, name: str) -> str | None:
     return element.attrib.get(ANDROID_NS + name) or element.attrib.get(name)
 
 
+def _is_launcher(intent_filter: ET.Element) -> bool:
+    has_main = any(
+        _attr(action, "name") == "android.intent.action.MAIN"
+        for action in intent_filter.findall("action")
+    )
+    has_launcher = any(
+        _attr(category, "name") == "android.intent.category.LAUNCHER"
+        for category in intent_filter.findall("category")
+    )
+    return has_main and has_launcher
+
+
+def _component_is_launcher(component: ET.Element) -> bool:
+    return any(_is_launcher(item) for item in component.findall("intent-filter"))
+
+
+def _component_has_unrestricted_scheme(component: ET.Element) -> bool:
+    for intent_filter in component.findall("intent-filter"):
+        for data in intent_filter.findall("data"):
+            scheme = (_attr(data, "scheme") or "").lower()
+            if scheme and scheme not in {"http", "https"} and not _attr(data, "host"):
+                return True
+    return False
+
+
+def _check_manifest_backup(path: Path, source: str, application: ET.Element, result: ScanResult) -> None:
+    allow_backup = _attr(application, "allowBackup")
+    if allow_backup is None or allow_backup.lower() == "true":
+        needle = "allowBackup" if allow_backup is not None else "<application"
+        result.add(
+            str(path), _line_for(source, needle), "ANDROID-001", SEV_MEDIUM,
+            "La sauvegarde Android est activée ou laissée à sa valeur par défaut ; des données locales peuvent être incluses dans les sauvegardes.",
+            "Définir android:allowBackup=\"false\" si les données ne doivent pas être sauvegardées, et examiner séparément les règles d'extraction Android 12+.",
+        )
+
+
+def _check_exported_component(
+    path: Path, source: str, component: ET.Element, result: ScanResult
+) -> None:
+    exported = _attr(component, "exported")
+    if exported is None or exported.lower() != "true":
+        return
+    permission = _attr(component, "permission")
+    if component.tag == "provider":
+        permission = permission or _attr(component, "readPermission") or _attr(component, "writePermission")
+    launcher = _component_is_launcher(component)
+    custom_scheme = _component_has_unrestricted_scheme(component)
+    protected_component = component.tag in {"service", "receiver", "provider"}
+    unprotected_activity = (
+        component.tag in {"activity", "activity-alias"}
+        and not launcher and not custom_scheme
+    )
+    if not permission and (protected_component or unprotected_activity):
+        name = _attr(component, "name") or component.tag
+        result.add(
+            str(path), _line_for(source, name), "ANDROID-002", SEV_HIGH,
+            f"Composant Android exporté sans permission de protection ({name}).",
+            "Restreindre l'export avec android:exported=\"false\" ou exiger une permission adaptée aux appelants autorisés.",
+        )
+
+
+def _check_custom_deep_links(
+    path: Path, source: str, component: ET.Element, result: ScanResult
+) -> None:
+    if component.tag not in {"activity", "activity-alias"} or _component_is_launcher(component):
+        return
+    for intent_filter in component.findall("intent-filter"):
+        for data in intent_filter.findall("data"):
+            scheme = (_attr(data, "scheme") or "").lower()
+            host = _attr(data, "host")
+            if not scheme or scheme in {"http", "https"} or host:
+                continue
+            result.add(
+                str(path), _line_for(source, scheme), "ANDROID-004", SEV_MEDIUM,
+                f"Deep link avec schéma personnalisé « {scheme} » exposé sans permission ni hôte restrictif.",
+                "Valider strictement chaque paramètre reçu, éviter les actions sensibles depuis ce deep link et envisager un Android App Link HTTPS vérifié.",
+            )
+            break
+
+
+def _check_manifest_components(
+    path: Path, source: str, application: ET.Element, result: ScanResult
+) -> None:
+    components = {"activity", "activity-alias", "service", "receiver", "provider"}
+    for component in application:
+        if component.tag not in components:
+            continue
+        _check_exported_component(path, source, component, result)
+        _check_custom_deep_links(path, source, component, result)
+
+
+def _check_cleartext_traffic(
+    path: Path, source: str, application: ET.Element, result: ScanResult
+) -> None:
+    cleartext = _attr(application, "usesCleartextTraffic")
+    if cleartext and cleartext.lower() == "true":
+        result.add(
+            str(path), _line_for(source, "usesCleartextTraffic"), "ANDROID-003", SEV_HIGH,
+            "Le trafic HTTP en clair est explicitement autorisé par l'application Android.",
+            "Désactiver android:usesCleartextTraffic et utiliser HTTPS ; si une exception est indispensable, la limiter par domaine dans networkSecurityConfig.",
+        )
+
+
 def scan_android_manifest(path: Path, result: ScanResult) -> None:
     """Inspect one AndroidManifest.xml without executing or resolving resources."""
     start = len(result.findings)
@@ -39,71 +142,12 @@ def scan_android_manifest(path: Path, result: ScanResult) -> None:
             "Vérifier l'encodage UTF-8 et la structure XML, puis relancer l'analyse.",
         )
         return
-
     application = root.find("application")
     if application is None:
         return
-    allow_backup = _attr(application, "allowBackup")
-    if allow_backup is None or allow_backup.lower() == "true":
-        needle = "allowBackup" if allow_backup is not None else "<application"
-        result.add(
-            str(path), _line_for(source, needle), "ANDROID-001", SEV_MEDIUM,
-            "La sauvegarde Android est activée ou laissée à sa valeur par défaut ; des données locales peuvent être incluses dans les sauvegardes.",
-            "Définir android:allowBackup=\"false\" si les données ne doivent pas être sauvegardées, et examiner séparément les règles d'extraction Android 12+.",
-        )
-
-    components = {"activity", "activity-alias", "service", "receiver", "provider"}
-    for component in application:
-        if component.tag not in components:
-            continue
-        exported = _attr(component, "exported")
-        if exported is None or exported.lower() != "true":
-            continue
-        permission = _attr(component, "permission")
-        if component.tag == "provider":
-            permission = permission or _attr(component, "readPermission") or _attr(component, "writePermission")
-        intent_filters = component.findall("intent-filter")
-        is_launcher = any(
-            any(_attr(action, "name") == "android.intent.action.MAIN" for action in intent_filter.findall("action"))
-            and any(_attr(category, "name") == "android.intent.category.LAUNCHER" for category in intent_filter.findall("category"))
-            for intent_filter in intent_filters
-        )
-        custom_scheme = any(
-            (_attr(data, "scheme") or "").lower() not in {"", "http", "https"}
-            and not _attr(data, "host")
-            for intent_filter in intent_filters
-            for data in intent_filter.findall("data")
-        )
-        if not permission and (
-            component.tag in {"service", "receiver", "provider"}
-            or (component.tag in {"activity", "activity-alias"} and not is_launcher and not custom_scheme)
-        ):
-            name = _attr(component, "name") or component.tag
-            result.add(
-                str(path), _line_for(source, name), "ANDROID-002", SEV_HIGH,
-                f"Composant Android exporté sans permission de protection ({name}).",
-                "Restreindre l'export avec android:exported=\"false\" ou exiger une permission adaptée aux appelants autorisés.",
-            )
-        if component.tag in {"activity", "activity-alias"} and not is_launcher:
-            for intent_filter in intent_filters:
-                for data in intent_filter.findall("data"):
-                    scheme = (_attr(data, "scheme") or "").lower()
-                    host = _attr(data, "host")
-                    if scheme and scheme not in {"http", "https"} and not host:
-                        result.add(
-                            str(path), _line_for(source, scheme), "ANDROID-004", SEV_MEDIUM,
-                            f"Deep link avec schéma personnalisé « {scheme} » exposé sans permission ni hôte restrictif.",
-                            "Valider strictement chaque paramètre reçu, éviter les actions sensibles depuis ce deep link et envisager un Android App Link HTTPS vérifié.",
-                        )
-                        break
-
-    cleartext = _attr(application, "usesCleartextTraffic")
-    if cleartext and cleartext.lower() == "true":
-        result.add(
-            str(path), _line_for(source, "usesCleartextTraffic"), "ANDROID-003", SEV_HIGH,
-            "Le trafic HTTP en clair est explicitement autorisé par l'application Android.",
-            "Désactiver android:usesCleartextTraffic et utiliser HTTPS ; si une exception est indispensable, la limiter par domaine dans networkSecurityConfig.",
-        )
+    _check_manifest_backup(path, source, application, result)
+    _check_manifest_components(path, source, application, result)
+    _check_cleartext_traffic(path, source, application, result)
 
 
 def _without_dart_comments(source: str) -> str:
