@@ -10,7 +10,6 @@ from importlib.resources import files
 import pytest
 import yaml
 
-from cedjscan import flow_rules
 from cedjscan.flow_rules import FLOW_RULES, parse_flow_rules
 from cedjscan.result_models import ScanResult
 from cedjscan.scanner import _Visitor, scan_directory
