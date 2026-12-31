@@ -2,7 +2,7 @@
 
 import re
 
-from .flow_rules import FLOW_RULES
+from .rule_registry import get_rule_registry
 
 SEV_INFO = "info"
 SEV_LOW = "faible"
@@ -10,7 +10,7 @@ SEV_MEDIUM = "moyenne"
 SEV_HIGH = "haute"
 SEV_CRITICAL = "critique"
 
-SQL_SINKS = set(FLOW_RULES.sql_sinks)
+SQL_SINKS = set(get_rule_registry().sql_sinks)
 
 SECRET_NAMES = re.compile(
     r"^(password|passwd|admin_password|admin_secret|db_password|database_password|secret|secret_key|secret_cookie_key|cookie_secret|csrf_secret|oauth_secret|client_secret|jwt_secret|"
