@@ -511,7 +511,7 @@ def scan_directory(
             initargs=(root, visitor_cls, external_summaries, cache),
         ) as executor:
             task_results = list(
-                executor.map(_execute_scan_task, tasks, chunksize=max(1, len(tasks) // (effective_workers * 4)))
+                executor.map(_execute_scan_task, tasks, chunksize=max(1, len(tasks) // (effective_workers * 2)))
             )
     else:
         _init_scan_worker(root, visitor_cls, external_summaries, cache)
