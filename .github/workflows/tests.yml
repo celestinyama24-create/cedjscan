@@ -28,6 +28,18 @@ jobs:
           python -m compileall -q cedjscan secuscan
           python -m pip install build
           python -m build
+      - name: Diagnose available CPU capacity
+        run: |
+          python - <<'PY'
+          import os
+          import platform
+          print(f"platform={platform.platform()}")
+          print(f"os.cpu_count={os.cpu_count()}")
+          process_cpu_count = getattr(os, "process_cpu_count", None)
+          print(f"os.process_cpu_count={process_cpu_count() if process_cpu_count else 'unavailable'}")
+          affinity = getattr(os, "sched_getaffinity", None)
+          print(f"cpu_affinity={len(affinity(0)) if affinity else 'unavailable'}")
+          PY
       - name: Run tests
         run: pytest --cov=cedjscan --cov-report=term-missing
       - name: Run CEDJSCAN self-analysis (expect zero findings)
