@@ -340,20 +340,37 @@ def scan_directory(
     if workers is None and not visitor_cls.__module__.startswith("cedjscan."):
         effective_workers = 1
 
-    # Discover imports and upload metadata in parallel too. Previously this
-    # full-project AST pass ran serially before the process pool, limiting the
-    # maximum speedup even when the actual file scans used four processes.
-    if effective_workers > 1 and len(python_paths) >= 4:
+    # Reuse cached dependency metadata before parsing Python files. A warm
+    # scan must not rebuild identical ASTs merely to rediscover unchanged imports.
+    discovered_imports: dict[Path, list[str]] = {}
+    discovered_upload_status: dict[Path, tuple[bool, bool, int | None]] = {}
+    discovery_paths: list[Path] = []
+    for python_path in python_paths:
+        if cache is not None:
+            cache_key = cache.key_for(python_path, root)
+            current_fingerprint = file_fingerprint(python_path)
+            cached_entry = cache.load(cache_key, current_fingerprint) if current_fingerprint else None
+            if _valid_summary_cache(cached_entry):
+                cached_imports = cached_entry.get("imports", [])
+                cached_upload = cached_entry.get("upload_status", [False, False, None])
+                discovered_imports[python_path] = list(cached_imports)
+                discovered_upload_status[python_path] = (
+                    cached_upload[0], cached_upload[1], cached_upload[2]
+                )
+                continue
+        discovery_paths.append(python_path)
+
+    if effective_workers > 1 and len(discovery_paths) >= 4:
         with ProcessPoolExecutor(max_workers=effective_workers) as discovery_pool:
             discovered = list(discovery_pool.map(
                 _discover_python_file,
-                python_paths,
-                chunksize=max(1, len(python_paths) // (effective_workers * 4)),
+                discovery_paths,
+                chunksize=max(1, len(discovery_paths) // (effective_workers * 4)),
             ))
     else:
-        discovered = [_discover_python_file(path) for path in python_paths]
-    discovered_imports = {path: imports for path, imports, _ in discovered}
-    discovered_upload_status = {path: status for path, _, status in discovered}
+        discovered = [_discover_python_file(path) for path in discovery_paths]
+    discovered_imports.update({path: imports for path, imports, _ in discovered})
+    discovered_upload_status.update({path: status for path, _, status in discovered})
 
     # A summary visitor is needed only for modules that import local helpers,
     # and for local modules imported by another file. Avoid retaining every
