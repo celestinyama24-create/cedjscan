@@ -41,6 +41,9 @@ secuscan = "secuscan.cli:main"
 [tool.setuptools.packages.find]
 include = ["cedjscan*", "secuscan*"]
 
+[tool.setuptools.package-data]
+cedjscan = ["rules/*.yaml"]
+
 [tool.coverage.run]
 source = ["cedjscan"]
 
