@@ -734,7 +734,7 @@ class _CallRulesMixin:
             has_safe_filter = (
                 isinstance(template_arg, ast.Constant)
                 and isinstance(template_arg.value, str)
-                and re.search(r"\\|\\s*safe\\b", template_arg.value) is not None
+                and re.search(r"\|\s*safe\b", template_arg.value) is not None
             )
             if isinstance(template_arg, ast.Name) and template_arg.id in self.static_template_names:
                 has_safe_filter = template_arg.id in self.unsafe_template_names
