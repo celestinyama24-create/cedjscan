@@ -64,13 +64,26 @@ class _CallRulesMixin:
                 return True
         return False
 
-    def _check_call_crypto_archive(self, node: ast.Call, func: ast.AST, module: str | None, method: str | None) -> None:
-        # Python's pseudo-random generator is predictable and must not create
-        # authentication credentials, session identifiers or security nonces.
+    def _check_call_crypto_archive(
+        self, node: ast.Call, func: ast.AST, module: str | None, method: str | None
+    ) -> None:
+        self._check_insecure_random(node, module, method)
+        self._check_weak_hash(node, module, method)
+        self._check_legacy_tls(node, module, method)
+        self._check_jwt_verification(node, module, method)
+        self._check_unsigned_jwt(node, module, method)
+        self._check_tar_extraction(node, func, module, method)
+
+    def _check_insecure_random(
+        self, node: ast.Call, module: str | None, method: str | None
+    ) -> None:
         if (
             self._security_sensitive_assignment
             and module == "random"
-            and method in {"random", "randint", "randrange", "choice", "choices", "getrandbits", "uniform"}
+            and method in {
+                "random", "randint", "randrange", "choice",
+                "choices", "getrandbits", "uniform",
+            }
         ):
             self._flag(
                 node, "CRYPTO-002", SEV_HIGH,
@@ -78,132 +91,145 @@ class _CallRulesMixin:
                 "Utiliser secrets.token_urlsafe(), secrets.token_bytes(), secrets.randbelow() ou os.urandom() selon le besoin.",
             )
 
-        # MD5 and SHA-1 are unsuitable for security-sensitive hashing.
-        # hashlib exposes usedforsecurity=False for legitimate compatibility uses.
-        if module == "hashlib" and method in {"md5", "sha1"}:
-            used_for_security = next(
-                (keyword.value for keyword in node.keywords if keyword.arg == "usedforsecurity"),
-                None,
-            )
-            explicitly_non_security = (
-                isinstance(used_for_security, ast.Constant)
-                and used_for_security.value is False
-            )
-            if not explicitly_non_security and not self._is_gravatar_hash_compatibility_use(node):
-                self._flag(
-                    node, "CRYPTO-001", SEV_MEDIUM,
-                    f"Utilisation de hashlib.{method} : cet algorithme n'est pas adapté à un usage cryptographique de sécurité.",
-                    "Pour les empreintes de sécurité, préférer SHA-256 ou SHA-3. Pour les mots de passe, utiliser une fonction dédiée comme Argon2id, scrypt ou PBKDF2.",
-                )
-
-        # Reject explicitly obsolete TLS protocol versions when constructing a context.
-        if module == "ssl" and method == "SSLContext":
-            legacy_protocols = {
-                "PROTOCOL_SSLv2", "PROTOCOL_SSLv3",
-                "PROTOCOL_TLSv1", "PROTOCOL_TLSv1_1",
-            }
-
-            def is_legacy_protocol(argument: ast.AST) -> bool:
-                if isinstance(argument, ast.Attribute) and argument.attr in legacy_protocols:
-                    return (
-                        isinstance(argument.value, ast.Name)
-                        and self.module_aliases.get(argument.value.id, argument.value.id) == "ssl"
-                    )
-                if isinstance(argument, ast.Name):
-                    return self.imported_names.get(argument.id) in {
-                        f"ssl.{protocol}" for protocol in legacy_protocols
-                    }
-                return False
-
-            if any(is_legacy_protocol(argument) for argument in node.args[:1]):
-                self._flag(
-                    node, "TLS-003", SEV_HIGH,
-                    "Création d'un contexte avec une version SSL/TLS obsolète et vulnérable.",
-                    "Utiliser ssl.create_default_context() ou ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT) et définir une version minimale moderne si nécessaire.",
-                )
-
-        # JWT verification must never be disabled for untrusted tokens.
-        if module == "jwt" and method == "decode":
-            verify_disabled = any(
-                keyword.arg == "verify"
-                and isinstance(keyword.value, ast.Constant)
-                and keyword.value.value is False
-                for keyword in node.keywords
-            )
-            options = next(
-                (keyword.value for keyword in node.keywords if keyword.arg == "options"),
-                None,
-            )
-            if isinstance(options, ast.Dict):
-                verify_disabled = verify_disabled or any(
-                    isinstance(key, ast.Constant)
-                    and key.value == "verify_signature"
-                    and isinstance(value, ast.Constant)
-                    and value.value is False
-                    for key, value in zip(options.keys, options.values)
-                )
-            if verify_disabled:
-                self._flag(
-                    node, "JWT-001", SEV_CRITICAL,
-                    "Le décodage JWT désactive explicitement la vérification de signature.",
-                    "Ne jamais désactiver verify_signature pour un jeton non fiable ; vérifier la signature avec une liste d'algorithmes autorisés et une clé de confiance.",
-                )
-
-        # The unsecured JWT algorithm "none" must not be accepted or emitted.
-        if module == "jwt" and method in {"encode", "decode"}:
-            for keyword in node.keywords:
-                if keyword.arg not in {"algorithm", "algorithms"}:
-                    continue
-                value = keyword.value
-                candidates = (
-                    value.elts if isinstance(value, (ast.List, ast.Tuple))
-                    else [value]
-                )
-                if any(
-                    isinstance(candidate, ast.Constant)
-                    and isinstance(candidate.value, str)
-                    and candidate.value.lower() == "none"
-                    for candidate in candidates
-                ):
-                    self._flag(
-                        node, "JWT-002", SEV_HIGH,
-                        "L'algorithme JWT non signé « none » est explicitement configuré.",
-                        "Refuser l'algorithme none et imposer un algorithme de signature fort et explicitement autorisé, par exemple HS256 ou RS256 selon votre gestion des clés.",
-                    )
-                    break
-
-        # Tar archives can write outside the extraction directory when the
-        # legacy fully-trusted extraction behavior is used (notably Python < 3.14).
-        is_tar_extraction = (
-            module == "tarfile" and method in {"extract", "extractall"}
-        ) or (
-            isinstance(func, ast.Attribute)
-            and func.attr in {"extract", "extractall"}
-            and isinstance(func.value, ast.Name)
-            and func.value.id in self.tar_archive_names
-        ) or (
-            isinstance(func, ast.Attribute)
-            and func.attr in {"extract", "extractall"}
-            and isinstance(func.value, ast.Call)
-            and self._call_target(func.value.func) == ("tarfile", "open")
+    def _check_weak_hash(
+        self, node: ast.Call, module: str | None, method: str | None
+    ) -> None:
+        if module != "hashlib" or method not in {"md5", "sha1"}:
+            return
+        used_for_security = next(
+            (keyword.value for keyword in node.keywords if keyword.arg == "usedforsecurity"),
+            None,
         )
-        if is_tar_extraction:
-            extraction_filter = next(
-                (keyword.value for keyword in node.keywords if keyword.arg == "filter"),
-                None,
-            )
-            safe_filter = (
-                isinstance(extraction_filter, ast.Constant)
-                and extraction_filter.value == "data"
-            )
-            if not safe_filter:
-                self._flag(
-                    node, "ARCHIVE-001", SEV_HIGH,
-                    "Extraction TAR sans filtre de sécurité explicite : des chemins ou liens malveillants peuvent écrire hors du dossier cible sur les versions Python concernées.",
-                    "Utiliser extractall(..., filter='data') ou extract(..., filter='data') et valider séparément la destination d'extraction.",
-                )
+        explicitly_non_security = (
+            isinstance(used_for_security, ast.Constant)
+            and used_for_security.value is False
+        )
+        if explicitly_non_security or self._is_gravatar_hash_compatibility_use(node):
+            return
+        self._flag(
+            node, "CRYPTO-001", SEV_MEDIUM,
+            f"Utilisation de hashlib.{method} : cet algorithme n'est pas adapté à un usage cryptographique de sécurité.",
+            "Pour les empreintes de sécurité, préférer SHA-256 ou SHA-3. Pour les mots de passe, utiliser une fonction dédiée comme Argon2id, scrypt ou PBKDF2.",
+        )
 
+    def _is_legacy_ssl_protocol(self, argument: ast.AST) -> bool:
+        legacy_protocols = {
+            "PROTOCOL_SSLv2", "PROTOCOL_SSLv3",
+            "PROTOCOL_TLSv1", "PROTOCOL_TLSv1_1",
+        }
+        if isinstance(argument, ast.Attribute) and argument.attr in legacy_protocols:
+            return (
+                isinstance(argument.value, ast.Name)
+                and self.module_aliases.get(argument.value.id, argument.value.id) == "ssl"
+            )
+        if isinstance(argument, ast.Name):
+            return self.imported_names.get(argument.id) in {
+                f"ssl.{protocol}" for protocol in legacy_protocols
+            }
+        return False
 
+    def _check_legacy_tls(
+        self, node: ast.Call, module: str | None, method: str | None
+    ) -> None:
+        if module != "ssl" or method != "SSLContext":
+            return
+        if any(self._is_legacy_ssl_protocol(argument) for argument in node.args[:1]):
+            self._flag(
+                node, "TLS-003", SEV_HIGH,
+                "Création d'un contexte avec une version SSL/TLS obsolète et vulnérable.",
+                "Utiliser ssl.create_default_context() ou ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT) et définir une version minimale moderne si nécessaire.",
+            )
+
+    def _jwt_verification_disabled(self, node: ast.Call) -> bool:
+        verify_disabled = any(
+            keyword.arg == "verify"
+            and isinstance(keyword.value, ast.Constant)
+            and keyword.value.value is False
+            for keyword in node.keywords
+        )
+        options = next(
+            (keyword.value for keyword in node.keywords if keyword.arg == "options"),
+            None,
+        )
+        if not isinstance(options, ast.Dict):
+            return verify_disabled
+        return verify_disabled or any(
+            isinstance(key, ast.Constant)
+            and key.value == "verify_signature"
+            and isinstance(value, ast.Constant)
+            and value.value is False
+            for key, value in zip(options.keys, options.values)
+        )
+
+    def _check_jwt_verification(
+        self, node: ast.Call, module: str | None, method: str | None
+    ) -> None:
+        if module == "jwt" and method == "decode" and self._jwt_verification_disabled(node):
+            self._flag(
+                node, "JWT-001", SEV_CRITICAL,
+                "Le décodage JWT désactive explicitement la vérification de signature.",
+                "Ne jamais désactiver verify_signature pour un jeton non fiable ; vérifier la signature avec une liste d'algorithmes autorisés et une clé de confiance.",
+            )
+
+    def _jwt_uses_none_algorithm(self, node: ast.Call) -> bool:
+        for keyword in node.keywords:
+            if keyword.arg not in {"algorithm", "algorithms"}:
+                continue
+            value = keyword.value
+            candidates = value.elts if isinstance(value, (ast.List, ast.Tuple)) else [value]
+            if any(
+                isinstance(candidate, ast.Constant)
+                and isinstance(candidate.value, str)
+                and candidate.value.lower() == "none"
+                for candidate in candidates
+            ):
+                return True
+        return False
+
+    def _check_unsigned_jwt(
+        self, node: ast.Call, module: str | None, method: str | None
+    ) -> None:
+        if module != "jwt" or method not in {"encode", "decode"}:
+            return
+        if self._jwt_uses_none_algorithm(node):
+            self._flag(
+                node, "JWT-002", SEV_HIGH,
+                "L'algorithme JWT non signé « none » est explicitement configuré.",
+                "Refuser l'algorithme none et imposer un algorithme de signature fort et explicitement autorisé, par exemple HS256 ou RS256 selon votre gestion des clés.",
+            )
+
+    def _is_tar_extraction(
+        self, func: ast.AST, module: str | None, method: str | None
+    ) -> bool:
+        if module == "tarfile" and method in {"extract", "extractall"}:
+            return True
+        if not isinstance(func, ast.Attribute) or func.attr not in {"extract", "extractall"}:
+            return False
+        if isinstance(func.value, ast.Name):
+            return func.value.id in self.tar_archive_names
+        if isinstance(func.value, ast.Call):
+            return self._call_target(func.value.func) == ("tarfile", "open")
+        return False
+
+    def _check_tar_extraction(
+        self, node: ast.Call, func: ast.AST, module: str | None, method: str | None
+    ) -> None:
+        if not self._is_tar_extraction(func, module, method):
+            return
+        extraction_filter = next(
+            (keyword.value for keyword in node.keywords if keyword.arg == "filter"),
+            None,
+        )
+        safe_filter = (
+            isinstance(extraction_filter, ast.Constant)
+            and extraction_filter.value == "data"
+        )
+        if not safe_filter:
+            self._flag(
+                node, "ARCHIVE-001", SEV_HIGH,
+                "Extraction TAR sans filtre de sécurité explicite : des chemins ou liens malveillants peuvent écrire hors du dossier cible sur les versions Python concernées.",
+                "Utiliser extractall(..., filter='data') ou extract(..., filter='data') et valider séparément la destination d'extraction.",
+            )
 
     def _check_call_data_flow_network(self, node: ast.Call, func: ast.AST, module: str | None, method: str | None) -> None:
         # Suit les mutations explicites des dictionnaires qui stockent des fragments SQL.
