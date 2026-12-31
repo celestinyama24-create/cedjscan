@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import ast
-import copy
 from importlib.resources import files
 
 import pytest
@@ -35,10 +34,10 @@ def test_catalogue_covers_four_frameworks_and_three_rule_families():
 @pytest.mark.parametrize(
     ("source", "framework"),
     [
-        ("import requests\\ndef view(request):\\n    return requests.get(request.GET.get('url'))\\n", "django"),
-        ("from flask import request\\nimport requests\\ndef view():\\n    return requests.get(request.args.get('url'))\\n", "flask"),
-        ("import httpx\\nasync def endpoint(request):\\n    return await httpx.get(request.query_params.get('url'))\\n", "fastapi"),
-        ("import aiohttp\\nasync def handler(request):\\n    return await aiohttp.ClientSession().get(request.query.get('url'))\\n", "aiohttp"),
+        ("import requests\ndef view(request):\n    return requests.get(request.GET.get('url'))\n", "django"),
+        ("from flask import request\nimport requests\ndef view():\n    return requests.get(request.args.get('url'))\n", "flask"),
+        ("import httpx\nasync def endpoint(request):\n    return await httpx.get(request.query_params.get('url'))\n", "fastapi"),
+        ("import aiohttp\nasync def handler(request):\n    return await aiohttp.ClientSession().get(request.query.get('url'))\n", "aiohttp"),
     ],
 )
 def test_yaml_sources_and_http_sinks_preserve_ssrf_findings(tmp_path, source, framework):
