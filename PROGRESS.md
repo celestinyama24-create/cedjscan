@@ -69,7 +69,7 @@ Dernière mise à jour : 2026-12-31
 - Limites documentées : valeurs Android résolues depuis les ressources, validation dynamique des routes de deep link, alias indirects de SharedPreferences et analyse interprocédurale Dart ne sont pas couverts. Les règles restent expérimentales.
 - CI Phase 3.2 : 833 tests réussis sur Python 3.10 à 3.14 ; couverture 95,32 % sur Python 3.12 ; module Android/Flutter à 100 % ; ruff/mypy, auto-analyse, corpus, scans propres, banc caché/référence et benchmark d'accès réussis.
 
-**Phases 2, 3.1, 3.2 et 3.3 terminées. Phase suivante : 3.4 — audit intégré des dépendances avec cache hors ligne.**
+**Phases 2, 3.1 à 3.4 et 4.1 à 4.2 terminées. Phase en cours : 4.3 — analyse incrémentale depuis une référence Git.**
 
 ### Phase 3.3 — détection des secrets (terminée)
 - `SEC-001` reconnaît les formats de jetons Telegram, Stripe (live/test), GitHub (classiques et fine-grained) et JWT ; ajoute une mesure d'entropie de Shannon pour les longues valeurs dans un contexte sensible et des exclusions pour placeholders, URL et valeurs faibles.
@@ -90,17 +90,22 @@ Dernière mise à jour : 2026-12-31
 - Résultats Python, fichiers indépendants et groupe de migrations SQL réutilisés ; écritures JSON atomiques, cache illisible/corrompu ignoré et erreur de cache non bloquante.
 - Validation : test de seconde analyse inchangée sous 10 % du temps de la première ; 937 tests réussis sur Python 3.10–3.14, couverture 95,39–95,43 %, ruff/mypy et 12 contrôles CI réussis.
 
-### Phase 4.2 — parallélisme déterministe (implémenté, validation en cours)
+### Phase 4.2 — parallélisme déterministe (terminée)
 - Analyse des fichiers indépendants avec ProcessPoolExecutor, jusqu'à quatre workers ; résultats fusionnés par chemin trié.
 - Interface Python et CLI : `workers=1|4` et `--workers 1|4`.
-- Test d'égalité stricte des constats séquentiels et parallèles.
-- Benchmark CPU multi-modules ajouté ; seuil obligatoire : gain mesuré d'au moins 2×, sans abaisser le seuil.
-- Optimisation de la préparation AST : éviter le parcours complet des modules qui ne fournissent pas de résumé à un autre module ; les résumés des modules locaux importés restent calculés pour préserver la détection inter-fichiers et l'invalidation du cache.
-- Correctifs de dépendances importées et de réutilisation des arbres AST poussés. Dernier commit : `863df326bc4de7d2c5825e4b1c4fed190adb4818`.
-- CI de ce commit : qualité statique, banc caché, scan propre et benchmark contrôle d'accès réussis ; tests multi-Python et scan de référence encore en cours au dernier contrôle. La phase reste non validée jusqu'à réussite de tous les tests et mesure ≥2×.
+- Égalité stricte des constats séquentiels et parallèles vérifiée ; benchmark CPU multi-modules imposant un gain mesuré ≥2× réussi (seuil inchangé).
+- Préparation AST optimisée sans supprimer les résumés des modules locaux importés ; propagation inter-fichiers et invalidation du cache conservées.
+- Dernier commit de validation : `897330aef29ae9fa1f6fceb975e5cd1a8e3c831b`. CI complète verte sur Python 3.10–3.14 : 943 tests réussis, couverture 95,07 %, ruff/mypy, auto-analyse à zéro constat, bancs caché/référence, scans propres et benchmark contrôle d'accès réussis.
+- Le test de cache chaud et le benchmark parallèle ont conservé leurs seuils obligatoires ; aucun seuil n'a été abaissé.
+
+### Phase 4.3 — mode incrémental (en cours)
+- Option CLI `--changed-since <git-ref>` ; validation stricte de la référence, détection des fichiers modifiés/renommés et exclusion des fichiers supprimés.
+- Graphe d'import Python local construit par AST ; sélection des dépendants directs et transitifs, ordre déterministe.
+- Le moteur conserve les modules Python non sélectionnés comme contexte pour résoudre les résumés inter-fichiers, mais n'émet des constats que pour les fichiers sélectionnés. Les migrations SQL restent analysées comme un groupe cohérent lorsqu'une migration est touchée.
+- Tests ajoutés pour dépendances transitives, exclusion des fichiers inchangés, renommage/suppression et références invalides ; validation CI en cours.
 
 ### Phases restantes
-- 4.3 : `--changed-since <git-ref>` ; analyser les fichiers modifiés et leurs dépendants.
+- Terminer 4.3 : tests CLI, cache, chemins relatifs et cas limites ; documentation et CI verte.
 - 4.4 : banc CI de 100 000 lignes sous 30 s ; alerte de régression à +20 %.
 - Phase 5 : règles pilotées par YAML ; fuzzing 10 000 entrées ; ruff/mypy et complexité ; SECURITY.md, CONTRIBUTING.md et documentation de chaque règle.
 - Phase 6 : GitHub Action et hook pre-commit ; commentaires PR différentiels ; publication PyPI avec publication de confiance ; rapport client PDF de trois pages maximum.
