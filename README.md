@@ -490,3 +490,15 @@ CEDJSCAN est un logiciel propriétaire. **Tous droits réservés.** Aucune autor
 ## Identifiants techniques et compatibilité
 
 Le paquet Python canonique est `cedjscan`, le dossier source est `cedjscan/` et la commande recommandée est `cedjscan`. L'ancien namespace `secuscan` et la commande `secuscan` restent disponibles comme alias de compatibilité. Les rapports historiques identifiés par `"tool": "secuscan"` et l'ancien dossier `~/.secuscan/history` restent acceptés.
+
+
+## Analyse incrémentale Git (phase 4.3)
+
+Depuis un dépôt Git local, utilisez une référence existante pour limiter les constats aux fichiers modifiés et à leurs dépendants Python directs ou transitifs :
+
+```bash
+cedjscan . --changed-since main
+cedjscan ./mon-projet --changed-since v1.2.0 --workers 4
+```
+
+Les modifications non validées (indexées ou dans le répertoire de travail) sont prises en compte. Les fichiers supprimés sont ignorés ; les renommages suivent leur nouveau chemin. Les modules Python non sélectionnés restent disponibles comme contexte d'import, sans produire de constats dans le résultat incrémental. Les migrations SQL sont traitées ensemble lorsqu'une migration est modifiée. Cette option ne se combine pas avec `--fix` ou `--apply`.
