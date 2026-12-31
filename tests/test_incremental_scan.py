@@ -20,10 +20,11 @@ def _repository(tmp_path: Path) -> Path:
     _git(root, "init", "-q")
     _git(root, "config", "user.email", "tests@example.invalid")
     _git(root, "config", "user.name", "CEDJSCAN tests")
-    (root / "shared.py").write_text("def helper(value):\n    return value\n", encoding="utf-8")
-    (root / "middle.py").write_text("from shared import helper\n\ndef run(value):\n    return helper(value)\n", encoding="utf-8")
-    (root / "app.py").write_text("from middle import run\n\ndef endpoint(value):\n    return run(value)\n", encoding="utf-8")
-    (root / "untouched.py").write_text("def clean():\n    return 'safe'\n", encoding="utf-8")
+    vulnerable = "def endpoint(request, cursor):\n    value = request.args.get('q')\n    query = 'SELECT * FROM users WHERE name = ' + value\n    cursor.execute(query)\n"
+    (root / "shared.py").write_text(vulnerable + "def helper(value):\n    return value\n", encoding="utf-8")
+    (root / "middle.py").write_text("from shared import helper\n" + vulnerable + "\ndef run(value):\n    return helper(value)\n", encoding="utf-8")
+    (root / "app.py").write_text("from middle import run\n" + vulnerable + "\ndef call(value):\n    return run(value)\n", encoding="utf-8")
+    (root / "untouched.py").write_text(vulnerable + "def clean():\n    return 'safe'\n", encoding="utf-8")
     _git(root, "add", ".")
     _git(root, "commit", "-qm", "baseline")
     return root
@@ -38,9 +39,7 @@ def test_changed_file_includes_direct_and_transitive_python_dependents(tmp_path)
     (root / "shared.py").write_text(
         "def helper(value):\n    return str(value)\n", encoding="utf-8"
     )
-
     selected = changed_files_and_dependents(root, baseline)
-
     assert selected == {root / "shared.py", root / "middle.py", root / "app.py"}
 
 
@@ -54,14 +53,9 @@ def test_incremental_scan_excludes_unaffected_python_files(tmp_path):
         "def helper(value):\n    return str(value)\n", encoding="utf-8"
     )
     selected = changed_files_and_dependents(root, baseline)
-
-    result = scan_directory(
-        root, included_paths=selected, use_cache=False, workers=1
-    )
-
-    assert {Path(item.file).name for item in result.findings} <= {
-        "shared.py", "middle.py", "app.py"
-    }
+    result = scan_directory(root, included_paths=selected, use_cache=False, workers=1)
+    finding_files = {Path(item.file).name for item in result.findings}
+    assert finding_files == {"shared.py", "middle.py", "app.py"}
 
 
 def test_deleted_file_is_not_scanned_and_rename_uses_new_path(tmp_path):
@@ -72,9 +66,7 @@ def test_deleted_file_is_not_scanned_and_rename_uses_new_path(tmp_path):
     ).stdout.strip()
     _git(root, "rm", "untouched.py")
     _git(root, "mv", "shared.py", "renamed.py")
-
     selected = changed_files_and_dependents(root, baseline)
-
     assert root / "renamed.py" in selected
     assert root / "untouched.py" not in selected
     assert root / "middle.py" in selected
@@ -83,7 +75,6 @@ def test_deleted_file_is_not_scanned_and_rename_uses_new_path(tmp_path):
 
 def test_invalid_git_reference_is_rejected(tmp_path):
     root = _repository(tmp_path)
-
     with pytest.raises(IncrementalScanError, match="Référence Git invalide"):
         changed_files_and_dependents(root, "missing-ref")
 
@@ -91,6 +82,5 @@ def test_invalid_git_reference_is_rejected(tmp_path):
 def test_non_git_directory_is_rejected(tmp_path):
     root = tmp_path / "not-a-repository"
     root.mkdir()
-
     with pytest.raises(IncrementalScanError, match="dépôt Git"):
         changed_files_and_dependents(root, "HEAD")
