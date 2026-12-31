@@ -112,13 +112,14 @@ Dernière mise à jour : 2026-12-31
 - Référence de calibration Ubuntu 22.04 / Python 3.12 : 3,034 s ; seuil de régression : 3,641 s. Exécution de contrôle avec référence : médiane 1,728 s, zéro constat, porte réussie.
 - CI finale de la phase : banc 100k réussi, tests multi-Python et contrôles de qualité/sécurité réussis. Le benchmark CPU de 4.2 conserve son seuil ≥2× et s'exécute sur Python 3.12 uniquement ; les tests fonctionnels restent dans toute la matrice.
 
-### Phase 5.1 — règles pilotées par des données YAML (en cours)
-- Périmètre : sources de requêtes, puits HTTP/SQL/HTML et assainisseurs HTML pour Flask, Django, FastAPI et aiohttp.
-- Objectif de compatibilité : trois familles de flux migrées vers la configuration YAML, avec sorties strictement identiques au moteur actuel ; ajout d'un puits ou assainisseur par modification du YAML seulement.
-- Hypothèse technique à valider : chargement strict avec `yaml.safe_load`, schéma/version explicites et tests de configuration invalide ; aucune évaluation de code depuis les règles.
+### Phase 5.1 — règles pilotées par des données YAML (terminée)
+- Catalogue versionné `cedjscan/rules/flow_rules.yaml`, chargé avec `yaml.safe_load` et validé avant utilisation : version, quatre frameworks attendus, types, clés, doublons, noms qualifiés et indices d'arguments HTTP contrôlés. Le catalogue est mis en cache en mémoire et inclus dans les distributions wheel/sdist.
+- Sources de requêtes externalisées pour Django, Flask, FastAPI et aiohttp ; puits SQLi, API HTTP/positions d'URL et fabriques de clients SSRF ; fonctions d'échappement et formateurs XSS. Les ensembles historiques sont conservés ; aucune nouvelle règle de détection ni seuil n'a été introduit.
+- Moteur raccordé au catalogue dans `scanner.py`, `taint_analysis.py`, `call_rules.py`, `import_analysis.py`, `visitor_support.py` et `rule_constants.py`. Dépendance runtime déclarée : `PyYAML>=6.0,<7`.
+- Tests de contrat du YAML, des quatre sources framework, des puits et arguments HTTP, des fabriques de clients et des assainisseurs ; les corpus de détection existants restent inchangés.
+- CI finale : 970 tests réussis sur Python 3.12 ; 969 réussis et 1 test chronométré ignoré sur Python 3.10, 3.11, 3.13 et 3.14. Couverture 95,19 % à 95,23 % ; ruff/mypy, auto-analyse, corpus caché, références, scan propre, contrôle d'accès et banc de performance réussis.
 
 ### Phases restantes
-- Phase 5.1 : migrer les sources, puits et assainisseurs vers des règles YAML pour Django, Flask, FastAPI et aiohttp, sans changement des résultats existants.
 - Phase 5.2 : fuzzing de 10 000 entrées aléatoires/pathologiques, sans plantage ni blocage supérieur à 5 secondes.
 - Phase 5.3 : ruff/mypy, complexité maximale 15 et fonctions de moins de 100 lignes.
 - Phase 5.4 : SECURITY.md, CONTRIBUTING.md, CHANGELOG.md et limites/documentation des règles.
@@ -134,8 +135,7 @@ Dernière mise à jour : 2026-12-31
 
 ## SUITE
 
-1. Phase 5.1 : extraire les sources, puits et assainisseurs dans des règles YAML ; valider trois familles et préserver les résultats actuels.
-2. Phase 5.2 : ajouter le fuzzing de 10 000 entrées pathologiques avec limites de temps.
-3. Phase 5.3 : vérifier ruff, mypy, complexité ≤ 15 et fonctions ≤ 100 lignes.
-4. Phase 5.4 : compléter SECURITY.md, CONTRIBUTING.md, CHANGELOG.md et la documentation des limites/règles.
-5. Phase 6.1–6.4 : Action GitHub/pre-commit, commentaires de PR différentiels, publication PyPI de confiance et rapport PDF client.
+1. Phase 5.2 : ajouter le fuzzing de 10 000 entrées pathologiques avec limites de temps.
+2. Phase 5.3 : vérifier ruff, mypy, complexité ≤ 15 et fonctions ≤ 100 lignes.
+3. Phase 5.4 : compléter SECURITY.md, CONTRIBUTING.md, CHANGELOG.md et la documentation des limites/règles.
+4. Phase 6.1–6.4 : Action GitHub/pre-commit, commentaires de PR différentiels, publication PyPI de confiance et rapport PDF client.
