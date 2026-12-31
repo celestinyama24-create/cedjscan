@@ -84,3 +84,33 @@ def test_non_git_directory_is_rejected(tmp_path):
     root.mkdir()
     with pytest.raises(IncrementalScanError, match="dépôt Git"):
         changed_files_and_dependents(root, "HEAD")
+
+
+def test_cli_changed_since_limits_findings_to_changed_dependency_closure(tmp_path, capsys):
+    from secuscan.cli import main
+
+    root = _repository(tmp_path)
+    baseline = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True, capture_output=True, text=True,
+    ).stdout.strip()
+    (root / "shared.py").write_text(
+        "def helper(value):\n    return str(value)\n", encoding="utf-8"
+    )
+
+    code = main([str(root), "--changed-since", baseline, "--json", "--no-history"])
+    import json
+    report = json.loads(capsys.readouterr().out)
+
+    assert code == 1
+    assert {Path(item["file"]).name for item in report["findings"]} == {
+        "shared.py", "middle.py", "app.py"
+    }
+
+
+def test_cli_changed_since_returns_error_for_unknown_ref(tmp_path, capsys):
+    from secuscan.cli import main
+
+    root = _repository(tmp_path)
+    assert main([str(root), "--changed-since", "missing-ref", "--no-history"]) == 2
+    assert "Référence Git invalide" in capsys.readouterr().err
