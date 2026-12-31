@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import ast
 
+from .flow_rules import FLOW_RULES
+
 
 class _ImportAnalysisMixin:
     def visit_Import(self, node: ast.Import) -> None:  # noqa: N802
@@ -44,12 +46,6 @@ class _ImportAnalysisMixin:
         if not isinstance(expression, ast.Call):
             return None
         module, method = self._call_target(expression.func)
-        supported = {
-            ("requests", "Session"),
-            ("httpx", "Client"), ("httpx", "AsyncClient"),
-            ("aiohttp", "ClientSession"),
-            ("urllib3", "PoolManager"),
-        }
-        if (module, method) in supported:
+        if (module, method) in FLOW_RULES.http_client_factories:
             return f"{module}.{method}"
         return None

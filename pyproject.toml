@@ -27,7 +27,7 @@ classifiers = [
     "Topic :: Software Development :: Quality Assurance",
 ]
 
-dependencies = ["tomli>=2; python_version < '3.11'"]
+dependencies = ["tomli>=2; python_version < '3.11'", "PyYAML>=6.0,<7"]
 
 [project.optional-dependencies]
 pdf = ["reportlab>=4.0,<5"]
@@ -40,6 +40,9 @@ secuscan = "secuscan.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["cedjscan*", "secuscan*"]
+
+[tool.setuptools.package-data]
+cedjscan = ["rules/*.yaml"]
 
 [tool.coverage.run]
 source = ["cedjscan"]

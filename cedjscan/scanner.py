@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ast
 from .call_rules import _CallRulesMixin
+from .flow_rules import FLOW_RULES
 from .visitor_support import _VisitorSupportMixin
 from .config import ScanConfig
 from .result_models import Finding, ScanResult  # noqa: F401 - public compatibility re-export
@@ -14,6 +15,7 @@ from .rule_constants import (
     SEV_INFO,  # noqa: F401 - public compatibility re-export
     SEV_LOW,  # noqa: F401 - public compatibility re-export
     SEV_MEDIUM,  # noqa: F401 - public compatibility re-export
+    SQL_SINKS,  # noqa: F401 - public compatibility re-export
 )
 from .config_rules import _has_database_url_credentials, scan_config_file  # noqa: F401 - public compatibility re-export
 from .template_rules import scan_template_file  # noqa: F401 - public compatibility re-export
@@ -30,10 +32,6 @@ from .scan_pipeline import scan_directory as _scan_directory, scan_python_file a
 from pathlib import Path
 
 
-SQL_SINKS = {
-    "execute", "executemany", "executescript", "exec_driver_sql",
-    "raw", "extra", "query_db", "execute_query", "run_query",
-}
 class _Visitor(_VisitorSupportMixin, _SettingsRulesMixin, _UploadRulesMixin, _ImportAnalysisMixin, _AssignmentAnalysisMixin, _FunctionAnalysisMixin, _ControlFlowAnalysisMixin, _PathAnalysisMixin, _ClassAnalysisMixin, _TaintAnalysisMixin, _CallRulesMixin, ast.NodeVisitor):
     def __init__(self, filename: str, result: ScanResult, external_function_taint_summaries: dict[tuple[str, str], list[dict[str, object]]] | None = None) -> None:
         self.external_function_taint_summaries = external_function_taint_summaries or {}
@@ -84,11 +82,7 @@ class _Visitor(_VisitorSupportMixin, _SettingsRulesMixin, _UploadRulesMixin, _Im
         self._security_sensitive_assignment: bool = False
         self._active_function: ast.FunctionDef | ast.AsyncFunctionDef | None = None
 
-    _REQUEST_FIELDS = {
-        "args", "form", "values", "GET", "POST", "FILES", "json",
-        "body", "data", "headers", "COOKIES", "query", "query_params",
-        "params", "match_info",
-    }
+    _REQUEST_FIELDS = FLOW_RULES.all_request_fields
 
     def _is_request_container(self, node: ast.AST) -> bool:
         if not isinstance(node, ast.Attribute) or node.attr not in self._REQUEST_FIELDS:

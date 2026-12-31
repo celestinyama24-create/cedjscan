@@ -503,7 +503,35 @@ cedjscan ./mon-projet --changed-since v1.2.0 --workers 4
 
 Les modifications non validées (indexées ou dans le répertoire de travail) sont prises en compte. Les fichiers supprimés sont ignorés ; les renommages suivent leur nouveau chemin. Les modules Python non sélectionnés restent disponibles comme contexte d'import, sans produire de constats dans le résultat incrémental. Les migrations SQL sont traitées ensemble lorsqu'une migration est modifiée. Cette option ne se combine pas avec `--fix` ou `--apply`.
 
+
+
+## Catalogue YAML des flux de sécurité (phase 5.1)
+
+Les sources, puits et assainisseurs communs sont déclarés dans `cedjscan/rules/flow_rules.yaml`, chargé avec `yaml.safe_load` et validé avant l'analyse :
+
+- `frameworks.*.request_fields` : attributs d'entrée reconnus pour Django, Flask, FastAPI et aiohttp.
+- `frameworks.*.html_response_sinks` : constructeurs de réponses HTML, arguments du corps et paramètres de type de contenu.
+- `sql.sinks` : méthodes d'exécution SQL à contrôler.
+- `ssrf.sinks` : modules, méthodes et index de l'argument URL ; `client_factories` décrit les fabriques de clients HTTP.
+- `xss.escapers` et `xss.formatters` : fonctions d'échappement/formatage ; les puits HTML non sûrs, templates dynamiques et environnements Jinja sont également déclarés.
+
+Pour ajouter un puits HTTP, ajoutez son module et la position de son argument dans `ssrf.sinks`. Pour ajouter un assainisseur, ajoutez son nom qualifié dans `xss.escapers`. Pour une nouvelle réponse HTML, ajoutez une entrée `html_response_sinks` au framework concerné. Le moteur reste inchangé ; le schéma versionné rejette les configurations mal formées ou ambiguës.
+
 ## Banc de performance CI (phase 4.4)
 
 La CI génère un projet Python de **100 000 lignes réparties sur 100 fichiers** et répète trois analyses avec quatre processus, sans réutiliser le cache ; la médiane des trois mesures est retenue. Le scan doit rester sous 30 secondes. Une référence mesurée sur le runner Ubuntu 22.04 / Python 3.12 fixe aussi une alerte de régression à +20 % : référence initiale 3,034 s, seuil actuel 3,641 s. Le rapport JSON est publié comme artefact de la CI. Ces temps sont des mesures du runner CI, pas une promesse de durée identique sur toutes les machines.
 
+
+
+## Catalogue YAML des flux de sécurité (phase 5.1)
+
+Les sources de requêtes, les puits et les assainisseurs des trois familles SQLi, SSRF et XSS sont centralisés dans `cedjscan/rules/flow_rules.yaml` :
+
+- **Sources** : champs de requête utilisés par Django, Flask, FastAPI et aiohttp.
+- **SQLi** : noms des méthodes considérées comme puits SQL.
+- **SSRF** : modules, méthodes, position de l'argument URL et fabriques de clients HTTP reconnus.
+- **XSS** : fonctions d'échappement HTML, formateurs sûrs, réponses HTML, API qui désactivent l'échappement, puits de templates et environnements Jinja.
+
+Le moteur charge ce fichier avec `yaml.safe_load`, valide sa version et son schéma avant toute utilisation, puis conserve le catalogue en mémoire. Le fichier YAML est inclus dans les distributions wheel et sdist. Cette séparation permet d'ajouter ou de corriger un nom de source, de puits ou d'assainisseur dans les données sans modifier le moteur AST ; les décisions d'analyse et le suivi du flux restent exécutés par le code Python.
+
+Les tests vérifient les quatre familles de sources framework, les positions des arguments HTTP, les assainisseurs, l'ajout de nouveaux puits/sinks par YAML et la conservation des constats existants.

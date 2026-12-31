@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import re
 
+from .flow_rules import FLOW_RULES
 from .rule_constants import SECRET_NAMES, SEV_CRITICAL, SEV_HIGH, SEV_MEDIUM, SQL_SINKS
 
 
@@ -277,38 +278,14 @@ class _CallRulesMixin:
                     self._flag(node, finding.rule, finding.severity, finding.message, finding.fix)
         self._check_untrusted_file_path(node, module, method)
 
-        # SSRF : une URL issue d'une requête est transmise directement à un client HTTP.
+        # Les API réseau et la position de leur destination sont déclarées en YAML.
         url_expression = None
         is_http_sink = False
-        if module in {"requests", "requests.api", "httpx"} and method in {
-            "get", "post", "put", "patch", "delete", "head", "options", "request"
-        }:
+        http_methods = FLOW_RULES.http_methods_for(module or "")
+        url_index = http_methods.get(method or "")
+        if url_index is not None:
             is_http_sink = True
-            url_index = 1 if method == "request" else 0
             url_expression = node.args[url_index] if len(node.args) > url_index else None
-        elif module == "urllib.request" and method in {"urlopen", "urlretrieve"}:
-            is_http_sink = True
-            url_expression = node.args[0] if node.args else None
-        elif module == "http.client" and method in {"HTTPConnection", "HTTPSConnection"}:
-            # Le nom d'hôte est une destination réseau contrôlable, même sans URL complète.
-            is_http_sink = True
-            url_expression = node.args[0] if node.args else next(
-                (keyword.value for keyword in node.keywords if keyword.arg == "host"),
-                None,
-            )
-        elif module == "aiohttp" and method in {"request", "get", "post", "put", "patch", "delete", "head", "options"}:
-            is_http_sink = True
-            url_index = 1 if method == "request" else 0
-            url_expression = node.args[url_index] if len(node.args) > url_index else None
-        elif module == "urllib3" and method in {"request", "urlopen"}:
-            is_http_sink = True
-            # PoolManager.request/urlopen prennent (method, url, ...).
-            url_expression = node.args[1] if len(node.args) > 1 else None
-        elif module == "socket" and method == "create_connection":
-            # socket.create_connection() reçoit (host, port) ; le tuple doit
-            # être inspecté pour suivre une destination contrôlée par la requête.
-            is_http_sink = True
-            url_expression = node.args[0] if node.args else None
 
         # Couvre les appels chaînés aiohttp.ClientSession().get(...) et
         # urllib3.PoolManager().request(...), sans supposer le type de tout objet.
@@ -325,15 +302,15 @@ class _CallRulesMixin:
                 if isinstance(func.value, ast.Name)
                 else self.http_client_attrs[ast.unparse(func.value)]
             )
-            supported_methods = {"get", "post", "put", "patch", "delete", "head", "options", "request"}
-            if (
-                method in supported_methods and client_type != "urllib3.PoolManager"
-            ) or (
-                method in {"request", "urlopen"} and client_type == "urllib3.PoolManager"
-            ):
+            client_module = client_type.rpartition(".")[0]
+            client_methods = FLOW_RULES.http_methods_for(client_module)
+            client_url_index = client_methods.get(method or "")
+            if client_url_index is not None:
                 is_http_sink = True
-                url_index = 1 if method in {"request", "urlopen"} else 0
-                url_expression = node.args[url_index] if len(node.args) > url_index else None
+                url_expression = (
+                    node.args[client_url_index]
+                    if len(node.args) > client_url_index else None
+                )
 
         if (
             not is_http_sink
@@ -341,26 +318,18 @@ class _CallRulesMixin:
             and isinstance(func.value, ast.Call)
         ):
             receiver_module, receiver_method = self._call_target(func.value.func)
-            if (
-                receiver_module in {"requests", "httpx"}
-                and receiver_method in {"Session", "Client", "AsyncClient"}
-                and method in {"get", "post", "put", "patch", "delete", "head", "options", "request"}
-            ):
-                is_http_sink = True
-                url_index = 1 if method == "request" else 0
-                url_expression = node.args[url_index] if len(node.args) > url_index else None
-            elif receiver_module == "aiohttp" and receiver_method == "ClientSession" and method in {
-                "get", "post", "put", "patch", "delete", "head", "options", "request"
-            }:
-                is_http_sink = True
-                url_index = 1 if method == "request" else 0
-                url_expression = node.args[url_index] if len(node.args) > url_index else None
-            elif receiver_module == "urllib3" and receiver_method == "PoolManager" and method in {"request", "urlopen"}:
-                is_http_sink = True
-                url_expression = node.args[1] if len(node.args) > 1 else None
+            if (receiver_module or "", receiver_method or "") in FLOW_RULES.http_client_factories:
+                client_methods = FLOW_RULES.http_methods_for(receiver_module or "")
+                client_url_index = client_methods.get(method or "")
+                if client_url_index is not None:
+                    is_http_sink = True
+                    url_expression = (
+                        node.args[client_url_index]
+                        if len(node.args) > client_url_index else None
+                    )
         if is_http_sink:
             for keyword in node.keywords:
-                if keyword.arg in {"url", "uri", "host"}:
+                if keyword.arg in FLOW_RULES.http_sink_keywords:
                     url_expression = keyword.value
                     break
             if url_expression is not None and self._contains_request_path(url_expression):
@@ -697,42 +666,39 @@ class _CallRulesMixin:
 
 
     def _check_call_output_deserialization(self, node: ast.Call, func: ast.AST, module: str | None, method: str | None) -> None:
-        # Reflected XSS: framework response objects generally serve strings as HTML.
-        # JSON response helpers are intentionally excluded because their content type is JSON.
-        response_sink = (
-            (module == "django.http" and method == "HttpResponse")
-            or (module == "flask" and method in {"Response", "make_response"})
-            or (module in {"starlette.responses", "fastapi.responses"} and method == "HTMLResponse")
-            or (
-                module in {"starlette.responses", "fastapi.responses"}
-                and method == "Response"
-                and any(
-                    keyword.arg == "media_type"
-                    and isinstance(keyword.value, ast.Constant)
-                    and isinstance(keyword.value.value, str)
-                    and keyword.value.value.lower().startswith("text/html")
-                    for keyword in node.keywords
-                )
+        # Les puits de réponse HTML, les API non sûres et les environnements Jinja
+        # sont déclarés dans le catalogue YAML commun aux frameworks.
+        response_spec = FLOW_RULES.html_response_sinks.get((module or "", method or ""))
+        if response_spec is not None:
+            response_body = (
+                node.args[response_spec.body_index]
+                if len(node.args) > response_spec.body_index else None
             )
-        )
-        if response_sink:
-            response_body = node.args[0] if node.args else None
             for keyword in node.keywords:
-                if keyword.arg in {"content", "response"}:
+                if keyword.arg in response_spec.body_keywords:
                     response_body = keyword.value
                     break
             response_type = next(
-                (keyword.value for keyword in node.keywords if keyword.arg in {"content_type", "mimetype", "media_type"}),
+                (
+                    keyword.value for keyword in node.keywords
+                    if keyword.arg in response_spec.content_type_keywords
+                ),
                 None,
             )
-            explicit_non_html = (
-                isinstance(response_type, ast.Constant)
+            media_type = (
+                response_type.value.lower()
+                if isinstance(response_type, ast.Constant)
                 and isinstance(response_type.value, str)
-                and (response_type.value.lower().startswith("text/plain")
-                     or response_type.value.lower().startswith("application/json"))
+                else None
             )
+            explicit_non_html = media_type is not None and any(
+                media_type.startswith(prefix.lower())
+                for prefix in response_spec.non_html_prefixes
+            )
+            explicit_html = media_type is not None and media_type.startswith("text/html")
             if (
                 response_body is not None
+                and (not response_spec.require_html_media_type or explicit_html)
                 and self._contains_unescaped_request_path(response_body)
                 and not explicit_non_html
             ):
@@ -742,21 +708,19 @@ class _CallRulesMixin:
                     "Échapper le contenu avec html.escape() ou markupsafe.escape(), ou utiliser un template avec échappement automatique ; définir un type de contenu non HTML si la réponse n'est pas destinée à afficher du HTML.",
                 )
 
-        if method == "mark_safe":
-            self._flag(
-                node, "XSS-001", SEV_HIGH,
-                "mark_safe() désactive l'échappement automatique : XSS possible si le contenu est dynamique.",
-                "Échapper les données ; utiliser format_html() lorsque c'est adapté.",
-            )
+        if FLOW_RULES.is_unsafe_html_sink(module, method):
+            if method == "mark_safe":
+                message = "mark_safe() désactive l'échappement automatique : XSS possible si le contenu est dynamique."
+                fix = "Échapper les données ; utiliser format_html() lorsque c'est adapté."
+            elif method == "Markup":
+                message = "Markup() marque le contenu comme HTML sûr et désactive son échappement ; une donnée non fiable peut provoquer une XSS."
+                fix = "Ne pas envelopper de données non fiables dans Markup(). Utiliser markupsafe.escape() ou laisser l'échappement automatique actif."
+            else:
+                message = "Cette API désactive l'échappement HTML et peut exposer une donnée non fiable à une XSS."
+                fix = "Échapper les données avant de les marquer comme HTML sûr."
+            self._flag(node, "XSS-001", SEV_HIGH, message, fix)
 
-        if method == "Markup" and module in {"markupsafe", "markupsafe._speedups"}:
-            self._flag(
-                node, "XSS-001", SEV_HIGH,
-                "Markup() marque le contenu comme HTML sûr et désactive son échappement ; une donnée non fiable peut provoquer une XSS.",
-                "Ne pas envelopper de données non fiables dans Markup(). Utiliser markupsafe.escape() ou laisser l'échappement automatique actif.",
-            )
-
-        if method == "render_template_string":
+        if FLOW_RULES.is_template_string_sink(module, method):
             template_arg = node.args[0] if node.args else None
             is_static_template = (
                 isinstance(template_arg, ast.Constant) and isinstance(template_arg.value, str)
@@ -781,12 +745,7 @@ class _CallRulesMixin:
                     "Utiliser render_template() avec un fichier de template statique ; ne jamais construire le modèle à partir de données non fiables ni désactiver l'échappement.",
                 )
 
-        # Jinja2 n'active pas automatiquement l'échappement HTML lorsqu'il
-        # est utilisé directement : une configuration explicitement désactivée
-        # doit donc être signalée, y compris avec l'environnement sandboxé.
-        if module in {"jinja2", "jinja2.environment", "jinja2.sandbox"} and method in {
-            "Environment", "SandboxedEnvironment", "NativeEnvironment"
-        }:
+        if FLOW_RULES.is_jinja_environment(module, method):
             autoescape = next(
                 (keyword.value for keyword in node.keywords if keyword.arg == "autoescape"),
                 None,

@@ -1,0 +1,102 @@
+version: 1
+
+frameworks:
+  django:
+    request_fields: [GET, POST, FILES, COOKIES]
+    html_response_sinks:
+      - module: django.http
+        method: HttpResponse
+        body_index: 0
+        body_keywords: [content]
+        content_type_keywords: [content_type]
+        non_html_prefixes: [text/plain, application/json]
+    html_escape_sanitizers: [django.utils.html.escape]
+    html_format_sanitizers:
+      - module: django.utils.html
+        method: format_html
+        format_arg: 0
+  flask:
+    request_fields: [args, form, values, json, data, headers]
+    html_response_sinks:
+      - module: flask
+        method: Response
+        body_index: 0
+        body_keywords: [response, content]
+        content_type_keywords: [content_type, mimetype]
+        non_html_prefixes: [text/plain, application/json]
+      - module: flask
+        method: make_response
+        body_index: 0
+        body_keywords: [response, content]
+        content_type_keywords: [content_type, mimetype]
+        non_html_prefixes: [text/plain, application/json]
+  fastapi:
+    request_fields: [query_params, params, json, body, headers]
+    html_response_sinks:
+      - module: starlette.responses
+        method: HTMLResponse
+        body_index: 0
+        body_keywords: [content]
+        content_type_keywords: [media_type]
+        non_html_prefixes: [text/plain, application/json]
+      - module: fastapi.responses
+        method: HTMLResponse
+        body_index: 0
+        body_keywords: [content]
+        content_type_keywords: [media_type]
+        non_html_prefixes: [text/plain, application/json]
+      - module: starlette.responses
+        method: Response
+        body_index: 0
+        body_keywords: [content]
+        content_type_keywords: [media_type]
+        non_html_prefixes: [text/plain, application/json]
+        require_html_media_type: true
+      - module: fastapi.responses
+        method: Response
+        body_index: 0
+        body_keywords: [content]
+        content_type_keywords: [media_type]
+        non_html_prefixes: [text/plain, application/json]
+        require_html_media_type: true
+  aiohttp:
+    request_fields: [query, match_info, body, headers]
+    html_response_sinks: []
+
+sql:
+  sinks: [execute, executemany, executescript, exec_driver_sql, raw, extra, query_db, execute_query, run_query]
+
+ssrf:
+  sinks:
+    requests: {get: 0, post: 0, put: 0, patch: 0, delete: 0, head: 0, options: 0, request: 1}
+    requests.api: {get: 0, post: 0, put: 0, patch: 0, delete: 0, head: 0, options: 0, request: 1}
+    httpx: {get: 0, post: 0, put: 0, patch: 0, delete: 0, head: 0, options: 0, request: 1}
+    aiohttp: {get: 0, post: 0, put: 0, patch: 0, delete: 0, head: 0, options: 0, request: 1}
+    urllib.request: {urlopen: 0, urlretrieve: 0}
+    http.client: {HTTPConnection: 0, HTTPSConnection: 0}
+    urllib3: {request: 1, urlopen: 1}
+    socket: {create_connection: 0}
+  sink_keywords: [url, uri, host]
+  client_factories:
+    - requests.Session
+    - httpx.Client
+    - httpx.AsyncClient
+    - aiohttp.ClientSession
+    - urllib3.PoolManager
+
+xss:
+  escapers: [html.escape, markupsafe.escape, django.utils.html.escape]
+  formatters: [django.utils.html.format_html]
+  unsafe_sinks: [markupsafe.Markup, markupsafe._speedups.Markup]
+  unsafe_methods: [mark_safe]
+  template_methods: [render_template_string]
+  jinja_environments:
+    - jinja2.Environment
+    - jinja2.SandboxedEnvironment
+    - jinja2.NativeEnvironment
+    - jinja2.environment.Environment
+    - jinja2.environment.SandboxedEnvironment
+    - jinja2.environment.NativeEnvironment
+    - jinja2.sandbox.Environment
+    - jinja2.sandbox.SandboxedEnvironment
+    - jinja2.sandbox.NativeEnvironment
