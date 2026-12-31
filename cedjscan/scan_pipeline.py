@@ -299,6 +299,7 @@ def scan_directory(
     cache_dir: Path | None = None,
     use_cache: bool = True,
     workers: int | None = None,
+    included_paths: set[Path] | None = None,
 ) -> ScanResult:
     """Analyse un fichier ou répertoire ; parallélisme déterministe sur les fichiers indépendants."""
     result = ScanResult()
@@ -310,6 +311,7 @@ def scan_directory(
         return result
 
     directory_scan = root.is_dir()
+    selected_paths = {Path(path).resolve() for path in included_paths} if included_paths is not None else None
     cache = ScanCache(root, cache_dir) if use_cache else None
     paths = [root] if root.is_file() else sorted(root.rglob("*"))
     python_paths: list[Path] = []
@@ -333,7 +335,7 @@ def scan_directory(
             python_paths.append(path)
         elif suffix == ".sql":
             sql_paths.append(path)
-        else:
+        elif selected_paths is None or path.resolve() in selected_paths:
             independent_paths.append(path)
 
     effective_workers = workers if workers is not None else min(4, os.cpu_count() or 1)
@@ -456,6 +458,8 @@ def scan_directory(
 
     upload_statuses: dict[Path, tuple[bool, bool, int | None]] = {}
     for python_path in python_paths:
+        if selected_paths is not None and python_path.resolve() not in selected_paths:
+            continue
         state = python_states[python_path]
         dependency_fingerprint = _summary_dependency_fingerprint(
             state["imports"], external_summaries
@@ -493,7 +497,7 @@ def scan_directory(
 
     # SQL migration findings depend on the whole ordered migration set.
     sql_group_result = ScanResult()
-    if sql_paths:
+    if sql_paths and (selected_paths is None or any(path.resolve() in selected_paths for path in sql_paths)):
         sql_fingerprints = [
             (cache.key_for(path, root) if cache is not None else str(path), file_fingerprint(path))
             for path in sorted(sql_paths)
