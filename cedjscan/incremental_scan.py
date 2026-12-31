@@ -77,7 +77,10 @@ def changed_files_and_dependents(root: Path, git_ref: str) -> set[Path]:
         raise IncrementalScanError("--changed-since nécessite un répertoire de dépôt Git.")
     if not git_ref or git_ref.startswith("-"):
         raise IncrementalScanError("Référence Git invalide pour --changed-since.")
-    _git(root, "rev-parse", "--verify", "--quiet", f"{git_ref}^{{commit}}")
+    try:
+        _git(root, "rev-parse", "--verify", "--quiet", f"{git_ref}^{{commit}}")
+    except IncrementalScanError as exc:
+        raise IncrementalScanError(f"Référence Git invalide : {git_ref}") from exc
     status = _git(root, "diff", "--name-status", "--find-renames", git_ref, "--")
     changed: set[Path] = set()
     for line in status.splitlines():
