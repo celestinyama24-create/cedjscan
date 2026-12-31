@@ -325,6 +325,12 @@ def scan_directory(
             independent_paths.append(path)
 
     # Pass 1: reuse or compute each module's function summaries and import list.
+    # A summary visitor is needed only when a module imports another module in
+    # this project. Skipping it for independent modules avoids a full duplicate
+    # AST/data-flow traversal before the actual per-file scan.
+    local_module_names = {
+        _module_name(path, root, directory_scan) for path in python_paths
+    }
     external_summaries: dict[tuple[str, str], list[dict[str, object]]] = {}
     for python_path in python_paths:
         key = cache.key_for(python_path, root) if cache is not None else ""
@@ -353,12 +359,20 @@ def scan_directory(
                 try:
                     tree = ast.parse(source, filename=str(python_path))
                     imports = _imports_from_tree(tree)
-                    summary_visitor = visitor_cls(str(python_path), ScanResult())
-                    try:
-                        summary_visitor.visit(tree)
-                        summary = summary_visitor.function_taint_summaries
-                    except (RecursionError, MemoryError):
-                        summary = {}
+                    has_local_import = any(
+                        imported == local
+                        or imported.startswith(f"{local}.")
+                        or local.startswith(f"{imported}.")
+                        for imported in imports
+                        for local in local_module_names
+                    )
+                    if has_local_import:
+                        summary_visitor = visitor_cls(str(python_path), ScanResult())
+                        try:
+                            summary_visitor.visit(tree)
+                            summary = summary_visitor.function_taint_summaries
+                        except (RecursionError, MemoryError):
+                            summary = {}
                     upload_status = _flask_upload_size_limit_status(python_path, tree)
                 except (SyntaxError, UnicodeError, RecursionError, MemoryError):
                     summary = {}
